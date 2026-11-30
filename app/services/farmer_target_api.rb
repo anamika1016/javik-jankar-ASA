@@ -22,10 +22,21 @@ class FarmerTargetApi
   end
 
   def list
-    records = ModuleEntry
-      .where(module_slug: @module_slug)
-      .order(created_at: :desc)
-      .to_a
+    scope = ModuleMirror.read_scope(@module_slug).order(created_at: :desc)
+    if @module_slug == "training-form"
+      if vrp_login_user?
+        # A JJ's visibility predicate is an exact normalized match against
+        # these stored labels. Apply that same predicate before the 100-row
+        # list cap so old hidden rows cannot displace visible recent rows.
+        scope = training_records_for_current_vrp(scope).limit(100)
+      else
+        # The app list exposes only the newest 100 raw training rows for
+        # non-JJ users. Apply that existing cap in SQL instead of loading the
+        # entire photo-heavy history before discarding it.
+        scope = scope.limit(100)
+      end
+    end
+    records = scope.to_a
     records = records.select { |record| visible?(record) } if vrp_login_user?
     # Web intentionally shows the newest 100 raw rows, then collapses rows
     # belonging to the same session. On current production data that is 99
@@ -121,26 +132,40 @@ class FarmerTargetApi
     end
   end
 
-  def form_options
+  def form_options(filters: nil)
     case @module_slug
     when "training-form"
+      form_fields = training_form_fields
+      autofill = target_form_autofill
+      current_vrp = current_seed_target_vrp_option
+      months = training_target_month_options
+      @training_mapping_filters = filters.to_h.stringify_keys if filters.present?
+      target_mappings = training_target_mappings
+      people_options = training_people_options
       {
-        form_fields: training_form_fields,
-        autofill: target_form_autofill,
-        current_vrp: current_seed_target_vrp_option,
-        months: training_target_month_options,
-        target_mappings: training_target_mappings,
-        people_options: training_people_options,
+        form_fields: form_fields,
+        autofill: autofill,
+        current_vrp: current_vrp,
+        months: months,
+        target_mappings: target_mappings,
+        people_options: people_options,
         training_methods: ["General Training/Meeting", "Input Demo INM", "Input Demo PM", "FFS"]
       }
     when *OTHER_TARGET_SLUGS
+      form_fields = other_target_form_fields
+      autofill = target_form_autofill
+      months = seed_distribution_target_month_options
+      @seed_distribution_mapping_filters = filters.to_h.stringify_keys if filters.present?
+      target_mappings = seed_distribution_target_mappings
+      current_vrp = current_seed_target_vrp_option
+      upload_constraints = other_target_upload_constraints
       {
-        form_fields: other_target_form_fields,
-        autofill: target_form_autofill,
-        months: seed_distribution_target_month_options,
-        target_mappings: seed_distribution_target_mappings,
-        current_vrp: current_seed_target_vrp_option,
-        upload_constraints: other_target_upload_constraints
+        form_fields: form_fields,
+        autofill: autofill,
+        months: months,
+        target_mappings: target_mappings,
+        current_vrp: current_vrp,
+        upload_constraints: upload_constraints
       }
     when "add-farmer-form"
       {
@@ -447,6 +472,40 @@ class FarmerTargetApi
     ].map { |value| normalize_text(value) }.reject(&:blank?)
 
     (values & labels).any?
+  end
+
+  def training_records_for_current_vrp(scope)
+    vrp = current_vrp_record
+    return scope.none unless vrp
+
+    labels = [vrp.id, vrp.name, vrp.user_name, vrp.mobile_no,
+      [vrp.name, vrp.mobile_no.presence].compact_blank.join(" - ")]
+      .map { |value| normalize_text(value) }.reject(&:blank?).uniq
+    return scope.none if labels.empty?
+
+    keys = %w[
+      jeevika_jankar_id vrp_id jeevika_jankar_name vrp_name select_vrp
+      trainer_contact trainer_name contact_number jeevika_jankar_contact
+    ]
+    predicates = keys.map do
+      "LOWER(REGEXP_REPLACE(COALESCE(data::jsonb ->> ?, ''), " \
+        "'^[[:space:]]+|[[:space:]]+$', '', 'g')) IN (?)"
+    end.join(" OR ")
+    binds = keys.flat_map { |key| [key, labels] }
+    scope.where("(#{predicates})", *binds)
+  end
+
+  def projected_module_records(slugs, fields)
+    project_module_record_scope(ModuleMirror.read_scope(slugs), fields)
+  end
+
+  def project_module_record_scope(scope, fields)
+    connection = ModuleEntry.connection
+    pairs = fields.map do |field|
+      "#{connection.quote(field)} , data::jsonb -> #{connection.quote(field)}"
+    end.join(", ")
+    scope.select(:id, :module_slug, :created_at, :updated_at)
+      .select(Arel.sql("jsonb_build_object(#{pairs})::text AS data"))
   end
 
   def vrp_registered_by_current_user?(vrp)
@@ -888,7 +947,7 @@ class FarmerTargetApi
       value ||= filters["fpo_name"] if key == "fco_name"
       next if value.blank?
 
-      predicates = columns.map { |column| "LOWER(TRIM(#{column}::text)) = :value" }
+      predicates = columns.map { |column| normalized_target_filter_sql(column) }
       scope = scope.where(predicates.join(" OR "), value: value.to_s.strip.downcase)
     end
     scope
@@ -1013,7 +1072,7 @@ class FarmerTargetApi
 
     # Every row reads the Jeevika Jankar for the name, contact and office, which
     # was one query per target.
-    @seed_distribution_target_mappings = training_target_scope
+    @seed_distribution_target_mappings = filtered_seed_distribution_target_scope
       .includes(:vrp)
       .order(:ics_name, :ics_id, :village_name, :village_id, :id)
       .filter_map do |target|
@@ -1044,6 +1103,33 @@ class FarmerTargetApi
       end
       .reject { |mapping| mapping[:ics].blank? && mapping[:village].blank? }
       .uniq
+  end
+
+  def filtered_seed_distribution_target_scope
+    scope = training_target_scope
+    filters = @seed_distribution_mapping_filters || {}
+    {
+      "target_mapping_id" => %w[id],
+      "month" => %w[month_name],
+      "ics" => %w[ics_name ics_id],
+      "village" => %w[village_name village_id],
+      "main_activity" => %w[main_activity_name],
+      "sub_activity" => %w[activity_name],
+      "vrp_id" => %w[vrp_id],
+      "jeevika_jankar_id" => %w[vrp_id]
+    }.each do |key, columns|
+      value = filters[key].presence
+      next if value.blank?
+
+      predicates = columns.map { |column| normalized_target_filter_sql(column) }
+      scope = scope.where(predicates.join(" OR "), value: value.to_s.strip.downcase)
+    end
+    scope
+  end
+
+  def normalized_target_filter_sql(column)
+    "LOWER(REGEXP_REPLACE(COALESCE(#{column}::text, ''), " \
+      "'^[[:space:]]+|[[:space:]]+$', '', 'g')) = :value"
   end
 
   def add_farmer_form_mappings
@@ -1299,8 +1385,9 @@ class FarmerTargetApi
     return @staff_module_users if defined?(@staff_module_users)
     return @staff_module_users = [] unless model_ready?(:ModuleEntry)
 
-    @staff_module_users = ModuleEntry.where(module_slug: "new-user")
-      .select(:id, :data).order(updated_at: :desc).select { |record| active_module_record?(record) }
+    @staff_module_users = projected_module_records(
+      "new-user", ROLE_KEYS + %w[first_name last_name user_name status deleted is_deleted discarded]
+    ).order(updated_at: :desc).select { |record| active_module_record?(record) }
   end
 
   def registered_app_user_rows_matching(pattern)
@@ -1685,11 +1772,14 @@ class FarmerTargetApi
     @training_completion_index = Hash.new { |hash, key| hash[key] = Set.new }
     return @training_completion_index unless model_ready?(:ModuleEntry)
 
-    completion_scope = ModuleEntry.where(module_slug: "training-form")
+    completion_scope = ModuleMirror.read_scope("training-form")
     if defined?(@training_completion_months)
       completion_scope = completion_scope.where("LOWER(TRIM(COALESCE(data::jsonb ->> 'month', ''))) IN (?)", @training_completion_months)
     end
-    completion_scope.select(:id, :data).find_each do |record|
+    project_module_record_scope(
+      completion_scope,
+      %w[status deleted is_deleted discarded month main_activity training_topic sub_activity training_subject selected_farmer_ids]
+    ).find_each do |record|
       next unless active_module_record?(record)
       next if @exclude_record_id.present? && record.id.to_s == @exclude_record_id.to_s
 
@@ -1796,7 +1886,10 @@ class FarmerTargetApi
   def main_activity_settings
     return {} unless model_ready?(:ModuleEntry)
 
-    ModuleEntry.where(module_slug: "add-activity-group").order(created_at: :desc)
+    projected_module_records(
+      "add-activity-group",
+      %w[status deleted is_deleted discarded main_activity_name activity_group_name main_activity_type]
+    ).order(created_at: :desc)
       .select { |record| active_module_record?(record) }
       .each_with_object({}) do |record, settings|
         name = normalize_text(record.data["main_activity_name"].presence || record.data["activity_group_name"])
@@ -1812,7 +1905,10 @@ class FarmerTargetApi
   def sub_activity_settings_for(activity_settings)
     return {} unless model_ready?(:ModuleEntry)
 
-    ModuleEntry.where(module_slug: "add-vrp-activity").order(created_at: :desc)
+    projected_module_records(
+      "add-vrp-activity",
+      %w[status deleted is_deleted discarded main_activity activity_group sub_activity_name activity_name]
+    ).order(created_at: :desc)
       .select { |record| active_module_record?(record) }
       .each_with_object({}) do |record, settings|
         main_key = normalize_text(record.data["main_activity"].presence || record.data["activity_group"])

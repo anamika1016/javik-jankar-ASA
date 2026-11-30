@@ -51,7 +51,10 @@ module Api
 
       def form_data
         api = farmer_target_api
-        options = api.form_options
+        options = api.form_options(filters: params.permit(
+          :target_mapping_id, :month, :ics, :village, :main_activity, :sub_activity,
+          :fco_id, :fpo_id
+        ))
         mappings = filter_form_mappings(Array(options[:target_mappings]))
         if params[:target_mapping_id].present?
           selected_mapping_id = params[:target_mapping_id].to_s

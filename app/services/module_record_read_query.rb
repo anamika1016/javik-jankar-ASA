@@ -133,6 +133,27 @@ class ModuleRecordReadQuery
       connection = ModuleEntry.connection
       values = ids.map { |id| "(#{connection.quote(id.to_s)}::text)" }.join(", ")
       slug = connection.quote(TrainingEditApproval::SLUG)
+      revision_table = ModuleMirror.dedicated_table_for(TrainingEditApproval::SLUG)
+      if revision_table.present?
+        # Keep the lateral lookup on the dedicated edit-request table. The
+        # compatibility module_entries view unions every module table, and
+        # probing that view once per training row made this list wait tens of
+        # seconds even though only a small page of training IDs was requested.
+        table = connection.quote_table_name(revision_table)
+        latest_ids_sql = <<~SQL.squish
+          SELECT latest.id FROM (VALUES #{values}) AS requested(record_id)
+          CROSS JOIN LATERAL (
+            SELECT revisions.id FROM #{table} AS revisions
+            WHERE revisions.payload_text::jsonb ->> 'record_id' = requested.record_id
+            ORDER BY revisions.id DESC LIMIT 1
+          ) AS latest
+        SQL
+        return TrainingEditApproval.summary_scope(
+          ModuleMirror.read_scope(TrainingEditApproval::SLUG)
+            .where("module_entries.id IN (#{latest_ids_sql})")
+        )
+      end
+
       latest_ids_sql = <<~SQL.squish
         SELECT latest.id FROM (VALUES #{values}) AS requested(record_id)
         CROSS JOIN LATERAL (

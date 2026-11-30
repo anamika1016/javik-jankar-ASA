@@ -113,9 +113,13 @@ module Api
       end
 
       def render_form_options
+        filters = params.permit(
+          :target_mapping_id, :month, :ics, :village, :main_activity, :sub_activity,
+          :fco_id, :fpo_id, :vrp_id, :jeevika_jankar_id
+        )
         render json: {
           success: true,
-          options: farmer_target_api.form_options
+          options: farmer_target_api.form_options(filters: filters)
         }, status: :ok
       end
 

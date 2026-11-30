@@ -13825,6 +13825,26 @@ body {
   display: none !important;
 }
 
+/* Give immediate visual feedback while a Turbo page or form request is loading. */
+html[data-navigation-loading]::before {
+  content: "";
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: 2147483647;
+  width: 30%;
+  height: 3px;
+  pointer-events: none;
+  background: #1687ff;
+  box-shadow: 0 0 8px rgb(22 135 255 / 55%);
+  animation: navigation-loading-sweep 1.15s ease-in-out infinite;
+}
+
+@keyframes navigation-loading-sweep {
+  from { transform: translateX(-105%); }
+  to { transform: translateX(435%); }
+}
+
 /* ---- Farmer 360 / Farmer App Logins ------------------------------------ */
 
 .farmer-stat-row {

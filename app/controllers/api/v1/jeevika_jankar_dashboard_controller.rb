@@ -44,8 +44,17 @@ module Api
       end
 
       def render_admin_dashboard
-        vrps = Vrp.without_agreement_signature.where(is_deleted: false).to_a
-        targets = preload_dashboard_target_vrps(TargetMapping.order(updated_at: :desc).to_a)
+        # The admin payload needs only these JJ attributes for its filters and
+        # counts. Omitting signatures, banking data and unrelated profile
+        # columns keeps the full-catalogue dashboard read small.
+        vrps = Vrp.where(is_deleted: false)
+          .select(:id, :fcoc, :cluster_incharge, :role, :name, :user_name, :status).to_a
+        target_columns = %i[
+          id vrp_id updated_at month_name main_activity_name activity_name
+          village_id village_name completion_date target_quantity afl_ids
+          fco_id fco_name ics_id ics_name
+        ]
+        targets = TargetMapping.select(*target_columns).order(updated_at: :desc).to_a
         filter_options = admin_filter_options(vrps, targets)
         vrps = filter_admin_vrps(vrps)
         if admin_vrp_filters_present?
@@ -58,7 +67,8 @@ module Api
         progress = filtered_targets.map { |target| progress_payload(target) }
         assigned = progress.sum { |row| row[:assigned].to_f }
         achieved = progress.sum { |row| row[:achieved].to_f }
-        bills = ModuleEntry.where(module_slug: "vrp-bill-add").select { |record| active_record?(record) }
+        bills = projected_dashboard_records("vrp-bill-add", %w[status is_deleted approval_status])
+          .select { |record| active_record?(record) }
 
         render json: {
           success: true,

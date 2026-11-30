@@ -8,11 +8,9 @@ module Api
         # before evaluating access. Preloading Vrp.all here repeated that full
         # table read on every request without changing the resulting queue.
         queue = approval_queue.to_a
-        # Each row then reads the approval history, the approval master and who
-        # registered the Jeevika Jankar; the web approvals screen preloads the
-        # same way before building its rows.
-        preload_vrp_access_lookup_data!(queue)
-        preload_vrp_creator_identity_lookups!(queue)
+        # approval_queue already populated the creator, history and approval
+        # master caches for these rows, so don't repeat those full-catalogue
+        # reads when serializing the filtered queue.
         rows = queue.map { |vrp| approval_queue_row_payload(vrp) }
 
         render json: {

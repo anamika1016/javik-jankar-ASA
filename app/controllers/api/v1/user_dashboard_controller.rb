@@ -55,7 +55,8 @@ module Api
 
         if params[:activity].present?
           targets = targets.select { |t| same?(t.main_activity_name, params[:activity]) || same?(t.activity_name, params[:activity]) }
-          vrps = vrps.select { |v| targets.any? { |t| t.vrp_id == v.id } }
+          target_vrp_ids = targets.map(&:vrp_id).to_set
+          vrps = vrps.select { |v| target_vrp_ids.include?(v.id) }
         end
         options[:fcos] = values(vrps, :fcoc)
         vrps, targets = filter_vrps(vrps, targets, :fcoc, params[:fcoc].presence || params[:fco])
@@ -64,7 +65,8 @@ module Api
         options[:months] = values(targets, :month_name)
         if params[:month].present?
           targets = targets.select { |t| same?(t.month_name, params[:month]) }
-          vrps = vrps.select { |v| targets.any? { |t| t.vrp_id == v.id } }
+          target_vrp_ids = targets.map(&:vrp_id).to_set
+          vrps = vrps.select { |v| target_vrp_ids.include?(v.id) }
         end
         options[:post_wise_names] = values(vrps, :role)
         vrps, targets = filter_vrps(vrps, targets, :role, params[:post].presence || params[:post_wise_name])
@@ -87,7 +89,7 @@ module Api
       def filter_vrps(vrps, targets, attribute, selected)
         return [vrps, targets] if selected.blank?
         filtered = vrps.select { |v| same?(v.public_send(attribute), selected) }
-        ids = filtered.map(&:id)
+        ids = filtered.map(&:id).to_set
         [filtered, targets.select { |t| ids.include?(t.vrp_id) }]
       end
 

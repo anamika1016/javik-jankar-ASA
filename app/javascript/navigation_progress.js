@@ -2,6 +2,7 @@ import { Turbo } from "@hotwired/turbo-rails";
 
 const markNavigationPending = () => {
   document.documentElement.removeAttribute("data-navigation-complete");
+  document.documentElement.setAttribute("data-navigation-loading", "true");
 };
 
 const clearCompletedNavigationProgress = () => {
@@ -15,6 +16,7 @@ const clearCompletedNavigationProgress = () => {
   adapter?.hideVisitProgressBar?.();
   adapter?.hideFormProgressBar?.();
   document.documentElement.setAttribute("data-navigation-complete", "true");
+  document.documentElement.removeAttribute("data-navigation-loading");
   document.querySelectorAll(".turbo-progress-bar").forEach((bar) => bar.remove());
   document.documentElement.removeAttribute("data-dashboard-switching");
 };

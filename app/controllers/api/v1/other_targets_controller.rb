@@ -27,7 +27,10 @@ module Api
       end
 
       def form_data
-        options = farmer_target_api.form_options
+        options = farmer_target_api.form_options(filters: params.permit(
+          :target_mapping_id, :month, :ics, :village, :main_activity, :sub_activity,
+          :vrp_id, :jeevika_jankar_id
+        ))
         mappings = filter_form_mappings(Array(options[:target_mappings]))
 
         render json: {

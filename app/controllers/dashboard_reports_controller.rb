@@ -1384,6 +1384,10 @@ class DashboardReportsController < ModulesController
       records = records.where("LOWER(BTRIM(data::jsonb ->> 'month')) = ?", month_name.to_s.strip.downcase)
     end
     records = training_record_scope_for_farmer_ids(records, farmer_ids) if farmer_ids.any?
+    # This dashboard calculation only reads status, ownership, month and
+    # training labels. Keep the existing predicates below, but avoid loading
+    # photo/document and farmer-detail payloads for every matching training.
+    records = ModuleRecordReadQuery.training_progress_records(records)
     records = records
       .select { |record| training_record_countable?(record) }
       .select { |record| module_record_visible_for_current_context?(record) }
