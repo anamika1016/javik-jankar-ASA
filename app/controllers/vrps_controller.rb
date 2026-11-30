@@ -2134,8 +2134,9 @@ class VrpsController < ApplicationController
   def vrp_location_catalogue_rows(slugs)
     cache_key = ["vrp/location-catalogue-v2", slugs, vrp_location_catalogue_revision]
     CatalogueReadCache.fetch(vrp_location_catalogue_cache, cache_key,
-      version: vrp_location_catalogue_revision, current_version: -> { read_vrp_location_catalogue_revision }) do
-      ModuleEntry.where(module_slug: slugs)
+      version: vrp_location_catalogue_revision, current_version: -> { read_vrp_location_catalogue_revision },
+      shared: shared_form_catalogue_cache) do
+      ModuleMirror.read_scope(slugs)
         .where.not("COALESCE(LOWER(BTRIM(data::jsonb ->> 'deleted')), '') IN (?)", %w[1 true yes deleted])
         .where.not("COALESCE(LOWER(BTRIM(data::jsonb ->> 'is_deleted')), '') IN (?)", %w[1 true yes deleted])
         .where.not("COALESCE(LOWER(BTRIM(data::jsonb ->> 'discarded')), '') IN (?)", %w[1 true yes deleted])

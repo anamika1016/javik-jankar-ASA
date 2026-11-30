@@ -101,8 +101,7 @@ class TrainingEditApproval
   def self.read_unapproved_revision_rows(version_query)
     # Keep the newest-revision-wins rule in PostgreSQL. Read scalar ID/status
     # pairs instead of instantiating each latest revision as an Active Record.
-    ModuleEntry
-      .where(module_slug: SLUG)
+    ModuleMirror.read_scope(SLUG)
       .order(Arel.sql("(data::jsonb ->> 'record_id'), id DESC"))
       .pluck(
         Arel.sql("DISTINCT ON ((data::jsonb ->> 'record_id')) (data::jsonb ->> 'record_id')"),

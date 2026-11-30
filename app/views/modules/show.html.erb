@@ -2370,7 +2370,7 @@
             <% if list_record_groups.any? %>
               <% list_record_groups.each do |group_records| %>
                 <% record = group_records.first %>
-                <% session_counts = TrainingParticipantCounts.for_session(group_records) if @slug == "training-form-list" %>
+                <% session_counts = TrainingParticipantCounts.for_session(group_records, counts_only: true) if @slug == "training-form-list" %>
                 <% grouped_farmer_ids = group_records.flat_map { |item| Array(item.data["selected_farmer_ids"]).map(&:to_s) }.reject(&:blank?).uniq %>
                 <% grouped_main_activities = group_records.flat_map { |item| Array(item.data["main_activities"].presence || item.data["main_activity"].presence || item.data["training_topic"]) }.map(&:to_s).map(&:strip).reject(&:blank?).uniq %>
                 <% grouped_training_methods = group_records.flat_map { |item| Array(item.data["training_method"]) }.map(&:to_s).map(&:strip).reject(&:blank?).uniq %>

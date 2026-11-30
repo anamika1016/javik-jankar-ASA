@@ -21,10 +21,12 @@ class TrainingParticipantCounts
 
   # Multiple activity rows can represent the same session. Attendance is entered
   # once, so do not sum it once per activity or mix counts from different rows.
-  def self.for_session(records)
+  def self.for_session(records, counts_only: false)
     record = records.select do |item|
       number(item.data["male_count"]) && number(item.data["female_count"])
     end.max_by { |item| [item.updated_at, item.id] } || records.first
-    data(record.data)
+    payload = record.data
+    payload = payload.slice("male_count", "female_count", "selected_farmer_ids") if counts_only
+    data(payload)
   end
 end

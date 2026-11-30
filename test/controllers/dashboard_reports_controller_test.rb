@@ -135,7 +135,7 @@ class DashboardReportsControllerTest < ActionDispatch::IntegrationTest
     assert_empty DashboardSqlCache.new.select_all("SELECT target_quantity FROM target_mappings WHERE id = -1")
   end
 
-  test "dashboard cache revision includes row counts so deletes invalidate source data" do
+  test "dashboard cache revisions invalidate source changes without depending on their encoding" do
     cache = DashboardSqlCache.new
     statements = []
     revision = nil
@@ -143,14 +143,15 @@ class DashboardReportsControllerTest < ActionDispatch::IntegrationTest
       revision = cache.send(:revision)
     end
 
-    assert_equal DashboardSqlCache::TABLES.size * 2, revision.split("/").size
-    revision_queries = statements.grep(/SELECT COALESCE\(MAX\(updated_at\)/)
-    assert_equal 1, revision_queries.size
-    assert_match(/COUNT\(\*\)/i, revision_queries.first)
+    assert revision.present?
+    assert statements.any? { |sql| sql.include?("module_record_read_versions") || sql.include?("COUNT(*)") }
 
     previous_revision = revision
-    ModuleRecord.create!(module_slug: "revision-check", data: { "value" => "new source row" })
+    row = ModuleEntry.create!(module_slug: "project-master", data: { "project_name" => "new source row" })
     assert_not_equal previous_revision, DashboardSqlCache.new.send(:revision)
+    previous_revision = DashboardSqlCache.new.source_revision
+    row.destroy!
+    assert_not_equal previous_revision, DashboardSqlCache.new.source_revision
   end
 
   test "office JJ requirement and gender boxes stay visible when no JJ is mapped" do

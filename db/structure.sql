@@ -1702,10 +1702,10 @@ CREATE TABLE public.module_jeevika_jankar_bill_list_083c76c4 (
 
 CREATE TABLE public.module_jeevika_jankar_completed_payment_l_bad7b61b (
     id bigint DEFAULT nextval('public.module_entry_id_seq'::regclass) NOT NULL,
-    source_slug character varying DEFAULT 'jeevika-jankar-completed-payment-list'::character varying NOT NULL,
-    data jsonb DEFAULT '{}'::jsonb NOT NULL,
-    created_at timestamp(6) without time zone NOT NULL,
-    updated_at timestamp(6) without time zone NOT NULL,
+    source_slug character varying DEFAULT 'jeevika-jankar-completed-payment-list'::character varying CONSTRAINT module_jeevika_jankar_completed_payment_l__source_slug_not_null NOT NULL,
+    data jsonb DEFAULT '{}'::jsonb CONSTRAINT module_jeevika_jankar_completed_payment_l_bad7b61_data_not_null NOT NULL,
+    created_at timestamp(6) without time zone CONSTRAINT module_jeevika_jankar_completed_payment_l_b_created_at_not_null NOT NULL,
+    updated_at timestamp(6) without time zone CONSTRAINT module_jeevika_jankar_completed_payment_l_b_updated_at_not_null NOT NULL,
     status text GENERATED ALWAYS AS ((data ->> 'status'::text)) STORED,
     active boolean GENERATED ALWAYS AS ((NOT ((COALESCE(lower(btrim((data ->> 'deleted'::text))), ''::text) = ANY (ARRAY['1'::text, 'true'::text, 'yes'::text, 'deleted'::text])) OR (COALESCE(lower(btrim((data ->> 'is_deleted'::text))), ''::text) = ANY (ARRAY['1'::text, 'true'::text, 'yes'::text, 'deleted'::text])) OR (COALESCE(lower(btrim((data ->> 'discarded'::text))), ''::text) = ANY (ARRAY['1'::text, 'true'::text, 'yes'::text, 'deleted'::text])) OR ((COALESCE(btrim((data ->> 'status'::text)), ''::text) <> ''::text) AND (lower(btrim((data ->> 'status'::text))) <> 'active'::text))))) STORED,
     payload_text text,
@@ -1719,10 +1719,10 @@ CREATE TABLE public.module_jeevika_jankar_completed_payment_l_bad7b61b (
 
 CREATE TABLE public.module_jeevika_jankar_observation_list_9bfb7dc5 (
     id bigint DEFAULT nextval('public.module_entry_id_seq'::regclass) NOT NULL,
-    source_slug character varying DEFAULT 'jeevika-jankar-observation-list'::character varying NOT NULL,
+    source_slug character varying DEFAULT 'jeevika-jankar-observation-list'::character varying CONSTRAINT module_jeevika_jankar_observation_list_9bf_source_slug_not_null NOT NULL,
     data jsonb DEFAULT '{}'::jsonb NOT NULL,
-    created_at timestamp(6) without time zone NOT NULL,
-    updated_at timestamp(6) without time zone NOT NULL,
+    created_at timestamp(6) without time zone CONSTRAINT module_jeevika_jankar_observation_list_9bfb_created_at_not_null NOT NULL,
+    updated_at timestamp(6) without time zone CONSTRAINT module_jeevika_jankar_observation_list_9bfb_updated_at_not_null NOT NULL,
     status text GENERATED ALWAYS AS ((data ->> 'status'::text)) STORED,
     active boolean GENERATED ALWAYS AS ((NOT ((COALESCE(lower(btrim((data ->> 'deleted'::text))), ''::text) = ANY (ARRAY['1'::text, 'true'::text, 'yes'::text, 'deleted'::text])) OR (COALESCE(lower(btrim((data ->> 'is_deleted'::text))), ''::text) = ANY (ARRAY['1'::text, 'true'::text, 'yes'::text, 'deleted'::text])) OR (COALESCE(lower(btrim((data ->> 'discarded'::text))), ''::text) = ANY (ARRAY['1'::text, 'true'::text, 'yes'::text, 'deleted'::text])) OR ((COALESCE(btrim((data ->> 'status'::text)), ''::text) <> ''::text) AND (lower(btrim((data ->> 'status'::text))) <> 'active'::text))))) STORED,
     payload_text text,
@@ -1736,7 +1736,7 @@ CREATE TABLE public.module_jeevika_jankar_observation_list_9bfb7dc5 (
 
 CREATE TABLE public.module_jeevika_jankar_payment_list_2e70d942 (
     id bigint DEFAULT nextval('public.module_entry_id_seq'::regclass) NOT NULL,
-    source_slug character varying DEFAULT 'jeevika-jankar-payment-list'::character varying NOT NULL,
+    source_slug character varying DEFAULT 'jeevika-jankar-payment-list'::character varying CONSTRAINT module_jeevika_jankar_payment_list_2e70d94_source_slug_not_null NOT NULL,
     data jsonb DEFAULT '{}'::jsonb NOT NULL,
     created_at timestamp(6) without time zone NOT NULL,
     updated_at timestamp(6) without time zone NOT NULL,
@@ -1753,10 +1753,10 @@ CREATE TABLE public.module_jeevika_jankar_payment_list_2e70d942 (
 
 CREATE TABLE public.module_jeevika_jankar_payment_list_detail_d8114659 (
     id bigint DEFAULT nextval('public.module_entry_id_seq'::regclass) NOT NULL,
-    source_slug character varying DEFAULT 'jeevika-jankar-payment-list-detail'::character varying NOT NULL,
-    data jsonb DEFAULT '{}'::jsonb NOT NULL,
-    created_at timestamp(6) without time zone NOT NULL,
-    updated_at timestamp(6) without time zone NOT NULL,
+    source_slug character varying DEFAULT 'jeevika-jankar-payment-list-detail'::character varying CONSTRAINT module_jeevika_jankar_payment_list_detail__source_slug_not_null NOT NULL,
+    data jsonb DEFAULT '{}'::jsonb CONSTRAINT module_jeevika_jankar_payment_list_detail_d811465_data_not_null NOT NULL,
+    created_at timestamp(6) without time zone CONSTRAINT module_jeevika_jankar_payment_list_detail_d_created_at_not_null NOT NULL,
+    updated_at timestamp(6) without time zone CONSTRAINT module_jeevika_jankar_payment_list_detail_d_updated_at_not_null NOT NULL,
     status text GENERATED ALWAYS AS ((data ->> 'status'::text)) STORED,
     active boolean GENERATED ALWAYS AS ((NOT ((COALESCE(lower(btrim((data ->> 'deleted'::text))), ''::text) = ANY (ARRAY['1'::text, 'true'::text, 'yes'::text, 'deleted'::text])) OR (COALESCE(lower(btrim((data ->> 'is_deleted'::text))), ''::text) = ANY (ARRAY['1'::text, 'true'::text, 'yes'::text, 'deleted'::text])) OR (COALESCE(lower(btrim((data ->> 'discarded'::text))), ''::text) = ANY (ARRAY['1'::text, 'true'::text, 'yes'::text, 'deleted'::text])) OR ((COALESCE(btrim((data ->> 'status'::text)), ''::text) <> ''::text) AND (lower(btrim((data ->> 'status'::text))) <> 'active'::text))))) STORED,
     payload_text text,
@@ -1770,10 +1770,10 @@ CREATE TABLE public.module_jeevika_jankar_payment_list_detail_d8114659 (
 
 CREATE TABLE public.module_jeevika_jankar_transfer_list_73f1674d (
     id bigint DEFAULT nextval('public.module_entry_id_seq'::regclass) NOT NULL,
-    source_slug character varying DEFAULT 'jeevika-jankar-transfer-list'::character varying NOT NULL,
+    source_slug character varying DEFAULT 'jeevika-jankar-transfer-list'::character varying CONSTRAINT module_jeevika_jankar_transfer_list_73f167_source_slug_not_null NOT NULL,
     data jsonb DEFAULT '{}'::jsonb NOT NULL,
-    created_at timestamp(6) without time zone NOT NULL,
-    updated_at timestamp(6) without time zone NOT NULL,
+    created_at timestamp(6) without time zone CONSTRAINT module_jeevika_jankar_transfer_list_73f1674_created_at_not_null NOT NULL,
+    updated_at timestamp(6) without time zone CONSTRAINT module_jeevika_jankar_transfer_list_73f1674_updated_at_not_null NOT NULL,
     status text GENERATED ALWAYS AS ((data ->> 'status'::text)) STORED,
     active boolean GENERATED ALWAYS AS ((NOT ((COALESCE(lower(btrim((data ->> 'deleted'::text))), ''::text) = ANY (ARRAY['1'::text, 'true'::text, 'yes'::text, 'deleted'::text])) OR (COALESCE(lower(btrim((data ->> 'is_deleted'::text))), ''::text) = ANY (ARRAY['1'::text, 'true'::text, 'yes'::text, 'deleted'::text])) OR (COALESCE(lower(btrim((data ->> 'discarded'::text))), ''::text) = ANY (ARRAY['1'::text, 'true'::text, 'yes'::text, 'deleted'::text])) OR ((COALESCE(btrim((data ->> 'status'::text)), ''::text) <> ''::text) AND (lower(btrim((data ->> 'status'::text))) <> 'active'::text))))) STORED,
     payload_text text,
@@ -2001,10 +2001,10 @@ CREATE TABLE public.module_other_target_list_410d4f4c (
 
 CREATE TABLE public.module_other_target_with_farmer_list_0d98bf9f (
     id bigint DEFAULT nextval('public.module_entry_id_seq'::regclass) NOT NULL,
-    source_slug character varying DEFAULT 'other-target-with-farmer-list'::character varying NOT NULL,
+    source_slug character varying DEFAULT 'other-target-with-farmer-list'::character varying CONSTRAINT module_other_target_with_farmer_list_0d98b_source_slug_not_null NOT NULL,
     data jsonb DEFAULT '{}'::jsonb NOT NULL,
-    created_at timestamp(6) without time zone NOT NULL,
-    updated_at timestamp(6) without time zone NOT NULL,
+    created_at timestamp(6) without time zone CONSTRAINT module_other_target_with_farmer_list_0d98bf_created_at_not_null NOT NULL,
+    updated_at timestamp(6) without time zone CONSTRAINT module_other_target_with_farmer_list_0d98bf_updated_at_not_null NOT NULL,
     status text GENERATED ALWAYS AS ((data ->> 'status'::text)) STORED,
     active boolean GENERATED ALWAYS AS ((NOT ((COALESCE(lower(btrim((data ->> 'deleted'::text))), ''::text) = ANY (ARRAY['1'::text, 'true'::text, 'yes'::text, 'deleted'::text])) OR (COALESCE(lower(btrim((data ->> 'is_deleted'::text))), ''::text) = ANY (ARRAY['1'::text, 'true'::text, 'yes'::text, 'deleted'::text])) OR (COALESCE(lower(btrim((data ->> 'discarded'::text))), ''::text) = ANY (ARRAY['1'::text, 'true'::text, 'yes'::text, 'deleted'::text])) OR ((COALESCE(btrim((data ->> 'status'::text)), ''::text) <> ''::text) AND (lower(btrim((data ->> 'status'::text))) <> 'active'::text))))) STORED,
     payload_text text,
@@ -2262,10 +2262,10 @@ END) STORED
 
 CREATE TABLE public.module_seed_distribution_target_list_5453661e (
     id bigint DEFAULT nextval('public.module_entry_id_seq'::regclass) NOT NULL,
-    source_slug character varying DEFAULT 'seed-distribution-target-list'::character varying NOT NULL,
+    source_slug character varying DEFAULT 'seed-distribution-target-list'::character varying CONSTRAINT module_seed_distribution_target_list_54536_source_slug_not_null NOT NULL,
     data jsonb DEFAULT '{}'::jsonb NOT NULL,
-    created_at timestamp(6) without time zone NOT NULL,
-    updated_at timestamp(6) without time zone NOT NULL,
+    created_at timestamp(6) without time zone CONSTRAINT module_seed_distribution_target_list_545366_created_at_not_null NOT NULL,
+    updated_at timestamp(6) without time zone CONSTRAINT module_seed_distribution_target_list_545366_updated_at_not_null NOT NULL,
     status text GENERATED ALWAYS AS ((data ->> 'status'::text)) STORED,
     active boolean GENERATED ALWAYS AS ((NOT ((COALESCE(lower(btrim((data ->> 'deleted'::text))), ''::text) = ANY (ARRAY['1'::text, 'true'::text, 'yes'::text, 'deleted'::text])) OR (COALESCE(lower(btrim((data ->> 'is_deleted'::text))), ''::text) = ANY (ARRAY['1'::text, 'true'::text, 'yes'::text, 'deleted'::text])) OR (COALESCE(lower(btrim((data ->> 'discarded'::text))), ''::text) = ANY (ARRAY['1'::text, 'true'::text, 'yes'::text, 'deleted'::text])) OR ((COALESCE(btrim((data ->> 'status'::text)), ''::text) <> ''::text) AND (lower(btrim((data ->> 'status'::text))) <> 'active'::text))))) STORED,
     payload_text text,
@@ -2359,6 +2359,7 @@ CREATE TABLE public.module_sub_activities (
     data jsonb DEFAULT '{}'::jsonb NOT NULL,
     created_at timestamp(6) without time zone NOT NULL,
     updated_at timestamp(6) without time zone NOT NULL,
+    main_activity text GENERATED ALWAYS AS (NULLIF(btrim((data ->> 'main_activity'::text)), ''::text)) STORED,
     sub_activity_name text GENERATED ALWAYS AS (NULLIF(btrim((data ->> 'sub_activity_name'::text)), ''::text)) STORED,
     unit text GENERATED ALWAYS AS (NULLIF(btrim((data ->> 'unit'::text)), ''::text)) STORED,
     status text GENERATED ALWAYS AS ((data ->> 'status'::text)) STORED,
@@ -2431,10 +2432,10 @@ CREATE TABLE public.module_task_completion_indicator_2dc4f3fb (
 
 CREATE TABLE public.module_task_completion_indicator_list_fc8d2b85 (
     id bigint DEFAULT nextval('public.module_entry_id_seq'::regclass) NOT NULL,
-    source_slug character varying DEFAULT 'task-completion-indicator-list'::character varying NOT NULL,
+    source_slug character varying DEFAULT 'task-completion-indicator-list'::character varying CONSTRAINT module_task_completion_indicator_list_fc8d_source_slug_not_null NOT NULL,
     data jsonb DEFAULT '{}'::jsonb NOT NULL,
-    created_at timestamp(6) without time zone NOT NULL,
-    updated_at timestamp(6) without time zone NOT NULL,
+    created_at timestamp(6) without time zone CONSTRAINT module_task_completion_indicator_list_fc8d2_created_at_not_null NOT NULL,
+    updated_at timestamp(6) without time zone CONSTRAINT module_task_completion_indicator_list_fc8d2_updated_at_not_null NOT NULL,
     status text GENERATED ALWAYS AS ((data ->> 'status'::text)) STORED,
     active boolean GENERATED ALWAYS AS ((NOT ((COALESCE(lower(btrim((data ->> 'deleted'::text))), ''::text) = ANY (ARRAY['1'::text, 'true'::text, 'yes'::text, 'deleted'::text])) OR (COALESCE(lower(btrim((data ->> 'is_deleted'::text))), ''::text) = ANY (ARRAY['1'::text, 'true'::text, 'yes'::text, 'deleted'::text])) OR (COALESCE(lower(btrim((data ->> 'discarded'::text))), ''::text) = ANY (ARRAY['1'::text, 'true'::text, 'yes'::text, 'deleted'::text])) OR ((COALESCE(btrim((data ->> 'status'::text)), ''::text) <> ''::text) AND (lower(btrim((data ->> 'status'::text))) <> 'active'::text))))) STORED,
     payload_text text,
@@ -5640,6 +5641,13 @@ CREATE INDEX idx_on_main_activity_id_sub_activity_name_2fca51eead ON public.modu
 
 
 --
+-- Name: idx_on_main_activity_sub_activity_name_7a91dcb2a3; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX idx_on_main_activity_sub_activity_name_7a91dcb2a3 ON public.module_sub_activities USING btree (main_activity, sub_activity_name);
+
+
+--
 -- Name: idx_on_stakeholder_category_id_office_level_5b9f24165e; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -5840,6 +5848,13 @@ CREATE INDEX index_app_user_logins_on_logged_in_at ON public.app_user_logins USI
 --
 
 CREATE INDEX index_app_user_logins_on_user_and_time ON public.app_user_logins USING btree (record_type, record_id, logged_in_at);
+
+
+--
+-- Name: index_bill_history_on_native_bill_order; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX index_bill_history_on_native_bill_order ON public.module_bill_approval_histories USING btree (((data ->> 'bill_id'::text)), created_at, id);
 
 
 --
@@ -7211,14 +7226,14 @@ CREATE INDEX index_module_records_on_updated_at ON public.module_records USING b
 -- Name: index_module_records_village_code_lookup; Type: INDEX; Schema: public; Owner: -
 --
 
-CREATE INDEX index_module_records_village_code_lookup ON public.module_records USING btree ((((data)::jsonb ->> 'village_code'::text))) WHERE ((module_slug)::text = ANY (ARRAY[('village-master'::character varying)::text, ('lg-directory-list'::character varying)::text]));
+CREATE INDEX index_module_records_village_code_lookup ON public.module_records USING btree ((((data)::jsonb ->> 'village_code'::text))) WHERE ((module_slug)::text = ANY ((ARRAY['village-master'::character varying, 'lg-directory-list'::character varying])::text[]));
 
 
 --
 -- Name: index_module_records_village_id_lookup; Type: INDEX; Schema: public; Owner: -
 --
 
-CREATE INDEX index_module_records_village_id_lookup ON public.module_records USING btree ((((data)::jsonb ->> 'village_id'::text))) WHERE ((module_slug)::text = ANY (ARRAY[('village-master'::character varying)::text, ('lg-directory-list'::character varying)::text]));
+CREATE INDEX index_module_records_village_id_lookup ON public.module_records USING btree ((((data)::jsonb ->> 'village_id'::text))) WHERE ((module_slug)::text = ANY ((ARRAY['village-master'::character varying, 'lg-directory-list'::character varying])::text[]));
 
 
 --
@@ -7394,6 +7409,13 @@ CREATE INDEX index_module_sub_activities_on_created_at ON public.module_sub_acti
 --
 
 CREATE INDEX index_module_sub_activities_on_main_activity_id ON public.module_sub_activities USING btree (main_activity_id);
+
+
+--
+-- Name: index_module_sub_activities_on_normalized_main_activity; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX index_module_sub_activities_on_normalized_main_activity ON public.module_sub_activities USING btree (lower(btrim(main_activity)));
 
 
 --
@@ -7943,6 +7965,13 @@ CREATE INDEX index_target_mappings_on_vrp_id ON public.target_mappings USING btr
 
 
 --
+-- Name: index_training_edits_on_native_record_latest; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX index_training_edits_on_native_record_latest ON public.module_training_edit_requests USING btree (((data ->> 'record_id'::text)), id DESC) INCLUDE (status);
+
+
+--
 -- Name: index_training_edits_on_record_id; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -8010,6 +8039,13 @@ CREATE INDEX index_users_on_updated_at_desc ON public.users USING btree (updated
 --
 
 CREATE INDEX index_users_on_user_name ON public.users USING btree (user_name);
+
+
+--
+-- Name: index_vrp_history_on_native_owner_order; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX index_vrp_history_on_native_owner_order ON public.module_vrp_approval_histories USING btree (((data ->> 'vrp_id'::text)), created_at, id);
 
 
 --
@@ -11491,6 +11527,8 @@ ALTER TABLE ONLY public.jj_quiz_answers
 SET search_path TO "$user", public;
 
 INSERT INTO "schema_migrations" (version) VALUES
+('20261130121000'),
+('20261130120000'),
 ('20261127120000'),
 ('20261127100000'),
 ('20261124180000'),

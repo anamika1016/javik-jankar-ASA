@@ -43,7 +43,7 @@ class ModuleRecordReadVersion
           .to_h
         return unless values.key?("epoch")
 
-        selected = (keys || values.keys.reject { |key| key == 'epoch' }.sort)
+        selected = (keys ? (keys + dependency_keys).uniq.sort : values.keys.reject { |key| key == 'epoch' }.sort)
           .map { |key| [key, values.fetch(key, 0)] }
         "clock-v1:#{values.fetch('epoch')}:#{Digest::SHA256.hexdigest(selected.to_json)}"
       end

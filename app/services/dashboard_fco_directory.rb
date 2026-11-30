@@ -1,7 +1,7 @@
 # Request-local office aliases for dashboard farmer and target reports.
 class DashboardFcoDirectory
   class Store < ActiveSupport::CurrentAttributes
-    attribute :offices, :office_lookup
+    attribute :offices, :office_lookup, :office_matches
   end
 
   def self.bare_name(value)
@@ -66,8 +66,21 @@ class DashboardFcoDirectory
       end
       lookup = Store.office_lookup = { source: source, ids: ids, names: names }
     end
+    # A dashboard resolves the same FCO alias for every target/farmer row.
+    # The directory is request-local, so memoizing the pure lookup cannot make
+    # a different office visible; return a new Array as before for callers
+    # which treat the result as mutable.
+    matches = Store.office_matches
+    unless matches && matches[:source].equal?(source)
+      matches = Store.office_matches = { source: source, values: {} }
+    end
+    cached = matches[:values][[value.to_s.strip, key]]
+    return cached.dup if cached
+
     positions = lookup[:ids].fetch(value.to_s.strip, []) + lookup[:names].fetch(key, [])
-    positions.uniq.sort.map { |position| source[position] }
+    result = positions.uniq.sort.map { |position| source[position] }.freeze
+    matches[:values][[value.to_s.strip, key]] = result
+    result.dup
   end
 
   def self.office_for(value)

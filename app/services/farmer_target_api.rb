@@ -948,7 +948,7 @@ class FarmerTargetApi
       next if value.blank?
 
       predicates = columns.map { |column| normalized_target_filter_sql(column) }
-      scope = scope.where(predicates.join(" OR "), value: value.to_s.strip.downcase)
+      scope = scope.where(predicates.join(" OR "), *Array.new(columns.size, value.to_s.strip.downcase))
     end
     scope
   end
@@ -1122,14 +1122,14 @@ class FarmerTargetApi
       next if value.blank?
 
       predicates = columns.map { |column| normalized_target_filter_sql(column) }
-      scope = scope.where(predicates.join(" OR "), value: value.to_s.strip.downcase)
+      scope = scope.where(predicates.join(" OR "), *Array.new(columns.size, value.to_s.strip.downcase))
     end
     scope
   end
 
   def normalized_target_filter_sql(column)
     "LOWER(REGEXP_REPLACE(COALESCE(#{column}::text, ''), " \
-      "'^[[:space:]]+|[[:space:]]+$', '', 'g')) = :value"
+      "'^[[:space:]]+|[[:space:]]+$', '', 'g')) = ?"
   end
 
   def add_farmer_form_mappings

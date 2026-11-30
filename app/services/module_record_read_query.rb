@@ -29,41 +29,41 @@ class ModuleRecordReadQuery
     # serve the same lookups; retain the legacy view as the fallback.
     revision_table = ModuleMirror.dedicated_table_for(TrainingEditApproval::SLUG)
     if revision_table.present?
-      training_rows = scope.pluck(:id, :created_at)
-      return [] if training_rows.empty?
-
-      requested_ids = training_rows.map { |id, _created_at| connection.quote(id.to_s) }.join(", ")
       revisions_table = connection.quote_table_name(revision_table)
-      revision_rows = connection.select_all(<<~SQL.squish)
-        SELECT DISTINCT ON (payload_text::jsonb ->> 'record_id')
-          id, created_at, updated_at,
-          (payload_text::jsonb - ARRAY['before', 'proposed', 'evidence', 'history'])::text AS summary_data,
-          payload_text::jsonb ->> 'record_id' AS record_id,
-          payload_text::jsonb ->> 'status' AS revision_status
-        FROM #{revisions_table}
-        WHERE payload_text::jsonb ->> 'record_id' IN (#{requested_ids})
-        ORDER BY payload_text::jsonb ->> 'record_id', id DESC
+      candidates = scope.reselect(:id, :created_at).reorder(nil).to_sql
+      # Rank using the stored status and the record/latest index. Only the
+      # selected page needs a summary; historical evidence stays on disk.
+      # One statement also keeps ordering and revision badges in one snapshot.
+      rows = connection.select_all(<<~SQL.squish)
+        WITH page AS MATERIALIZED (
+          SELECT candidates.id, latest.id AS revision_id,
+            CASE WHEN latest.status = 'Pending' THEN 0 ELSE 1 END AS pending_priority,
+            COALESCE(FLOOR(EXTRACT(EPOCH FROM candidates.created_at)), 0) AS created_second
+          FROM (#{candidates}) candidates
+          LEFT JOIN LATERAL (
+            SELECT revisions.id, revisions.status
+            FROM #{revisions_table} revisions
+            WHERE revisions.data ->> 'record_id' = candidates.id::text
+            ORDER BY revisions.id DESC LIMIT 1
+          ) latest ON TRUE
+          ORDER BY pending_priority, created_second DESC, candidates.id DESC
+          LIMIT #{Integer(limit)}
+        )
+        SELECT page.id AS training_id, revisions.id, revisions.created_at, revisions.updated_at,
+          (revisions.data - ARRAY['before', 'proposed', 'evidence', 'history'])::text AS summary_data
+        FROM page
+        LEFT JOIN #{revisions_table} revisions ON revisions.id = page.revision_id
+        ORDER BY page.pending_priority, page.created_second DESC, page.id DESC
       SQL
-      revision_by_record_id = revision_rows.index_by { |row| row["record_id"].to_s }
-      revision_attributes = revision_by_record_id.transform_values do |row|
-        {
-          "id" => row["id"],
-          "module_slug" => TrainingEditApproval::SLUG,
-          "created_at" => row["created_at"],
-          "updated_at" => row["updated_at"],
-          "data" => row["summary_data"]
-        }
-      end
-
-      # Keep the previous sort semantics exactly: latest Pending revision first,
-      # then created_at floored to seconds, then training ID descending.
-      training_rows.sort_by! do |id, created_at|
-        revision = revision_by_record_id[id.to_s]
-        pending = revision && revision["revision_status"] == "Pending" ? 0 : 1
-        [pending, -(created_at || Time.at(0)).to_i, -id.to_i]
-      end
-      return training_rows.first(limit).map do |id, _created_at|
-        [id, revision_attributes[id.to_s]]
+      return rows.map do |row|
+        attributes = if row["id"]
+          {
+            "id" => row["id"], "module_slug" => TrainingEditApproval::SLUG,
+            "created_at" => row["created_at"], "updated_at" => row["updated_at"],
+            "data" => row["summary_data"]
+          }
+        end
+        [row["training_id"], attributes]
       end
     end
 
@@ -144,7 +144,7 @@ class ModuleRecordReadQuery
           SELECT latest.id FROM (VALUES #{values}) AS requested(record_id)
           CROSS JOIN LATERAL (
             SELECT revisions.id FROM #{table} AS revisions
-            WHERE revisions.payload_text::jsonb ->> 'record_id' = requested.record_id
+            WHERE revisions.data ->> 'record_id' = requested.record_id
             ORDER BY revisions.id DESC LIMIT 1
           ) AS latest
         SQL
@@ -165,13 +165,13 @@ class ModuleRecordReadQuery
       SQL
       return TrainingEditApproval.summary_scope(ModuleEntry.where("module_entries.id IN (#{latest_ids_sql})"))
     end
-    scope = ModuleEntry.where(module_slug: TrainingEditApproval::SLUG)
+    scope = ModuleMirror.read_scope(TrainingEditApproval::SLUG)
     scope = scope.where("data::jsonb ->> 'record_id' IN (?)", record_ids) if record_ids.present?
     # The existing (record_id, id DESC) partial index supports latest-wins.
     # Project large JSON summaries only after choosing each latest revision.
     latest_ids = scope.select("DISTINCT ON ((data::jsonb ->> 'record_id')) id")
       .order(Arel.sql("(data::jsonb ->> 'record_id'), id DESC"))
-    TrainingEditApproval.summary_scope(ModuleEntry.where(id: latest_ids))
+    TrainingEditApproval.summary_scope(ModuleMirror.read_scope(TrainingEditApproval::SLUG).where(id: latest_ids))
   end
 
   def self.without_unapproved_training_records(scope, blocked_ids)

@@ -5247,8 +5247,14 @@ class ModulesController < ApplicationController
     end
 
     if @filtered_vrps.present?
+      # The previous loop compared every training record with every visible JJ.
+      # Both sides use the exact same normalized owner identifiers, therefore a
+      # record is visible iff one of its identifiers is in the union of visible
+      # JJ identifiers. Build that union once instead of repeating O(records ×
+      # JJs) comparisons; this does not alter ownership or staff visibility.
+      visible_owner_values = training_vrp_owner_value_set(@filtered_vrps)
       records = records.select do |record|
-        @filtered_vrps.any? { |vrp| training_record_matches_vrp?(record, vrp) }
+        training_record_matches_owner_values?(record, visible_owner_values)
       end
     end
 
@@ -6826,9 +6832,24 @@ class ModulesController < ApplicationController
     farmer_id = farmer_id.to_s.strip
     return "id:#{farmer_id}" if farmer_id.blank?
 
-    farmer = training_farmers_by_id([farmer_id])[farmer_id]
+    # Membership construction calls this once for each target/farmer pair.
+    # The caller has already bulk-loaded the farmer IDs; reaching the helper
+    # again used to rebuild a one-element lookup Hash thousands of times.
+    farmer_cache = @training_farmers_by_id_cache
+    unless farmer_cache&.key?(farmer_id)
+      training_farmers_by_id([farmer_id])
+      farmer_cache = @training_farmers_by_id_cache
+    end
+    farmer = farmer_cache&.[](farmer_id)
+    inputs = [farmer_id, farmer&.tracenet_no.to_s]
+    @training_participation_target_farmer_key_cache ||= {}
+    cached = @training_participation_target_farmer_key_cache[farmer_id]
+    return cached.last.dup if cached && cached.first == inputs
+
     tracenet = normalize_dashboard_text(farmer&.tracenet_no)
-    tracenet.present? && tracenet != "null" ? "tracenet:#{tracenet}" : "id:#{farmer_id}"
+    key = tracenet.present? && tracenet != "null" ? "tracenet:#{tracenet}" : "id:#{farmer_id}"
+    @training_participation_target_farmer_key_cache[farmer_id] = [inputs.map(&:dup), key.dup]
+    key
   end
 
   def training_participation_farmer_rows_from_records(records)
@@ -7009,7 +7030,27 @@ class ModulesController < ApplicationController
     # farmers in batches before the target loop instead of one SELECT per ID.
     training_farmers_by_id(valid_farmer_ids)
     memberships = targets.each_with_object({}) do |target, memberships|
-      training_participation_target_farmer_ids(target).each do |farmer_id|
+      farmer_ids = training_participation_target_farmer_ids(target)
+      next if farmer_ids.empty?
+
+      # These labels and activity keys belong to the target, not to each farmer.
+      # Compute them once while retaining the original membership/union order.
+      labels = {
+        months: [target.month_name.to_s.strip].reject(&:blank?),
+        ics: [target_ics_label(target).to_s.strip].reject(&:blank?),
+        village: [target_village_label(target).to_s.strip].reject(&:blank?),
+        vrp: [target.vrp&.name.to_s.strip].reject(&:blank?),
+        fcoc: [target.fco_name.to_s.strip, target.vrp&.fcoc.to_s.strip].reject(&:blank?),
+        cluster_incharge: [target.vrp&.cluster_incharge.to_s.strip].reject(&:blank?),
+        jeevika_jankar_name: [target.vrp&.name.to_s.strip].reject(&:blank?),
+        target_owner: [target.vrp&.name.to_s.strip].reject(&:blank?),
+        registered_by: [target_mapping_registered_by_name(target)].reject(&:blank?),
+        main_activities: [target.main_activity_name.to_s.strip].reject(&:blank?),
+        sub_activities: [target.activity_name.to_s.strip].reject(&:blank?),
+        assigned_activity_keys: training_participation_target_activity_keys(target)
+      }
+      pending_available = training_participation_month_open?(target.month_name)
+      farmer_ids.each do |farmer_id|
         unique_farmer_key = training_participation_target_farmer_key(farmer_id)
         membership_key = training_participation_membership_key(unique_farmer_key, target.month_name)
         memberships[membership_key] ||= {
@@ -7031,19 +7072,8 @@ class ModulesController < ApplicationController
           pending_available: false
         }
 
-        memberships[membership_key][:months] |= [target.month_name.to_s.strip].reject(&:blank?)
-        memberships[membership_key][:ics] |= [target_ics_label(target).to_s.strip].reject(&:blank?)
-        memberships[membership_key][:village] |= [target_village_label(target).to_s.strip].reject(&:blank?)
-        memberships[membership_key][:vrp] |= [target.vrp&.name.to_s.strip].reject(&:blank?)
-        memberships[membership_key][:fcoc] |= [target.fco_name.to_s.strip, target.vrp&.fcoc.to_s.strip].reject(&:blank?)
-        memberships[membership_key][:cluster_incharge] |= [target.vrp&.cluster_incharge.to_s.strip].reject(&:blank?)
-        memberships[membership_key][:jeevika_jankar_name] |= [target.vrp&.name.to_s.strip].reject(&:blank?)
-        memberships[membership_key][:target_owner] |= [target.vrp&.name.to_s.strip].reject(&:blank?)
-        memberships[membership_key][:registered_by] |= [target_mapping_registered_by_name(target)].reject(&:blank?)
-        memberships[membership_key][:main_activities] |= [target.main_activity_name.to_s.strip].reject(&:blank?)
-        memberships[membership_key][:sub_activities] |= [target.activity_name.to_s.strip].reject(&:blank?)
-        memberships[membership_key][:assigned_activity_keys] |= training_participation_target_activity_keys(target)
-        memberships[membership_key][:pending_available] ||= training_participation_month_open?(target.month_name)
+        labels.each { |key, values| memberships[membership_key][key] |= values }
+        memberships[membership_key][:pending_available] ||= pending_available
         memberships[membership_key][:source_farmer_ids] |= [farmer_id.to_s]
       end
     end.transform_values do |membership|
@@ -8409,11 +8439,19 @@ class ModulesController < ApplicationController
   # that session. Treat the individual module as belonging to that combined
   # target without allowing an unrelated activity to complete it.
   def dashboard_training_activity_text_matches?(record_value, target_value)
-    record_value = normalize_training_activity_label(record_value)
-    target_value = normalize_training_activity_label(target_value)
-    return true if record_value.blank? || target_value.blank?
+    @training_activity_label_matches ||= {}
+    key = [record_value.to_s, target_value.to_s]
+    return @training_activity_label_matches[key] if @training_activity_label_matches.key?(key)
 
-    record_value == target_value || target_value.include?(record_value) || record_value.include?(target_value)
+    record_label = normalize_training_activity_label(record_value)
+    target_label = normalize_training_activity_label(target_value)
+    result = record_label.blank? || target_label.blank? || record_label == target_label ||
+      target_label.include?(record_label) || record_label.include?(target_label)
+
+    # Cache only this pure text comparison, not target visibility/completion.
+    # Snapshot inputs so String#replace cannot change an existing cache key.
+    @training_activity_label_matches.clear if @training_activity_label_matches.size >= 4096
+    @training_activity_label_matches[key.map { |value| value.dup.freeze }.freeze] = result
   end
 
   def normalize_training_activity_label(value)
@@ -10049,7 +10087,10 @@ class ModulesController < ApplicationController
     CatalogueReadCache.fetch(location_catalogue_cache, key,
       version: location_catalogue_revision, current_version: -> { read_location_catalogue_revision },
       shared: shared_form_catalogue_cache) do
-      cached_location_master_records(module_slug).sort_by { |record| module_record_sort_value(record) }
+      # A cold page used to encode every row into the unsorted cache, instantiate
+      # and decode it again, then re-encode it into this sorted cache.
+      ModuleMirror.read_scope(module_slug).order(created_at: :desc).to_a
+        .sort_by { |record| module_record_sort_value(record) }
         .map { |record| record.attributes.merge("data" => record.data.to_json) }
     end
   end
@@ -12986,16 +13027,20 @@ class ModulesController < ApplicationController
   end
 
   def other_target_record_matches_target?(target, selected_vrp, selected_month, selected_ics, selected_village, selected_topic, selected_subject)
-    vrp_values = [
-      target.vrp_id,
-      target.vrp&.name,
-      target.vrp&.user_name
-    ].map { |value| normalize_dashboard_text(value) }.reject(&:blank?)
+    @other_target_match_values ||= {}.compare_by_identity
+    inputs = [target.vrp_id, target.vrp&.name, target.vrp&.user_name, target.month_name,
+      target.ics_id, target.ics_name, target.village_id, target.village_name].map(&:to_s)
+    cached = @other_target_match_values[target]
+    unless cached && cached.first == inputs
+      normalized = inputs.map { |value| normalize_dashboard_text(value) }
+      values = [normalized.first(3).reject(&:blank?), normalized[3],
+        normalized[4, 2].reject(&:blank?), normalized[6, 2].reject(&:blank?)]
+      cached = @other_target_match_values[target] = [inputs.map(&:dup), values]
+    end
+    owners, month, ics_values, village_values = cached.last
 
-    vrp_values.include?(selected_vrp) &&
-      normalize_dashboard_text(target.month_name) == selected_month &&
-      [target.ics_id, target.ics_name].map { |value| normalize_dashboard_text(value) }.reject(&:blank?).include?(selected_ics) &&
-      [target.village_id, target.village_name].map { |value| normalize_dashboard_text(value) }.reject(&:blank?).include?(selected_village) &&
+    owners.include?(selected_vrp) && month == selected_month &&
+      ics_values.include?(selected_ics) && village_values.include?(selected_village) &&
       dashboard_training_activity_text_matches?(selected_topic, target.main_activity_name) &&
       dashboard_training_activity_text_matches?(selected_subject, target.activity_name)
   end
@@ -13250,16 +13295,17 @@ class ModulesController < ApplicationController
     text = value.to_s.strip
     return nil if text.blank?
 
-    Date::MONTHNAMES.each_with_index do |name, index|
+    @month_number_values ||= {}
+    return @month_number_values[text] if @month_number_values.key?(text)
+    @month_number_values.clear if @month_number_values.size >= 4096
+
+    normalized_text = normalize_dashboard_text(text)
+    @month_number_values[text] = Date::MONTHNAMES.each_with_index.find do |name, index|
       next if index.zero?
 
-      normalized_name = normalize_dashboard_text(name)
-      normalized_abbr = normalize_dashboard_text(name[0, 3])
-      normalized_text = normalize_dashboard_text(text)
-      return index if [normalized_name, normalized_abbr, index.to_s, format("%02d", index)].include?(normalized_text)
-    end
-
-    nil
+      [normalize_dashboard_text(name), normalize_dashboard_text(name[0, 3]),
+        index.to_s, format("%02d", index)].include?(normalized_text)
+    end&.last
   end
 
   def group_jeevika_jankar_training_bill_rows(rows)
@@ -13507,25 +13553,21 @@ class ModulesController < ApplicationController
   end
 
   def training_record_matches_vrp?(record, vrp)
-    values = [
-      record.data["jeevika_jankar_id"],
-      record.data["vrp_id"],
-      record.data["trainer_contact"],
-      record.data["trainer_name"],
-      record.data["jeevika_jankar_name"],
-      record.data["select_vrp"],
-      record.data["vrp_name"]
-    ].map { |value| normalize_dashboard_text(value) }.reject(&:blank?)
+    # The existing input-aware caches retain exact matching and notice in-place
+    # name/contact edits. Both readers compare the same seven record identifiers.
+    (training_record_owner_values(record) & training_vrp_owner_values(vrp)).any?
+  end
 
-    labels = [
-      vrp.id,
-      vrp.name,
-      vrp.mobile_no,
-      vrp.user_name,
-      [vrp.name, vrp.mobile_no.presence].compact_blank.join(" - ")
-    ].map { |value| normalize_dashboard_text(value) }.reject(&:blank?)
+  def training_vrp_owner_value_set(vrps)
+    Array(vrps).each_with_object(Set.new) do |vrp, values|
+      values.merge(training_vrp_owner_values(vrp))
+    end
+  end
 
-    (values & labels).any?
+  def training_record_matches_owner_values?(record, owner_values)
+    return false if owner_values.blank?
+
+    training_record_owner_values(record).any? { |value| owner_values.include?(value) }
   end
 
   def training_record_matches_month?(record, month_name)
@@ -13820,7 +13862,14 @@ class ModulesController < ApplicationController
   end
 
   def gram_panchayat_name_lookup
-    @gram_panchayat_name_lookup ||= ModuleRecordReadQuery.projected_data_rows(
+    @gram_panchayat_name_lookup ||= CatalogueReadCache.fetch(location_catalogue_cache,
+      ["jj-gram-name-lookup-v1", location_catalogue_revision],
+      version: location_catalogue_revision, current_version: -> { read_location_catalogue_revision },
+      shared: shared_form_catalogue_cache) { build_gram_panchayat_name_lookup }
+  end
+
+  def build_gram_panchayat_name_lookup
+    ModuleRecordReadQuery.projected_data_rows(
       ModuleMirror.read_scope(["gram-panchayat-master", "lg-directory-list", "village-master"]), LOCATION_DATA_KEYS)
       .map { |id, data| LocationRecord.new(id, data) }
       .select { |record| active_module_record?(record) }
@@ -15991,12 +16040,17 @@ class ModulesController < ApplicationController
     end
 
     candidates = module_reference_source_keys(source[:module], source[:field])
-    @module_field_reference_options[field.to_s] = ModuleMirror.rows_for([source[:module]]).filter_map do |record|
-      label = candidates.filter_map { |key| record.data[key].presence }.first
-      next if label.blank?
+    scope = ModuleMirror.read_scope(source[:module])
+    @module_field_reference_options[field.to_s] = ModuleFieldOptionsCache.fetch(scope,
+      ["reference-options-v1", *candidates], version: module_field_options_revision(scope)) do
+      ModuleRecordReadQuery.projected_data_rows(scope.order(created_at: :desc, id: :desc), candidates)
+        .filter_map do |id, data|
+          label = candidates.filter_map { |key| data[key].presence }.first
+          next if label.blank?
 
-      { id: record.id.to_s, label: label.to_s, record_type: "ModuleRecord" }
-    end.uniq { |option| option[:id] }
+          { id: id.to_s, label: label.to_s, record_type: "ModuleRecord" }
+        end.uniq { |option| option[:id] }
+    end
   end
 
   def module_reference_source_keys(module_slug, field_key)
@@ -17312,9 +17366,9 @@ class ModulesController < ApplicationController
     # Rails timestamps, so an edit to an older row cannot leave a stale
     # dropdown merely because another row has the newest updated_at value.
     key = ["jj-location-hierarchy-v1", location_catalogue_revision]
-    @location_hierarchy_mappings = DashboardCacheFill.synchronize(key) do
-      location_catalogue_cache.fetch(key, expires_in: 1.hour) { build_location_hierarchy_mappings }
-    end.deep_dup
+    @location_hierarchy_mappings = CatalogueReadCache.fetch(location_catalogue_cache, key,
+      version: location_catalogue_revision, current_version: -> { read_location_catalogue_revision },
+      shared: shared_form_catalogue_cache) { build_location_hierarchy_mappings }.deep_dup
   end
 
   def location_hierarchy_browser_json
@@ -17393,21 +17447,21 @@ class ModulesController < ApplicationController
     normalized_slugs = slugs.map(&:to_s).sort.freeze
     key = ["jj-location-projection-v1", normalized_slugs, location_catalogue_revision]
 
-    DashboardCacheFill.synchronize(key) do
-      location_catalogue_cache.fetch(key, expires_in: 1.hour) do
-        quoted_keys = LOCATION_DATA_KEYS.map { |key| ActiveRecord::Base.connection.quote(key) }.join(", ")
-        data_projection = Arel.sql(
-          "(SELECT COALESCE(jsonb_object_agg(key, value), '{}'::jsonb) " \
-          "FROM jsonb_each(#{jsonb_object_or_empty('data')}) WHERE key IN (#{quoted_keys}))"
-        )
+    CatalogueReadCache.fetch(location_catalogue_cache, key,
+      version: location_catalogue_revision, current_version: -> { read_location_catalogue_revision },
+      shared: shared_form_catalogue_cache) do
+      quoted_keys = LOCATION_DATA_KEYS.map { |key| ActiveRecord::Base.connection.quote(key) }.join(", ")
+      data_projection = Arel.sql(
+        "(SELECT COALESCE(jsonb_object_agg(key, value), '{}'::jsonb) " \
+        "FROM jsonb_each(#{jsonb_object_or_empty('data')}) WHERE key IN (#{quoted_keys}))"
+      )
 
-        ModuleMirror.read_scope(normalized_slugs)
-          .where(catalogue_active: true)
-          .order(created_at: :desc)
-          .pluck(:module_slug, :id, data_projection)
-          .map { |slug, id, data| [slug, id, data].freeze }
-          .freeze
-      end
+      ModuleMirror.read_scope(normalized_slugs)
+        .where(catalogue_active: true)
+        .order(created_at: :desc)
+        .pluck(:module_slug, :id, data_projection)
+        .map { |slug, id, data| [slug, id, data].freeze }
+        .freeze
     end
   end
 
@@ -17418,20 +17472,20 @@ class ModulesController < ApplicationController
     normalized_slugs = slugs.map(&:to_s).sort.freeze
     key = ["jj-lg-directory-projection-v1", normalized_slugs, location_catalogue_revision]
 
-    DashboardCacheFill.synchronize(key) do
-      location_catalogue_cache.fetch(key, expires_in: 1.hour) do
-        quoted_keys = LOCATION_DATA_KEYS.map { |field| ActiveRecord::Base.connection.quote(field) }.join(", ")
-        data_projection = Arel.sql(
-          "(SELECT COALESCE(jsonb_object_agg(key, value), '{}'::jsonb) " \
-          "FROM jsonb_each(#{jsonb_object_or_empty('data')}) WHERE key IN (#{quoted_keys}))"
-        )
+    CatalogueReadCache.fetch(location_catalogue_cache, key,
+      version: location_catalogue_revision, current_version: -> { read_location_catalogue_revision },
+      shared: shared_form_catalogue_cache) do
+      quoted_keys = LOCATION_DATA_KEYS.map { |field| ActiveRecord::Base.connection.quote(field) }.join(", ")
+      data_projection = Arel.sql(
+        "(SELECT COALESCE(jsonb_object_agg(key, value), '{}'::jsonb) " \
+        "FROM jsonb_each(#{jsonb_object_or_empty('data')}) WHERE key IN (#{quoted_keys}))"
+      )
 
-        ModuleMirror.read_scope(normalized_slugs)
-          .order(created_at: :desc)
-          .pluck(:module_slug, :id, data_projection)
-          .map { |slug, id, data| [slug, id, data].freeze }
-          .freeze
-      end
+      ModuleMirror.read_scope(normalized_slugs)
+        .order(created_at: :desc)
+        .pluck(:module_slug, :id, data_projection)
+        .map { |slug, id, data| [slug, id, data].freeze }
+        .freeze
     end
   end
 

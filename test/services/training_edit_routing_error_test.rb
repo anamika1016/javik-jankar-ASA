@@ -72,7 +72,7 @@ class TrainingEditRerouteTest < ActiveSupport::TestCase
   end
 
   def pending_revision(approver)
-    ModuleRecord.create!(module_slug: TrainingEditApproval::SLUG, data: {
+    ModuleEntry.create!(module_slug: TrainingEditApproval::SLUG, data: {
       "record_id" => 1, "status" => "Pending", "step" => 0,
       "before" => { "fco_name" => OFFICE }, "proposed" => {},
       "requester" => { "id" => 999, "record_type" => "User", "username" => "cc_user" },
@@ -150,7 +150,7 @@ end
 # evidence either way; touching them unassigned requests that were fine.
 class TrainingEditRerouteSafetyTest < ActiveSupport::TestCase
   def revision_with(extra)
-    ModuleRecord.create!(module_slug: TrainingEditApproval::SLUG, data: {
+    ModuleEntry.create!(module_slug: TrainingEditApproval::SLUG, data: {
       "record_id" => 1, "status" => "Pending", "step" => 0,
       "before" => {}, "proposed" => {}, "history" => [],
       "approval_role" => "agronomist", "approvers" => ["Approver"]

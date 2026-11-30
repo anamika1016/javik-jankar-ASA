@@ -6,7 +6,7 @@ class TrainingEditApprovalTest < ActiveSupport::TestCase
     previous_cache = Rails.cache
     directory = Dir.mktmpdir("jj-shared-revision-")
     Rails.cache = ActiveSupport::Cache::FileStore.new(directory)
-    row = ModuleRecord.create!(module_slug: TrainingEditApproval::SLUG,
+    row = ModuleEntry.create!(module_slug: TrainingEditApproval::SLUG,
       data: { "record_id" => "shared-cache-training", "status" => "Pending", "before" => { "photo" => "x" * 100_000 } })
     expected = TrainingEditApproval.unapproved_record_ids
     TrainingEditApproval::REVISION_READ_CACHE.clear
@@ -24,7 +24,7 @@ class TrainingEditApprovalTest < ActiveSupport::TestCase
     row.update_columns(data: row.data.merge("status" => "Approved"))
     TrainingEditApproval::REVISION_READ_CACHE.clear
     refute_includes TrainingEditApproval.unapproved_record_ids, "shared-cache-training"
-    ModuleRecord.transaction(requires_new: true) do
+    ModuleEntry.transaction(requires_new: true) do
       row.update_columns(data: row.data.merge("status" => "Pending"))
       TrainingEditApproval::REVISION_READ_CACHE.clear
       assert_includes TrainingEditApproval.unapproved_record_ids, "shared-cache-training"
@@ -41,7 +41,7 @@ class TrainingEditApprovalTest < ActiveSupport::TestCase
 
   test "shared revision cache outages preserve the original database-backed decision" do
     previous_cache = Rails.cache
-    row = ModuleRecord.create!(module_slug: TrainingEditApproval::SLUG,
+    row = ModuleEntry.create!(module_slug: TrainingEditApproval::SLUG,
       data: { "record_id" => "cache-outage-training", "status" => "Pending" })
     Rails.cache = Class.new do
       def read(*) = raise(IOError, "Unavailable")
@@ -57,10 +57,10 @@ class TrainingEditApprovalTest < ActiveSupport::TestCase
   end
 
   test "revision cache respects savepoint rollback and does not leak uncommitted approval results" do
-    row = ModuleRecord.create!(module_slug: TrainingEditApproval::SLUG,
+    row = ModuleEntry.create!(module_slug: TrainingEditApproval::SLUG,
       data: { "record_id" => "rollback-training", "status" => "Pending" })
     assert_includes TrainingEditApproval.unapproved_record_ids, "rollback-training"
-    ModuleRecord.transaction(requires_new: true) do
+    ModuleEntry.transaction(requires_new: true) do
       row.update_columns(data: row.data.merge("status" => "Approved"))
       refute_includes TrainingEditApproval.unapproved_record_ids, "rollback-training"
       raise ActiveRecord::Rollback
@@ -69,7 +69,7 @@ class TrainingEditApprovalTest < ActiveSupport::TestCase
   end
 
   test "revision cache skips snapshot JSON reads and invalidates direct updates in the same transaction" do
-    row = ModuleRecord.create!(module_slug: TrainingEditApproval::SLUG,
+    row = ModuleEntry.create!(module_slug: TrainingEditApproval::SLUG,
       data: { "record_id" => "cache-training", "status" => "Pending", "before" => { "photo" => "x" * 100000 } })
     assert_includes TrainingEditApproval.unapproved_record_ids, "cache-training"
     queries = []
@@ -89,13 +89,13 @@ class TrainingEditApprovalTest < ActiveSupport::TestCase
   end
 
   test "unapproved record IDs use only each record's newest revision" do
-    old_revision = ModuleRecord.create!(module_slug: TrainingEditApproval::SLUG, data: {
+    old_revision = ModuleEntry.create!(module_slug: TrainingEditApproval::SLUG, data: {
       "record_id" => "training-1", "status" => "Approved"
     })
-    newest_revision = ModuleRecord.create!(module_slug: TrainingEditApproval::SLUG, data: {
+    newest_revision = ModuleEntry.create!(module_slug: TrainingEditApproval::SLUG, data: {
       "record_id" => "training-1", "status" => "Pending"
     })
-    approved_latest_revision = ModuleRecord.create!(module_slug: TrainingEditApproval::SLUG, data: {
+    approved_latest_revision = ModuleEntry.create!(module_slug: TrainingEditApproval::SLUG, data: {
       "record_id" => "training-2", "status" => "Pending"
     })
 
@@ -109,7 +109,7 @@ class TrainingEditApprovalTest < ActiveSupport::TestCase
   end
 
   test "CC edits route to the owning Agronomist without an approval channel" do
-    record = ModuleRecord.create!(module_slug: "training-form", data: { "fco_name" => "FCO-C Sausar", "month" => "August", "training_location" => "Original", "selected_farmer_ids" => ["1"] })
+    record = ModuleEntry.create!(module_slug: "training-form", data: { "fco_name" => "FCO-C Sausar", "month" => "August", "training_location" => "Original", "selected_farmer_ids" => ["1"] })
     fco = User.create!(user_name: "sausar_fco", password: "secret", first_name: "Sausar", last_name: "Approver",
       stakeholder_role: "Agronomist", office_name: "FCO-C Sausar")
     approver = { "id" => fco.id, "record_type" => "User", "user_type" => "user", "username" => fco.user_name }
@@ -134,7 +134,7 @@ class TrainingEditApprovalTest < ActiveSupport::TestCase
       stakeholder_role: "Agronomist", office_name: "FCO-C Sausar")
     other = User.create!(user_name: "other_fco", password: "secret", first_name: "Same Name",
       stakeholder_role: "Agronomist", office_name: "FCO-C Turekela")
-    record = ModuleRecord.create!(module_slug: "training-form", data: { "fco_name" => "FCO-C Sausar" })
+    record = ModuleEntry.create!(module_slug: "training-form", data: { "fco_name" => "FCO-C Sausar" })
     revision = TrainingEditApproval.submit!(record: record, proposed: { "fco_name" => "FCO-C Turekela" },
       actor: { "id" => "99999", "record_type" => "User" })
     assert_equal ["User:#{fco.id}"], revision.data["approver_identities"]
@@ -145,7 +145,7 @@ class TrainingEditApprovalTest < ActiveSupport::TestCase
   test "unassigned old request automatically finds its FCO" do
     fco = User.create!(user_name: "legacy_fco", password: "secret", first_name: "Legacy",
       role: "Agronomist", office_name: "FCO-C Sausar")
-    revision = ModuleRecord.create!(module_slug: TrainingEditApproval::SLUG, data: {
+    revision = ModuleEntry.create!(module_slug: TrainingEditApproval::SLUG, data: {
       "status" => "Pending", "before" => { "fco_name" => "FCO-C Sausar" }, "approvers" => [], "requester" => {} })
     TrainingEditApproval.assign_automatic_approver!(revision)
     assert_equal ["User:#{fco.id}"], revision.reload.data["approver_identities"]
@@ -154,7 +154,7 @@ class TrainingEditApprovalTest < ActiveSupport::TestCase
   test "pending FCO request is reassigned to Agronomist" do
     user = User.create!(user_name: "replacement_agronomist", password: "secret", first_name: "Shailesh",
       role: "Agronomist", office_name: "FCO-C Sausar")
-    revision = ModuleRecord.create!(module_slug: TrainingEditApproval::SLUG, data: {
+    revision = ModuleEntry.create!(module_slug: TrainingEditApproval::SLUG, data: {
       "status" => "Pending", "step" => 0, "before" => { "fco_name" => "FCO-C Sausar" },
       "requester" => {}, "approvers" => ["Hemant Shakkarpude"], "approver_identities" => ["User:99999"] })
     TrainingEditApproval.assign_automatic_approver!(revision)
@@ -168,12 +168,12 @@ class TrainingEditApprovalTest < ActiveSupport::TestCase
     User.create!(user_name: "pending_editor_agronomist", password: "secret", first_name: "Approver",
       role: "Agronomist", office_name: "FCO-C Sausar")
     actor = { "id" => "99991", "record_type" => "User" }
-    record = ModuleRecord.create!(module_slug: "training-form", data: {
+    record = ModuleEntry.create!(module_slug: "training-form", data: {
       "fco_name" => "FCO-C Sausar", "training_location" => "Original" })
     revision = TrainingEditApproval.submit!(record: record, proposed: record.data.merge("training_location" => "First edit"), actor: actor)
     assert_equal "First edit", TrainingEditApproval.edit_data(record, actor)["training_location"]
     assert_includes TrainingEditApproval.pending_for(actor).map(&:id), revision.id
-    assert_no_difference('ModuleRecord.where(module_slug: TrainingEditApproval::SLUG).count') do
+    assert_no_difference('ModuleEntry.where(module_slug: TrainingEditApproval::SLUG).count') do
       updated = TrainingEditApproval.submit!(record: record, proposed: record.data.merge("training_location" => "Second edit"), actor: actor)
       assert_equal revision.id, updated.id
     end
@@ -191,8 +191,8 @@ class TrainingEditApprovalTest < ActiveSupport::TestCase
   end
 
   test "missing FCO does not create an unrouted request" do
-    record = ModuleRecord.create!(module_slug: "training-form", data: { "fco_name" => "Unassigned Office" })
-    assert_no_difference('ModuleRecord.where(module_slug: TrainingEditApproval::SLUG).count') do
+    record = ModuleEntry.create!(module_slug: "training-form", data: { "fco_name" => "Unassigned Office" })
+    assert_no_difference('ModuleEntry.where(module_slug: TrainingEditApproval::SLUG).count') do
       assert_raises(TrainingEditApproval::InvalidTransition) do
         TrainingEditApproval.submit!(record: record, proposed: record.data, actor: { "id" => "99999" })
       end
@@ -200,7 +200,7 @@ class TrainingEditApprovalTest < ActiveSupport::TestCase
   end
 
   test "approver identified by display name and extra spaces can still decide" do
-    revision = ModuleRecord.new(data: {
+    revision = ModuleEntry.new(data: {
       "status" => "Pending", "step" => 0,
       "approvers" => ["Shailesh  Bagde (agricultural specialist)"]
     })
@@ -214,8 +214,8 @@ class TrainingEditApprovalTest < ActiveSupport::TestCase
   end
   test "approval preserves unrelated live edits while publishing CC removal" do
     before = { "fco_name" => "FCO-C Sausar", "cluster_coordinator_name" => "Coordinator", "training_location" => "Old" }
-    record = ModuleRecord.create!(module_slug: "training-form", data: before.merge("training_location" => "New"))
-    revision = ModuleRecord.create!(module_slug: TrainingEditApproval::SLUG, data: {
+    record = ModuleEntry.create!(module_slug: "training-form", data: before.merge("training_location" => "New"))
+    revision = ModuleEntry.create!(module_slug: TrainingEditApproval::SLUG, data: {
       "record_id" => record.id, "before" => before,
       "proposed" => before.merge("cluster_coordinator_name" => "N/A"),
       "status" => "Pending", "step" => 0, "approval_role" => "agronomist",
@@ -244,8 +244,8 @@ class TrainingEditApprovalTest < ActiveSupport::TestCase
       before = { "created_by_id" => "40", "created_by_record_type" => "Vrp",
         "cluster_coordinator_name" => "Coordinator" }
       current = before.merge("created_by_email" => "current@example.test")
-      record = ModuleRecord.create!(module_slug: "training-form", data: current)
-      revision = ModuleRecord.create!(module_slug: TrainingEditApproval::SLUG, data: {
+      record = ModuleEntry.create!(module_slug: "training-form", data: current)
+      revision = ModuleEntry.create!(module_slug: TrainingEditApproval::SLUG, data: {
         "record_id" => record.id, "before" => before,
         "proposed" => before.merge("cluster_coordinator_name" => "N/A", "created_by_email" => "stale@example.test"),
         "status" => "Pending", "step" => 0, "approval_role" => "agronomist",

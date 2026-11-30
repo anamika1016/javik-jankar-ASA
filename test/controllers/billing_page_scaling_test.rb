@@ -100,6 +100,7 @@ class BillingPageScalingTest < ActiveSupport::TestCase
   end
 
   test "totals skip weekly display work and dashboard calls retain it" do
+    ModuleEntry.create!(module_slug: "add-activity-group", data: { "main_activity_name" => "Training", "main_activity_type" => "Training" })
     vrp = owner(40)
     target(vrp, "October", 1)
     c = calculator(nil)

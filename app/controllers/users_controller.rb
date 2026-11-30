@@ -192,8 +192,7 @@ class UsersController < ApplicationController
     records = ModuleMirror.records_for(mirrored)
 
     if remaining.any?
-      records += ModuleEntry
-        .where(module_slug: remaining)
+      records += ModuleMirror.read_scope(remaining)
         .where.not("COALESCE(LOWER(BTRIM(data::jsonb ->> 'deleted')), '') IN (?)", %w[1 true yes deleted])
         .where.not("COALESCE(LOWER(BTRIM(data::jsonb ->> 'is_deleted')), '') IN (?)", %w[1 true yes deleted])
         .where.not("COALESCE(LOWER(BTRIM(data::jsonb ->> 'discarded')), '') IN (?)", %w[1 true yes deleted])
@@ -216,7 +215,7 @@ class UsersController < ApplicationController
       return rows.dup
     end
 
-    ModuleEntry.where(module_slug: slugs).order(created_at: :desc).to_a
+    ModuleMirror.read_scope(slugs).order(created_at: :desc).to_a
   end
 
   def module_record_options(module_slug, field_key)

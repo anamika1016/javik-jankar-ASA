@@ -2195,10 +2195,14 @@ end
 
 
   def fetch_external_vrp_users
-    return Rails.cache.read(EXTERNAL_VRP_USERS_CACHE_KEY) if Rails.cache.read(EXTERNAL_VRP_USERS_CACHE_KEY).present?
+    fresh = Rails.cache.read(EXTERNAL_VRP_USERS_CACHE_KEY)
+    return fresh if fresh.present?
     return Rails.cache.read(EXTERNAL_VRP_USERS_STALE_CACHE_KEY).presence || [] if Rails.cache.read(EXTERNAL_VRP_USERS_UNAVAILABLE_CACHE_KEY)
 
-    DashboardCacheFill.synchronize(EXTERNAL_VRP_USERS_CACHE_KEY) do
+    # Puma workers share Rails.cache but not Ruby mutexes. Recheck the cache
+    # under a cross-process lock so a cold catalogue needs one upstream fetch.
+    catalogue_lock = Rails.env.production? ? SharedCatalogueCache.default : DashboardCacheFill
+    catalogue_lock.synchronize([EXTERNAL_VRP_USERS_CACHE_KEY, "upstream"]) do
       fresh = Rails.cache.read(EXTERNAL_VRP_USERS_CACHE_KEY)
       next fresh if fresh.present?
       next Rails.cache.read(EXTERNAL_VRP_USERS_STALE_CACHE_KEY).presence || [] if Rails.cache.read(EXTERNAL_VRP_USERS_UNAVAILABLE_CACHE_KEY)

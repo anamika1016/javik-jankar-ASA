@@ -130,7 +130,7 @@ class DashboardReportsController < ModulesController
     # 2. FCO Filter (depends on selected Activity)
     vrp_fcos = unfiltered_vrps.map(&:fcoc)
     target_fcos = unfiltered_targets.map(&:fco_name)
-    afl_fcos = ModuleEntry.where(module_slug: "add-farmer-form").pluck(Arel.sql("data::jsonb ->> 'fco_name'"))
+    afl_fcos = ModuleMirror.read_scope("add-farmer-form").pluck(Arel.sql("data::jsonb ->> 'fco_name'"))
     all_fcos = (DashboardFcoDirectory.names + dashboard_master_fco_names + vrp_fcos + target_fcos + afl_fcos).compact_blank.map { |f| f.to_s.strip }.reject(&:blank?)
     @filter_fcoc_options = all_fcos.group_by { |f| AgreementVrpScope.office_key(f) }.filter_map { |key, names| DashboardFcoDirectory.name_for(names.first) if key.present? }.uniq.sort
     # A posted user only works in their own FCO, so the picker offers just that
@@ -1404,8 +1404,12 @@ class DashboardReportsController < ModulesController
     end
 
     if @filtered_vrps.present?
+      # Keep the exact "matches any visible JJ" rule without normalizing the
+      # same record/JJ identifiers for every pair. The parent controller uses
+      # this same set-based equivalence for its report routes.
+      visible_owner_values = training_vrp_owner_value_set(@filtered_vrps)
       records = records.select do |record|
-        @filtered_vrps.any? { |vrp| training_record_matches_vrp?(record, vrp) }
+        training_record_matches_owner_values?(record, visible_owner_values)
       end
     end
 

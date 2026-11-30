@@ -82,6 +82,7 @@ class JeevikaBillStaffScopeTest < ActiveSupport::TestCase
       { farmer_ids: ["1", "2"], farmers: [farmer, { id: "2", farmer_name: "B" }] },
       { farmer_ids: ["1"], farmers: [{ id: "1", farmer_name: "Legacy" }] }]
     controller = ModulesController.new
+    controller.define_singleton_method(:record_source_slug) { "training-form" }
     controller.define_singleton_method(:training_target_mappings) { mappings }
     packed = controller.send(:training_target_browser_payload)
     assert_equal 3, packed[:farmers].size

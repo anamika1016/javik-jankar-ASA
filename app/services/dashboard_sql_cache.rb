@@ -26,6 +26,9 @@ class DashboardSqlCache
 
   def revision
     @revision ||= begin
+      stamp = ModuleRecordReadVersion.read(dependencies: %w[afls target_mappings vrps])
+      return @revision = stamp if stamp
+
       # Keep row counts in the revision so deletes invalidate cached dashboard
       # results too. MAX(updated_at) alone cannot detect deletion of an older row.
       expressions = TABLES.flat_map do |table|

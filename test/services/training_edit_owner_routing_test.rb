@@ -45,7 +45,7 @@ class TrainingEditOwnerRoutingTest < ActiveSupport::TestCase
   test "once transferred, the edit goes to Transfer By instead" do
     receiver = User.create!(user_name: "new_owner", password: "secret", first_name: "Akash",
       last_name: "Raut", role: "Agronomist", office_name: OFFICE, user_type: "User", status: "Active")
-    ModuleRecord.create!(module_slug: "jeevika-jankar-transfer", data: {
+    ModuleEntry.create!(module_slug: "jeevika-jankar-transfer", data: {
       "user_name" => "Akash Raut (Agronomist)", "status" => "Active",
       "jeevika_jankar_names" => ["JJ One - #{@vrp.id}"]
     })
@@ -58,7 +58,7 @@ class TrainingEditOwnerRoutingTest < ActiveSupport::TestCase
   test "a transfer for a different Jeevika Jankar does not move this one" do
     User.create!(user_name: "other_owner", password: "secret", first_name: "Akash", last_name: "Raut",
       role: "Agronomist", office_name: OFFICE, user_type: "User", status: "Active")
-    ModuleRecord.create!(module_slug: "jeevika-jankar-transfer", data: {
+    ModuleEntry.create!(module_slug: "jeevika-jankar-transfer", data: {
       "user_name" => "Akash Raut", "status" => "Active",
       "jeevika_jankar_names" => ["Someone Else - #{@vrp.id + 777}"]
     })
@@ -69,7 +69,7 @@ class TrainingEditOwnerRoutingTest < ActiveSupport::TestCase
   test "an inactive transfer record is ignored and the registrar keeps it" do
     User.create!(user_name: "stale_owner", password: "secret", first_name: "Akash", last_name: "Raut",
       role: "Agronomist", office_name: OFFICE, user_type: "User", status: "Active")
-    ModuleRecord.create!(module_slug: "jeevika-jankar-transfer", data: {
+    ModuleEntry.create!(module_slug: "jeevika-jankar-transfer", data: {
       "user_name" => "Akash Raut", "status" => "Inactive",
       "jeevika_jankar_names" => ["JJ One - #{@vrp.id}"]
     })
