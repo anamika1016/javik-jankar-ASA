@@ -385,7 +385,11 @@ module Api
       end
 
       def bill_records
-        @bill_records ||= ModuleEntry.where(module_slug: BILL_SLUG).order(created_at: :desc, id: :desc).to_a
+        # Read the authoritative dedicated bill table when it is available,
+        # matching the web list. The compatibility `module_entries` view
+        # unions every module table and can be both slow and fragile on the
+        # mobile refresh path.
+        @bill_records ||= ModuleMirror.read_scope(BILL_SLUG).order(created_at: :desc, id: :desc).to_a
       end
 
       # Keep the API list on the same preloaded path as the web bill list. Without
