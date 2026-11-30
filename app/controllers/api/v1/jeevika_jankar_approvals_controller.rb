@@ -4,10 +4,9 @@ module Api
       include VrpAccess
 
       def index
-        # Deciding who is in the queue already looks every Jeevika Jankar up by
-        # email and by mobile, so the batch has to be warm before that runs
-        # rather than before the rows are built.
-        preload_vrp_creator_identity_lookups!(Vrp.all.to_a) unless admin_user?
+        # approval_queue loads the candidates and warms the identity lookups
+        # before evaluating access. Preloading Vrp.all here repeated that full
+        # table read on every request without changing the resulting queue.
         queue = approval_queue.to_a
         # Each row then reads the approval history, the approval master and who
         # registered the Jeevika Jankar; the web approvals screen preloads the

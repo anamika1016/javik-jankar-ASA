@@ -143,7 +143,8 @@ module Api
       def training_participation_status(targets)
         farmer_ids = targets.flat_map { |target| mapped_farmer_ids(target) }.uniq
         attendance = Hash.new(0)
-        ModuleMirror.read_scope("training-form").select { |record| active_record?(record) }.each do |record|
+        attendance_records = projected_dashboard_records("training-form", %w[status is_deleted selected_farmer_ids])
+        attendance_records.select { |record| active_record?(record) }.each do |record|
           Array(record.data["selected_farmer_ids"]).map(&:to_s).uniq.each { |farmer_id| attendance[farmer_id] += 1 }
         end
         green = farmer_ids.count { |id| attendance[id] >= 3 }
@@ -292,8 +293,10 @@ module Api
       end
 
       def target_achievement(target)
-        @achievement_records_by_target ||= ModuleEntry
-          .where(module_slug: %w[training-form seed-distribution-target papl360-target add-farmer-form])
+        @achievement_records_by_target ||= projected_dashboard_records(
+          %w[training-form seed-distribution-target papl360-target add-farmer-form],
+          %w[status is_deleted target_mapping_id selected_farmer_ids achievement no_farmer]
+        )
           .select { |record| active_record?(record) }
           .group_by { |record| record.data["target_mapping_id"].to_s }
         records = @achievement_records_by_target.fetch(target.id.to_s, [])
@@ -335,6 +338,21 @@ module Api
       def active_record?(record)
         status = record.data["status"].to_s.strip.downcase
         !%w[inactive rejected returned deleted].include?(status) && !record.data["is_deleted"].to_s.casecmp("true").zero?
+      end
+
+      # Dashboard calculations only use a few JSON fields. Training rows can
+      # contain large photos and farmer detail blobs, so project the fields
+      # needed by the existing calculations before Rails loads each record.
+      def projected_dashboard_records(slugs, fields)
+        connection = ModuleEntry.connection
+        pairs = fields.map do |field|
+          "#{connection.quote(field)} , data::jsonb -> #{connection.quote(field)}"
+        end.join(", ")
+        projection = "jsonb_build_object(#{pairs})::text AS data"
+
+        ModuleMirror.read_scope(slugs)
+          .select(:id, :module_slug, :created_at, :updated_at)
+          .select(Arel.sql(projection))
       end
 
       def same_text?(left, right)

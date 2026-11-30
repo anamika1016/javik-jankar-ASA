@@ -32,7 +32,7 @@ module Api
           }, status: :unprocessable_entity
         end
 
-        duplicate = ModuleEntry.where(module_slug: "add-vrp-type").find do |record|
+        duplicate = ModuleMirror.read_scope("add-vrp-type").find do |record|
           existing_name = record.data["jeevika_jankar_type_name"].presence ||
             record.data["vrp_type_name"].presence ||
             record.data["position_type_name"].presence
@@ -141,7 +141,7 @@ module Api
         loader = -> { scope.order(created_at: :desc).map { |record| record_payload(record, fields) } }
         return loader.call if Rails.env.test? || !Rails.application.config.action_controller.perform_caching
 
-        version = scope.reorder(nil).pick(Arel.sql("MAX(updated_at)"), Arel.sql("MAX(id)"))
+        version = scope.reorder(nil).pick(Arel.sql("MAX(updated_at), MAX(id)"))
         cache_key = ["api/v1/jj-masters-v2", resource_name, include_inactive?, master_filter_values, *version]
         Rails.cache.fetch(cache_key, expires_in: 30.minutes, &loader)
       rescue StandardError => error
@@ -156,14 +156,14 @@ module Api
       end
 
       def fallback_master_rows(slug, fields)
-        records = ModuleEntry.where(module_slug: slug).order(created_at: :desc).to_a
+        records = ModuleMirror.read_scope(slug).order(created_at: :desc).to_a
         records.select! { |record| active_record?(record) } unless include_inactive?
         records.select! { |record| matches_filters?(record) }
         records.map { |record| record_payload(record, fields) }
       end
 
       def filtered_master_scope(slug)
-        scope = ModuleEntry.where(module_slug: slug)
+        scope = ModuleMirror.read_scope(slug)
         unless include_inactive?
           scope = scope.where("COALESCE(LOWER(BTRIM(data::jsonb ->> 'status')), '') IN ('', 'active')")
         end
