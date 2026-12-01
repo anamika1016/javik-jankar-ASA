@@ -355,9 +355,9 @@ class Api::V1::FarmerTargetApisControllerTest < ActionDispatch::IntegrationTest
     User.create!(defaults.merge(attributes))
   end
 
-  test "training list corrects stale total without confusing registered farmers and attendance" do
+  test "training list counts unique selected farmers separately from attendance" do
     record = ModuleRecord.create!(module_slug: "training-form", data: {
-      "male_count" => "07", "female_count" => "3", "total_farmer_count" => "2",
+      "male_count" => "07", "female_count" => "3", "total_farmer_count" => "99",
       "farmer_count" => "99", "selected_farmer_ids" => ["1", "1", "2"]
     })
     get "/api/v1/farmer-trainings", headers: auth_headers, as: :json
@@ -365,9 +365,9 @@ class Api::V1::FarmerTargetApisControllerTest < ActionDispatch::IntegrationTest
     data = response.parsed_body["farmer_trainings"].find { |row| row["id"] == record.id }["data"]
     assert_equal "7", data["male_count"]
     assert_equal "3", data["female_count"]
-    assert_equal "10", data["total_farmer_count"]
+    assert_equal "2", data["total_farmer_count"]
     assert_equal "2", data["farmer_count"]
-    assert_equal "2", record.reload.data["total_farmer_count"], "read path must not rewrite saved forms"
+    assert_equal "99", record.reload.data["total_farmer_count"], "read path must not rewrite saved forms"
   end
 
   test "mapped farmer loading batches queries and preserves completion and month filters" do

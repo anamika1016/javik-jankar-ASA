@@ -143,7 +143,9 @@ module Api
 
         version = scope.reorder(nil).pick(Arel.sql("MAX(updated_at), MAX(id)"))
         cache_key = ["api/v1/jj-masters-v2", resource_name, include_inactive?, master_filter_values, *version]
-        Rails.cache.fetch(cache_key, expires_in: 30.minutes, &loader)
+        # Cache stores may yield the cache key and options on a miss. Invoke
+        # the zero-argument loader explicitly so production caching works.
+        Rails.cache.fetch(cache_key, expires_in: 30.minutes) { loader.call }
       rescue StandardError => error
         # A cache backend/serializer mismatch or a database with older JSON
         # support must not turn these read-only dropdown APIs into a 500. Keep

@@ -10457,13 +10457,21 @@ class ModulesController < ApplicationController
     data = record.data
     return true if target_record_creator_id_matches?(data)
 
-    current_values = normalized_visibility_values(
+    current_inputs = [
       current_app_user&.dig("username"),
       current_app_user&.dig("user_name"),
       current_app_user&.dig("name"),
       current_app_user&.dig("email"),
       current_app_user&.dig("mobile_no")
-    )
+    ]
+    # The same logged-in identity is compared with every training row. Cache
+    # its normalization only for this request; a snapshot also detects edits
+    # to the identity strings before a subsequent visibility check.
+    unless defined?(@target_creator_visibility_inputs) && @target_creator_visibility_inputs == current_inputs
+      @target_creator_visibility_inputs = current_inputs.deep_dup
+      @target_creator_visibility_values = normalized_visibility_values(*current_inputs)
+    end
+    current_values = @target_creator_visibility_values
     record_values = normalized_visibility_values(
       data["created_by_username"],
       data["created_by_name"],

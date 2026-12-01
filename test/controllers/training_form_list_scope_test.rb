@@ -38,7 +38,7 @@ class TrainingFormListScopeTest < ActionDispatch::IntegrationTest
     cells = rows.first.css("td").map { |cell| cell.text.strip }
     assert_equal "7", cells[headers.index("Male Count")]
     assert_equal "3", cells[headers.index("Female Count")]
-    assert_equal "10", cells[headers.index("Total Farmer Count")]
+    assert_equal "2", cells[headers.index("Total Farmer Count")]
     assert_equal "2", cells[headers.index("Farmer Count")]
   end
 

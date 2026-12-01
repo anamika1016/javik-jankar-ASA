@@ -3,6 +3,21 @@ require "test_helper"
 class PerformanceRescanEquivalenceTest < ActiveSupport::TestCase
   self.fixture_table_names = []
 
+  test "training creator visibility preserves matching and notices identity edits" do
+    controller = ModulesController.new
+    identity = { "username" => String.new("First Login"), "name" => "First Owner" }
+    controller.define_singleton_method(:current_app_user) { identity }
+    controller.define_singleton_method(:target_record_creator_id_matches?) { |_| false }
+    match = ->(data) { controller.send(:target_record_created_by_current_user?, ModuleEntry.new(data: data)) }
+
+    assert match.call("created_by_username" => " FIRST LOGIN ")
+    assert match.call("trainer_name" => "first owner")
+    refute match.call("created_by_username" => "other")
+    identity["username"].replace("Second Login")
+    refute match.call("created_by_username" => "first login")
+    assert match.call("created_by_username" => "second login")
+  end
+
   test "training owner matches retain every identifier and observe in-place edits" do
     controller = ModulesController.new
     owner = Vrp.new(id: 12, name: "Owner", user_name: "login", mobile_no: "123")

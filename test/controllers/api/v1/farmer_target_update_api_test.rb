@@ -42,7 +42,7 @@ class Api::V1::FarmerTargetUpdateApiTest < ActionDispatch::IntegrationTest
     assert_equal "9", data["male_count"]
     assert_equal "4", data["female_count"]
     assert_equal "New Hall", data["training_location"]
-    assert_equal "13", data["total_farmer_count"], "total follows the edited male and female counts"
+    assert_equal "2", data["total_farmer_count"], "total follows the unique selected farmers, independently of attendance"
   end
 
   test "fields left out of a farmer training edit are kept" do
@@ -353,7 +353,7 @@ class Api::V1::FarmerTargetUpdateApiTest < ActionDispatch::IntegrationTest
   end
 
   def training_record
-    @training_record ||= ModuleRecord.create!(module_slug: "training-form", data: {
+    @training_record ||= ModuleEntry.create!(module_slug: "training-form", data: {
       "month" => "July", "ics_block" => "ICS-1", "ics_name" => "ICS-1",
       "gram_name" => "Village 1", "village_name" => "Village 1", "fco_name" => "FCO-C Sausar",
       "trainer_name" => "Trainer", "trainer_contact" => "9876511000",

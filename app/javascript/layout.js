@@ -2812,7 +2812,7 @@ function initDeferredLayoutPage() {
 	        message = "Female Count 0 se kam nahi ho sakta.";
 	      }
 
-          // Male + Female only feeds Total Farmer Count; it need not match Farmer Count.
+          // Male and female attendance are validated independently of the selected farmer count.
           if (!invalidInput && (!Number.isInteger(maleCountValue) || !Number.isInteger(femaleCountValue))) {
             invalidInput = femaleCountInput;
             message = "Male Count aur Female Count poore number hone chahiye.";
