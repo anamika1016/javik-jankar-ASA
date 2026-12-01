@@ -2802,6 +2802,11 @@
               <% elsif module_select_field?(field) %>
                 <% options = (module_field_options(field) + static_field_options(field)).compact_blank.uniq %>
                 <% reference_options = module_field_reference_options(field) %>
+                <%# Preserve the first matching reference for duplicate labels,
+                    without scanning the entire master list for every option. %>
+                <% references_by_label = reference_options.each_with_object({}) do |reference, index|
+                  index[normalize_dashboard_text(reference[:label])] ||= reference
+                end %>
                 <% reference_ids = Array(@record&.data&.[]("#{field_key}_id")).compact_blank.map(&:to_s) %>
                 <% reference_ids += Array(@record&.data&.[]("#{field_key}_ids")).compact_blank.map(&:to_s) %>
                 <% options << field_value if field_value.present? && !options.include?(field_value) %>
@@ -2889,7 +2894,7 @@
                     <option value=""><%= options.any? ? "Select #{field_label}" : "No #{field_label} saved yet" %></option>
                   <% end %>
                   <% options.each do |option| %>
-                    <% reference_id = reference_options.find { |reference| normalize_dashboard_text(reference[:label]) == normalize_dashboard_text(option) }&.dig(:id) %>
+                    <% reference_id = references_by_label[normalize_dashboard_text(option)]&.dig(:id) %>
                     <% is_selected = if reference_options.any?
                       reference_ids.include?(reference_id.to_s) || (reference_ids.blank? && (jj_transfer_multi ? selected_jj.include?(option.to_s) : (seed_fpo_multi ? selected_fpos.include?(option.to_s) : option == field_value)))
                     else

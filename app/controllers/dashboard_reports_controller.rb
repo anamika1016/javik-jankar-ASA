@@ -461,14 +461,6 @@ class DashboardReportsController < ModulesController
       @training_green_farmer_popups = green_popups
       @training_total_training_farmer_count = participation_dashboard_counts[:target_map_total].to_i
       @training_completed_target_map_count = participation_dashboard_counts[:completed_target_map_total].to_i
-      visible_vrp_ids = @filtered_vrps.map(&:id)
-      ics_mappings = model_ready?(:VrpIcsMapping) ? VrpIcsMapping.where(vrp_id: visible_vrp_ids).to_a : []
-      if selected_ics_filter.present?
-        selected_ics = normalize_dashboard_text(selected_ics_filter)
-        ics_mappings.select! do |mapping|
-          normalize_dashboard_text(mapping.ics_name.presence || mapping.ics_id) == selected_ics
-        end
-      end
       # Full target/participation rows are available on their dedicated report
       # pages. The dashboard renders summary boxes only, so building those large
       # unused datasets here needlessly multiplies queries and memory usage.
@@ -2978,6 +2970,13 @@ class DashboardReportsController < ModulesController
     records = active_module_records_scope("other-target")
     month = @dashboard_month_filter_value.presence || dashboard_filter_param(:month, :training_month)
     records = records.where("LOWER(BTRIM(data::jsonb ->> 'month')) = ?", normalize_dashboard_text(month)) if month.present?
+    # Dashboard cards and drilldowns consume these scalar fields only. Avoid
+    # transferring attachment/photo payloads for every Other Target record.
+    records = ModuleRecordReadQuery.projected_data_rows(records, %w[
+      target_mapping_id jeevika_jankar_id vrp_id select_vrp jeevika_jankar_name
+      fcoc_name department ics_name ics ics_block main_activity training_topic
+      sub_activity training_subject target achievement approval_status status month
+    ])
     vrps = dashboard_vrps.index_by { |vrp| vrp.id.to_s }
     targets = dashboard_target_mappings.index_by { |target| target.id.to_s }
     names = vrps.values.map { |vrp| normalize_dashboard_text(vrp.name) }.compact_blank
@@ -2988,14 +2987,13 @@ class DashboardReportsController < ModulesController
     # mapping id cannot be attributed; count it as ICS Wise, the way the target
     # rows themselves default, so ICS Wise + Block Wise still adds up to Both
     # rather than dropping out of both narrowed views.
-    linked_mapping_ids = records.filter_map { |record| record.data["target_mapping_id"].presence&.to_s }.uniq
+    linked_mapping_ids = records.filter_map { |_id, data| data["target_mapping_id"].presence&.to_s }.uniq
     known_mapping_ids = if dashboard_entry_mode == BOTH_ENTRY_MODE || linked_mapping_ids.empty?
       []
     else
       TargetMapping.where(id: linked_mapping_ids).pluck(:id).map(&:to_s)
     end
-    rows = records.filter_map do |record|
-      data = record.data
+    rows = records.filter_map do |_id, data|
       mapping_id = data["target_mapping_id"].presence&.to_s
       target = mapping_id && targets[mapping_id]
       next if target.nil? && mapping_id.present? && known_mapping_ids.include?(mapping_id)

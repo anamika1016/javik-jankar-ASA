@@ -26,6 +26,16 @@ class DashboardSwitchSpeedTest < ActionDispatch::IntegrationTest
     assert_select ".dashboard-view-switch-item[data-dashboard-mode-link][data-turbo-prefetch=true]", 3
   end
 
+  test "dashboard does not load unused JJ ICS mappings" do
+    loads = []
+    callback = ->(*args) { loads << args.last[:sql] if args.last[:name] == "VrpIcsMapping Load" }
+    ActiveSupport::Notifications.subscribed(callback, "sql.active_record") do
+      get dashboard_path, params: @filters.merge(ics: "ICS A")
+    end
+    assert_response :success
+    assert_empty loads
+  end
+
   test "saved changes and deletions immediately invalidate a warm response" do
     2.times { get dashboard_path, params: @filters }
     assert_equal "hit", response.headers["X-Dashboard-Cache"]

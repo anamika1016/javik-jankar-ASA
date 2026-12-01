@@ -308,7 +308,13 @@ class TrainingEditApproval
 
   def self.submit!(record:, proposed:, actor:)
     record.with_lock do
-      pending = ModuleEntry.where(module_slug: SLUG).where("data::jsonb ->> 'record_id' = ? AND data::jsonb ->> 'status' = 'Pending'", record.id.to_s).first
+      # Probe the dedicated table using the native JSONB index. Hydrate the
+      # chosen row through ModuleEntry before locking: that preserves the
+      # compatibility model's clean serialized data and update behavior.
+      pending_id = ModuleMirror.read_scope(SLUG)
+        .where("data::jsonb ->> 'record_id' = ? AND data::jsonb ->> 'status' = 'Pending'", record.id.to_s)
+        .order(:id).pick(:id)
+      pending = ModuleEntry.find_by(id: pending_id) if pending_id
       if pending && pending.data["requester_identity"] != identity(actor)
         raise InvalidTransition, "Another user's edit is pending approval for this training form."
       end
@@ -342,7 +348,7 @@ class TrainingEditApproval
   def self.edit_data(record, actor)
     return record.data unless record.module_slug == "training-form"
 
-    revision = ModuleEntry.where(module_slug: SLUG)
+    revision = ModuleMirror.read_scope(SLUG)
       .where("data::jsonb ->> 'record_id' = ? AND data::jsonb ->> 'status' = 'Pending'", record.id.to_s).first
     return record.data unless revision && revision.data["requester_identity"] == identity(actor)
 

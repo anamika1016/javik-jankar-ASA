@@ -78,7 +78,7 @@ Object.new.extend(ActiveSupport::Testing::TimeHelpers).travel_to(Time.zone.parse
     add_module.call("state-master", { "state_name" => "State", "state_code" => "01" })
     add_module.call("district-master", { "state" => "State", "district_name" => "District", "district_code" => "02" })
     add_module.call("block-master", { "state" => "State", "district" => "District", "block_name" => "Block", "block_code" => "03" })
-    200.times do |number|
+    Integer(ENV.fetch("RESCAN_LOCATION_COUNT", "200")).times do |number|
       add_module.call("gram-panchayat-master", { "state" => "State", "district" => "District", "block" => "Block", "gram_panchayat_name" => "Gram #{number}", "gp_code" => number.to_s })
       add_module.call("village-master", { "state" => "State", "district" => "District", "block" => "Block", "gram_panchayat" => "Gram #{number}", "gp_code" => number.to_s, "village_name" => "Village #{number}", "village_code" => "v#{number}" })
     end

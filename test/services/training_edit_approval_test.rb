@@ -171,7 +171,12 @@ class TrainingEditApprovalTest < ActiveSupport::TestCase
     record = ModuleEntry.create!(module_slug: "training-form", data: {
       "fco_name" => "FCO-C Sausar", "training_location" => "Original" })
     revision = TrainingEditApproval.submit!(record: record, proposed: record.data.merge("training_location" => "First edit"), actor: actor)
-    assert_equal "First edit", TrainingEditApproval.edit_data(record, actor)["training_location"]
+    sql = []
+    listener = ->(*args) { sql << args.last[:sql].to_s }
+    ActiveSupport::Notifications.subscribed(listener, "sql.active_record") do
+      assert_equal "First edit", TrainingEditApproval.edit_data(record, actor)["training_location"]
+    end
+    assert sql.any? { |query| query.include?("module_training_edit_requests") }, "pending edit reads should use the dedicated source"
     assert_includes TrainingEditApproval.pending_for(actor).map(&:id), revision.id
     assert_no_difference('ModuleEntry.where(module_slug: TrainingEditApproval::SLUG).count') do
       updated = TrainingEditApproval.submit!(record: record, proposed: record.data.merge("training_location" => "Second edit"), actor: actor)
