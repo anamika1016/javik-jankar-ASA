@@ -2550,7 +2550,7 @@ class ModulesController < ApplicationController
         next {
           month: target.month_name, completion_date_sort: target.completion_date,
           fco: target.fco_name.presence || target.fco_id, village: target.village_name.presence || target.village_id,
-          target_type: vrp_dashboard_target_type_label(activity_setting[:main_activity_type]),
+          target_type: vrp_dashboard_target_type_label(activity_setting&.[](:main_activity_type)),
           target_mapping_id: target.id.to_s, target_record: target,
           assigned_farmer_ids: assigned_farmer_ids, completed_farmer_ids: completed_farmer_ids,
           training_completion: training_completion, completion_uses_farmer_ids: completion_uses_farmer_ids,
@@ -2568,7 +2568,7 @@ class ModulesController < ApplicationController
         fco: target.fco_name.presence || target.fco_id,
         ics: target.ics_name.presence || target.ics_id,
         village: target.village_name.presence || target.village_id,
-        target_type: vrp_dashboard_target_type_label(activity_setting[:main_activity_type]),
+        target_type: vrp_dashboard_target_type_label(activity_setting&.[](:main_activity_type)),
         farmers: assigned_farmer_ids.any? ? assigned_farmer_ids.size : target.farmer_count,
         main_activity: target.main_activity_name == "__common__" ? "All Activities" : target.main_activity_name,
         activity: target.activity_name == "__common__" ? "All Activities" : target.activity_name,

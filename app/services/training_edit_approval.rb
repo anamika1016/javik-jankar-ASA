@@ -311,7 +311,7 @@ class TrainingEditApproval
       # Probe the dedicated table using the native JSONB index. Hydrate the
       # chosen row through ModuleEntry before locking: that preserves the
       # compatibility model's clean serialized data and update behavior.
-      pending_id = ModuleMirror.read_scope(SLUG)
+      pending_id = pending_lookup_scope
         .where("data::jsonb ->> 'record_id' = ? AND data::jsonb ->> 'status' = 'Pending'", record.id.to_s)
         .order(:id).pick(:id)
       pending = ModuleEntry.find_by(id: pending_id) if pending_id
@@ -348,11 +348,17 @@ class TrainingEditApproval
   def self.edit_data(record, actor)
     return record.data unless record.module_slug == "training-form"
 
-    revision = ModuleMirror.read_scope(SLUG)
+    revision = pending_lookup_scope
       .where("data::jsonb ->> 'record_id' = ? AND data::jsonb ->> 'status' = 'Pending'", record.id.to_s).first
     return record.data unless revision && revision.data["requester_identity"] == identity(actor)
 
     revision.data["proposed"].deep_dup
+  end
+
+  def self.pending_lookup_scope
+    return ModuleEntry.where(module_slug: SLUG) unless ModuleMirror.covers?(SLUG)
+
+    ModuleMirror.read_scope(SLUG)
   end
 
   def self.evidence(*snapshots)

@@ -10,8 +10,8 @@ class BillListReadScalingTest < ActiveSupport::TestCase
     ]
     controller = ModulesController.new
     payloads.each do |data|
-      record = ModuleRecord.create!(module_slug: "jeevika-jankar-bill-process", data: data)
-      projected = controller.send(:bill_summary_scope, ModuleRecord.where(id: record.id)).first
+      record = ModuleEntry.create!(module_slug: "jeevika-jankar-bill-process", data: data)
+      projected = controller.send(:bill_summary_scope, ModuleEntry.where(id: record.id)).first
       expected = data.deep_dup
       if expected["bill_items"].is_a?(Array)
         expected["bill_items"].each { |item| item.delete("farmer_details") if item.is_a?(Hash) }
@@ -47,7 +47,7 @@ class BillListReadScalingTest < ActiveSupport::TestCase
         month_name: index == 4 ? "9" : "September", main_activity_name: "Farmers' Training",
         activity_name: "Soil", target_quantity: 2, afl_ids: farmers.map(&:id))
       if index.even?
-        ModuleRecord.create!(module_slug: "training-form", data: {
+        ModuleEntry.create!(module_slug: "training-form", data: {
           "jeevika_jankar_id" => vrp.id.to_s, "month" => target.month_name,
           "main_activity" => "Farmers' Training", "main_activity_type" => "Training", "sub_activity" => "Soil",
           "target_mapping_id" => target.id.to_s, "selected_farmer_ids" => [farmers.first.id.to_s],

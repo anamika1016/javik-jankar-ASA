@@ -195,6 +195,33 @@ class TrainingEditApprovalTest < ActiveSupport::TestCase
     assert_empty TrainingEditApproval.pending_for(actor)
   end
 
+  test "pending edits remain visible and cannot be duplicated when mirror routing is unavailable" do
+    User.create!(user_name: "fallback_editor_agronomist", password: "secret", first_name: "Approver",
+      role: "Agronomist", office_name: "FCO-C Sausar")
+    actor = { "id" => "99991", "record_type" => "User" }
+    other = { "id" => "99992", "record_type" => "User" }
+    record = ModuleEntry.create!(module_slug: "training-form", data: {
+      "fco_name" => "FCO-C Sausar", "training_location" => "Original" })
+    revision = TrainingEditApproval.submit!(record: record, proposed: record.data.merge("training_location" => "First edit"), actor: actor)
+
+    begin
+      ModuleMirror.instance_variable_set(:@ready, false)
+      assert_equal "First edit", TrainingEditApproval.edit_data(record, actor)["training_location"]
+      assert_equal "Original", TrainingEditApproval.edit_data(record, other)["training_location"]
+      assert_raises(TrainingEditApproval::InvalidTransition) do
+        TrainingEditApproval.submit!(record: record, proposed: record.data, actor: other)
+      end
+      assert_no_difference('ModuleEntry.where(module_slug: TrainingEditApproval::SLUG).count') do
+        updated = TrainingEditApproval.submit!(record: record, proposed: record.data.merge("training_location" => "Second edit"), actor: actor)
+        assert_equal revision.id, updated.id
+      end
+    ensure
+      ModuleMirror.send(:reset_ready!)
+    end
+    assert_equal "Second edit", revision.reload.data["proposed"]["training_location"]
+    assert_equal "Original", record.reload.data["training_location"]
+  end
+
   test "missing FCO does not create an unrouted request" do
     record = ModuleEntry.create!(module_slug: "training-form", data: { "fco_name" => "Unassigned Office" })
     assert_no_difference('ModuleEntry.where(module_slug: TrainingEditApproval::SLUG).count') do
