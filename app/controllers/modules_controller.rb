@@ -9893,7 +9893,7 @@ class ModulesController < ApplicationController
     # A prior helper read may already have captured this request's approval
     # snapshot. Preserve it through the original path instead of overwriting it.
     if limit_training_list && admin_dashboard_user? && !defined?(@training_edit_revisions_by_record)
-      selected_rows = ModuleRecordReadQuery.admin_training_list_rows(records_scope)
+      selected_rows = ModuleRecordReadQuery.admin_training_list_rows(records_scope, cache: true)
       ids = selected_rows.map(&:first)
       @training_edit_revisions_by_record = selected_rows.each_with_object({}) do |(id, attributes), revisions|
         revisions[id.to_s] = ModuleEntry.instantiate(attributes).tap(&:readonly!) if attributes

@@ -1,6 +1,7 @@
 # Read projections belong here so lists can avoid loading large JSON payloads
 # before the controller has applied the current user's visibility rules.
 class ModuleRecordReadQuery
+  ADMIN_TRAINING_PAGE_CACHE = ActiveSupport::Cache::MemoryStore.new(size: 8.megabytes)
   # Preserve JSON types and caller ordering without transferring unrelated
   # uploads/history or instantiating a model just to read dropdown fields.
   def self.field_value_rows(scope, keys)
@@ -20,7 +21,7 @@ class ModuleRecordReadQuery
     scope.pluck(:id, Arel.sql(projection))
   end
 
-  def self.admin_training_list_rows(scope, limit: 100)
+  def self.admin_training_list_rows(scope, limit: 100, cache: false)
     connection = ModuleEntry.connection
     # The compatibility `module_entries` view unions every dedicated module
     # table. Using it in each correlated revision lookup makes PostgreSQL
@@ -36,7 +37,7 @@ class ModuleRecordReadQuery
       # the expression index is missing, invalid, or not chosen by PostgreSQL.
       # Only the selected page needs full revision summaries. Keep ranking and
       # badges in one SQL snapshot.
-      rows = connection.select_all(<<~SQL.squish)
+      sql = <<~SQL.squish
         WITH candidates AS MATERIALIZED (#{candidates}),
         latest_revisions AS MATERIALIZED (
           SELECT DISTINCT ON (revisions.data ->> 'record_id')
@@ -59,6 +60,18 @@ class ModuleRecordReadQuery
         LEFT JOIN #{revisions_table} revisions ON revisions.id = page.revision_id
         ORDER BY page.pending_priority, page.created_second DESC, page.id DESC
       SQL
+      # Only the caller's global admin HTML page opts in. Never publish or
+      # read shared entries inside a transaction, which could otherwise expose
+      # uncommitted training or approval data to another request.
+      version = ModuleRecordReadVersion.read(slugs: ["training-form", TrainingEditApproval::SLUG]) if cache && connection.open_transactions.zero?
+      rows = if version
+        key = ["admin-training-list-v1", connection.pool.db_config.database, Digest::SHA256.hexdigest(sql), version]
+        CatalogueReadCache.fetch(ADMIN_TRAINING_PAGE_CACHE, key, version: version,
+          current_version: -> { ModuleRecordReadVersion.read(slugs: ["training-form", TrainingEditApproval::SLUG]) },
+          expires_in: 10.minutes) { connection.select_all(sql).to_a }.deep_dup
+      else
+        connection.select_all(sql).to_a
+      end
       return rows.map do |row|
         attributes = if row["id"]
           {
