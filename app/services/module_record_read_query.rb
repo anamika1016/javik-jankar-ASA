@@ -31,21 +31,25 @@ class ModuleRecordReadQuery
     if revision_table.present?
       revisions_table = connection.quote_table_name(revision_table)
       candidates = scope.reselect(:id, :created_at).reorder(nil).to_sql
-      # Rank using the stored status and the record/latest index. Only the
-      # selected page needs a summary; historical evidence stays on disk.
-      # One statement also keeps ordering and revision badges in one snapshot.
+      # Read the newest revision per record once, rather than probing the
+      # revisions table once per training. The latter becomes quadratic when
+      # the expression index is missing, invalid, or not chosen by PostgreSQL.
+      # Only the selected page needs full revision summaries. Keep ranking and
+      # badges in one SQL snapshot.
       rows = connection.select_all(<<~SQL.squish)
-        WITH page AS MATERIALIZED (
+        WITH candidates AS MATERIALIZED (#{candidates}),
+        latest_revisions AS MATERIALIZED (
+          SELECT DISTINCT ON (revisions.data ->> 'record_id')
+            revisions.data ->> 'record_id' AS record_id, revisions.id, revisions.status
+          FROM #{revisions_table} revisions
+          INNER JOIN candidates relevant_training ON relevant_training.id::text = revisions.data ->> 'record_id'
+          ORDER BY revisions.data ->> 'record_id', revisions.id DESC
+        ), page AS MATERIALIZED (
           SELECT candidates.id, latest.id AS revision_id,
             CASE WHEN latest.status = 'Pending' THEN 0 ELSE 1 END AS pending_priority,
             COALESCE(FLOOR(EXTRACT(EPOCH FROM candidates.created_at)), 0) AS created_second
-          FROM (#{candidates}) candidates
-          LEFT JOIN LATERAL (
-            SELECT revisions.id, revisions.status
-            FROM #{revisions_table} revisions
-            WHERE revisions.data ->> 'record_id' = candidates.id::text
-            ORDER BY revisions.id DESC LIMIT 1
-          ) latest ON TRUE
+          FROM candidates
+          LEFT JOIN latest_revisions latest ON latest.record_id = candidates.id::text
           ORDER BY pending_priority, created_second DESC, candidates.id DESC
           LIMIT #{Integer(limit)}
         )

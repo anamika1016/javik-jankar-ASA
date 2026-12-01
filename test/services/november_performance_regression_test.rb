@@ -23,11 +23,24 @@ class NovemberPerformanceRegressionTest < ActiveSupport::TestCase
     end
     ModuleEntry.create!(module_slug: TrainingEditApproval::SLUG,
       data: { "record_id" => "0#{trainings.last.id}", "status" => "Pending" })
+    20.times do |index|
+      ModuleEntry.create!(module_slug: TrainingEditApproval::SLUG,
+        data: { "record_id" => "unrelated-#{index}", "status" => "Pending" })
+    end
     scope = ModuleMirror.read_scope("training-form").where(id: trainings.map(&:id))
     expected = trainings.sort_by do |row|
       [revisions[row.id.to_s]&.data&.[]("status") == "Pending" ? 0 : 1, -row.created_at.to_i, -row.id]
     end.first(100)
-    selected = ModuleRecordReadQuery.admin_training_list_rows(scope)
+    statements = []
+    observer = ->(*args) { statements << args.last[:sql] }
+    selected = nil
+    ActiveSupport::Notifications.subscribed(observer, "sql.active_record") do
+      selected = ModuleRecordReadQuery.admin_training_list_rows(scope)
+    end
+    ranking_sql = statements.find { |sql| sql.include?("latest_revisions AS MATERIALIZED") }
+    assert ranking_sql, "revision ranking should read latest revisions in one set-based pass"
+    refute_match(/LEFT JOIN LATERAL/i, ranking_sql)
+    assert_match(/INNER JOIN candidates relevant_training/i, ranking_sql)
     assert_equal expected.map(&:id), selected.map(&:first)
     selected.each do |id, attributes|
       revision = revisions[id.to_s]
