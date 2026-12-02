@@ -142,8 +142,7 @@ class ModuleRecordReadQuery
 
   def self.latest_training_revision_summaries(record_ids: nil)
     if record_ids.present?
-      # One indexed top-row lookup per requested training ID avoids sorting
-      # every matching historical revision before selecting the latest IDs.
+      # Select the newest revision for each exact text reference.
       ids = Array(record_ids).compact.uniq
       return TrainingEditApproval.summary_scope(ModuleEntry.none) if ids.empty?
 
@@ -157,13 +156,16 @@ class ModuleRecordReadQuery
         # probing that view once per training row made this list wait tens of
         # seconds even though only a small page of training IDs was requested.
         table = connection.quote_table_name(revision_table)
+        # A lateral LIMIT can walk the ID index once per training when the
+        # JSON expression index is unavailable or the planner prefers it.
+        # Read matching revisions together so absent references cannot cause
+        # repeated full scans (the production log showed 60+ second reads).
         latest_ids_sql = <<~SQL.squish
-          SELECT latest.id FROM (VALUES #{values}) AS requested(record_id)
-          CROSS JOIN LATERAL (
-            SELECT revisions.id FROM #{table} AS revisions
-            WHERE revisions.data ->> 'record_id' = requested.record_id
-            ORDER BY revisions.id DESC LIMIT 1
-          ) AS latest
+          SELECT DISTINCT ON (revisions.data ->> 'record_id') revisions.id
+          FROM #{table} AS revisions
+          INNER JOIN (VALUES #{values}) AS requested(record_id)
+            ON revisions.data ->> 'record_id' = requested.record_id
+          ORDER BY revisions.data ->> 'record_id', revisions.id DESC
         SQL
         return TrainingEditApproval.summary_scope(
           ModuleMirror.read_scope(TrainingEditApproval::SLUG)

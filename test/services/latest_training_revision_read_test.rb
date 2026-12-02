@@ -59,13 +59,13 @@ class LatestTrainingRevisionReadTest < ActiveSupport::TestCase
         })
       end
     end
-    ModuleRecord.create!(module_slug: "unrelated", data: { "record_id" => "12", "status" => "Pending" })
+    ModuleRecord.create!(module_slug: "state-master", data: { "record_id" => "12", "status" => "Pending" })
     [["12"], ["012", "12", "12", "absent"], [nil, "missing-owner"], [nil]].each do |ids|
       baseline = ModuleRecord.where(module_slug: TrainingEditApproval::SLUG)
         .where("data::jsonb ->> 'record_id' IN (?)", ids)
         .select("DISTINCT ON ((data::jsonb ->> 'record_id')) id")
         .order(Arel.sql("(data::jsonb ->> 'record_id'), id DESC"))
-      expected = TrainingEditApproval.summary_scope(ModuleRecord.where(id: baseline)).order(:id)
+      expected = TrainingEditApproval.summary_scope(ModuleEntry.where(id: baseline)).order(:id)
         .map { |record| [record.id, record.data] }
       actual = ModuleRecordReadQuery.latest_training_revision_summaries(record_ids: ids).order(:id)
         .map { |record| [record.id, record.data] }

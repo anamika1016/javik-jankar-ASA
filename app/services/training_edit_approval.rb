@@ -145,7 +145,13 @@ class TrainingEditApproval
     return if vrp.blank?
 
     ModuleMirror.relation_for("jeevika-jankar-transfer")
-      .order(updated_at: :desc, id: :desc)
+      # A matching label necessarily contains the decimal JJ ID. Reject
+      # unrelated payloads before hydrating Ruby hashes; keep the exact Ruby
+      # checks below for legacy labels, status and deletion semantics.
+      .where("data::text LIKE ?", "%#{ActiveRecord::Base.sanitize_sql_like(vrp.id.to_s)}%")
+      # find_each has always visited primary keys ascending, ignoring the
+      # previous updated_at order. Make that existing behavior explicit.
+      .reorder(nil)
       .find_each do |record|
         data = record.data
         next if %w[deleted is_deleted discarded].any? { |key| %w[1 true yes deleted].include?(data[key].to_s.downcase) }

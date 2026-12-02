@@ -6,15 +6,15 @@ class CatalogueReadCacheTest < ActiveSupport::TestCase
   self.use_transactional_tests = false
 
   test "cold fill detects another connection's write even with Rails query caching enabled" do
-    record = ModuleRecord.create!(module_slug: "catalogue-cache-concurrency-test", data: { "label" => "Before" })
+    record = ModuleEntry.create!(module_slug: "project-master", data: { "label" => "Before" })
     cache = ActiveSupport::Cache::MemoryStore.new
-    reader = -> { ModuleRecord.where(id: record.id).pick(:data) }
+    reader = -> { ModuleEntry.where(id: record.id).pick(:data) }
     ActiveRecord::Base.cache do
       version = reader.call
       result = CatalogueReadCache.fetch(cache, "test-version", version: version, current_version: reader) do
         Thread.new do
-          ModuleRecord.connection_pool.with_connection do
-            ModuleRecord.where(id: record.id).update_all(data: { "label" => "After" })
+          ModuleEntry.connection_pool.with_connection do
+            ModuleEntry.where(id: record.id).update_all(data: { "label" => "After" })
           end
         end.value
         # Establish that this connection's SQL cache still contains the old
@@ -26,6 +26,6 @@ class CatalogueReadCacheTest < ActiveSupport::TestCase
       assert_nil cache.read("test-version"), "New data must not be cached under the old version"
     end
   ensure
-    ModuleRecord.where(id: record.id).delete_all if record
+    ModuleEntry.where(id: record.id).delete_all if record
   end
 end

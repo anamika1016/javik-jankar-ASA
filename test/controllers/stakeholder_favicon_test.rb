@@ -1,6 +1,22 @@
 require "test_helper"
 
 class StakeholderFaviconTest < ActiveSupport::TestCase
+  test "branding falls back to tuple freshness when source triggers are unavailable" do
+    cache = ActiveSupport::Cache::MemoryStore.new
+    master = ModuleEntry.create!(module_slug: "stakeholder-master", data: {
+      "stakeholder_name" => "Fallback Logo", "logo_upload" => "/uploads/logo-before.png" })
+    assert_equal "/uploads/logo-before.png", helper_with_cache(cache, "Fallback Logo").app_stakeholder_logo
+    connection = ModuleEntry.connection
+    table = connection.quote_table_name(ModuleMirror.dedicated_table_for("stakeholder-master"))
+    connection.transaction(requires_new: true) do
+      connection.execute("ALTER TABLE #{table} DISABLE TRIGGER jj_module_entries_versions_update")
+      master.update_columns(data: master.data.merge("logo_upload" => "/uploads/logo-after.png"))
+      assert_equal "/uploads/logo-after.png", helper_with_cache(cache, "Fallback Logo").app_stakeholder_logo
+      raise ActiveRecord::Rollback
+    end
+    assert_equal "/uploads/logo-before.png", helper_with_cache(cache, "Fallback Logo").app_stakeholder_logo
+  end
+
   def helper_with_cache(cache, stakeholder)
     helper = Object.new.extend(ApplicationHelper)
     helper.define_singleton_method(:branding_cache) { cache }

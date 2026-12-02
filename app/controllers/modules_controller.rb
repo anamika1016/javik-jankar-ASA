@@ -17610,10 +17610,16 @@ class ModulesController < ApplicationController
   def static_field_options(field)
     return vrp_name_options if field == "VRP Name"
     return sidebar_submodule_names if field == "Sub Module Name"
+    return Date::MONTHNAMES.compact if field == "Month Name"
+    return financial_year_options if field == "Financial Year"
 
-    {
-      "Month Name" => Date::MONTHNAMES.compact,
-      "Financial Year" => financial_year_options,
+    STATIC_FIELD_OPTIONS.fetch(field, []).map(&:dup)
+  end
+
+  # Building every dropdown (including eight financial years) for each field
+  # repeatedly allocated the entire table while rendering ordinary inputs.
+  # Copy only the selected options so callers still receive mutable values.
+  STATIC_FIELD_OPTIONS = {
       "Approval Level" => ["First Approval", "Second Approval", "Third Approval"],
       "Priority" => ["High", "Medium", "Low"],
       "Payment Status" => ["Pending", "Paid", "Rejected"],
@@ -17631,8 +17637,7 @@ class ModulesController < ApplicationController
       "Office Level" => ["State", "District", "Block", "Gram Panchayat", "Village"],
       "Parent Office Type" => ["Parent Office", "Sub Parent Office"],
       "Module Name" => ["Jeevika Jankar Registration", "Jeevika Jankar Bill", "Training Form Edit"],
-    }[field] || []
-  end
+    }.transform_values { |options| options.map(&:freeze).freeze }.freeze
 
   def financial_year_options
     current_year = Date.current.year

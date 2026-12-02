@@ -1,0 +1,27 @@
+Dashboard performance rescan - 2 December 2026
+
+Supplied logs rescanned: 1934 lines, 257 request IDs, 245 completed requests. Dashboard: 31 completed requests, maximum 18,860 ms, maximum logged GC 3,795.7 ms. Logs alone do not establish every page is now fast.
+
+Change: app/controllers/dashboard_reports_controller.rb, training_fcoc_filter_values. Reuse identical office alias expansions inside a single controller/request and directory snapshot. Retain normalization, exact values/order and fresh mutable return arrays/strings. A new directory array resets the cache. No shared authorization cache, TTL, count formula, access rule or SQL scope was added or changed.
+
+Synthetic local before/after: 500 targets, 500 farmers, 15 training records; admin/staff across ICS Wise, Block Wise and Both. External HTTP disabled; fixture writes rolled back. Before used the original HEAD office-alias method; after used the optimized method. These are individual instrumented samples, not production guarantees.
+
+Role | mode | before ms | after ms | before allocations | after allocations | card/filter snapshot equal
+admin | ics_wise | 220.29 | 141.87 | 729742 | 271197 | yes
+admin | block_wise | 59.39 | 47.07 | 34959 | 34700 | yes
+admin | both | 169.78 | 108.7 | 688940 | 230593 | yes
+staff | ics_wise | 270.55 | 151.8 | 1233796 | 449753 | yes
+staff | block_wise | 50.78 | 53.42 | 44929 | 42299 | yes
+staff | both | 325.09 | 145.05 | 1227024 | 442632 | yes
+
+Text-normalization calls over six requests: 174,733 before, 60,529 after. ICS/Both allocations decreased approximately 63-66%. Block Wise already had little target work in this synthetic fixture and shows timing noise; no universal speedup is claimed.
+
+Validation: combined relevant regression suite passed 95 tests / 1493 assertions, zero failures/errors. Includes dashboard modes, office visibility, aliases, cascading filters, cache invalidation/isolation, owner identity and the earlier training/approval changes. Ruby syntax and whitespace checks passed. Inputs/output mutation and replacement directory snapshots are covered explicitly.
+
+Additional broad dashboard suite: 88 tests / 670 assertions, one existing failure in DashboardReportsControllerTest#test_participation_boxes_and_lists_include_legacy_Training_labels_and_exclude_uncountable_entries. It expects yellow=1 and receives 0. Rerunning this test with the original unmodified alias method reproduced the exact same failure. No participation counting logic was changed in this performance fix; that existing discrepancy remains unresolved.
+
+Validation used a temporary Gemfile under /tmp/jj_dashboard_validation for the available Ruby 3.2 dependencies, with no changes to the project Gemfile or Gemfile.lock. Exact locked dependencies should also be validated in the deployment environment.
+
+Evidence: tmp/dashboard_scaling_before.json, tmp/dashboard_scaling_after.json, tmp/dashboard_regression_20261202.log, tmp/dashboard_original_failure_check.log, tmp/dashboard_and_training_final_20261202.log. Rollback-only local profiling harness: tmp/dashboard_scaling_profile.rb. Original method override used only for the comparison: tmp/dashboard_original_alias.rb.
+
+Remaining limits: no production deployment/restart was performed. External JJ catalogue/office latency, resource pressure and a deployed asset/version mismatch cannot be resolved from this log excerpt alone. Production before/after timings and service/database resource snapshots remain necessary before declaring all pages fast.

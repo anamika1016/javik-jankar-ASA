@@ -64,6 +64,9 @@ class NovemberPerformanceRegressionTest < ActiveSupport::TestCase
   end
 
   test "dashboard revisions avoid source scans and invalidate timestamp preserving writes" do
+    # A schema-only test database has no seeded epoch until its first source
+    # write. Exercise the production trigger before measuring warm reads.
+    ActiveRecord::Base.connection.execute("UPDATE target_mappings SET updated_at = updated_at WHERE FALSE")
     first = DashboardSqlCache.new.source_revision
     queries = []
     observer = ->(*args) { queries << args.last[:sql] }

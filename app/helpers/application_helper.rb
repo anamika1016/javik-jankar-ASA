@@ -797,8 +797,10 @@ module ApplicationHelper
     # A changed logo must appear on the next page, including imports that keep
     # updated_at unchanged. The small master revision keeps the existing local
     # cache without holding a previous favicon for its two-minute TTL.
-    revision = ModuleEntry.where(module_slug: module_slug)
-      .pick(Arel.sql("MD5(COALESCE(STRING_AGG(id::text || ':' || xmin::text || ':' || ctid::text, ',' ORDER BY id), ''))"))
+    revision = ModuleRecordReadVersion.fetch(slugs: [module_slug]) do
+      ModuleEntry.where(module_slug: module_slug)
+        .pick(Arel.sql("MD5(COALESCE(STRING_AGG(id::text || ':' || xmin::text || ':' || ctid::text, ',' ORDER BY id), ''))"))
+    end
     @active_stakeholder_records[module_slug] ||= branding_cache.fetch(
       ["active-stakeholder-records-v2", ModuleEntry.connection_pool.db_config.database, module_slug, revision], expires_in: 2.minutes
     ) do

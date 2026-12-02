@@ -18,16 +18,23 @@ class ModuleRecordReadVersion
     pool = ModuleEntry.connection_pool
     return unless pool.schema_cache.data_source_exists?(TABLE)
 
-    return unless storage_triggers_installed?
-    return unless dependency_triggers_installed?(dependencies)
+    return unless pool.schema_cache.data_source_exists?("module_entry_sources")
 
     # Global readers inspect the small set of module stamps, avoiding one
     # globally locked counter row that would serialize unrelated module writes.
     keys = slugs.nil? ? nil : Array(slugs).map { |slug| "module:#{slug}" }.uniq.sort
     ModuleEntry.uncached(dirties: false) do
-      pool.with_connection do
+      pool.with_connection do |connection|
         dependency_keys = dependencies.map { |table| "table:#{table}" }
-        version_scope = ModuleRecordReadVersionRecord.all
+        # Check trigger readiness and read the stamp in one SQL snapshot and
+        # round trip. Forms can probe many source stamps; separate catalog
+        # queries used to repeat for every dropdown. These predicates remain
+        # live (including inside uncached cold-fill verification).
+        version_scope = ModuleRecordReadVersionRecord
+          .where("(#{storage_trigger_readiness_sql(connection)})")
+        if dependencies.any?
+          version_scope = version_scope.where("(#{dependency_trigger_readiness_sql(connection, dependencies)})")
+        end
         version_scope = if keys
           version_scope.where(source_key: ["epoch", *keys, *dependency_keys])
         else
@@ -52,27 +59,36 @@ class ModuleRecordReadVersion
   def self.storage_triggers_installed?
     connection = ModuleEntry.connection
     return false unless ModuleEntry.connection_pool.schema_cache.data_source_exists?("module_entry_sources")
-    connection.select_value(<<~SQL.squish)
+    connection.select_value(storage_trigger_readiness_sql(connection))
+  rescue StandardError
+    false
+  end
+
+  def self.storage_trigger_readiness_sql(connection)
+    <<~SQL.squish
       SELECT COUNT(*) = 4 * (SELECT COUNT(DISTINCT table_name) FROM module_entry_sources)
       FROM pg_trigger WHERE tgrelid IN (SELECT to_regclass(table_name) FROM module_entry_sources)
         AND tgname IN (#{TRIGGERS.map { |name| connection.quote(name) }.join(', ')})
         AND tgenabled IN ('O','A') AND NOT tgisinternal
     SQL
-  rescue StandardError
-    false
   end
 
   def self.dependency_triggers_installed?(tables)
     return true if tables.empty?
 
     connection = ModuleEntry.connection
-    names = tables.map { |table| connection.quote(table) }.join(',')
-    connection.select_value(<<~SQL.squish).to_i == tables.uniq.size
-      SELECT COUNT(*) FROM pg_trigger
-      WHERE tgrelid IN (SELECT to_regclass(name) FROM unnest(ARRAY[#{names}]::text[]) AS name)
-        AND tgname = 'jj_module_entry_dependency_changed' AND tgenabled IN ('O','A') AND NOT tgisinternal
-    SQL
+    connection.select_value(dependency_trigger_readiness_sql(connection, tables))
   rescue StandardError
     false
   end
+
+  def self.dependency_trigger_readiness_sql(connection, tables)
+    names = tables.map { |table| connection.quote(table) }.join(',')
+    <<~SQL.squish
+      SELECT COUNT(*) = #{tables.uniq.size} FROM pg_trigger
+      WHERE tgrelid IN (SELECT to_regclass(name) FROM unnest(ARRAY[#{names}]::text[]) AS name)
+        AND tgname = 'jj_module_entry_dependency_changed' AND tgenabled IN ('O','A') AND NOT tgisinternal
+    SQL
+  end
+  private_class_method :storage_trigger_readiness_sql, :dependency_trigger_readiness_sql
 end

@@ -2,6 +2,31 @@ require "test_helper"
 require "tmpdir"
 
 class TrainingEditApprovalTest < ActiveSupport::TestCase
+  test "transfer owner filtering preserves legacy primary key priority and exact label matching" do
+    vrp = Struct.new(:id).new(987654321)
+    rows = [
+      { "jeevika_jankar_names" => ["Other - 1987654321"], "user_name" => "Wrong" },
+      { "jeevika_jankar_names" => ["JJ - 987654321"], "status" => "Inactive", "user_name" => "Inactive" },
+      { "jeevika_jankar_names" => ["JJ - 987654321"], "deleted" => "yes", "user_name" => "Deleted" },
+      { "jeevika_jankar_names" => ["JJ - 987654321  "], "status" => "ACTIVE", "user_name" => "First (Agronomist)" },
+      { "jeevika_jankar_names" => ["JJ - 987654321"], "user_name" => "Second" }
+    ]
+    rows.each_with_index do |data, index|
+      ModuleEntry.create!(module_slug: "jeevika-jankar-transfer", data: data, updated_at: Time.current + index.minutes)
+    end
+    20.times do |index|
+      ModuleEntry.create!(module_slug: "jeevika-jankar-transfer",
+        data: { "jeevika_jankar_names" => ["Unrelated - #{index}"], "user_name" => "Unrelated" })
+    end
+    instantiated = 0
+    subscriber = ->(*args) { instantiated += args.last[:record_count] }
+    ActiveSupport::Notifications.subscribed(subscriber, "instantiation.active_record") do
+      assert_equal "First", TrainingEditApproval.transfer_owner_username(vrp)
+    end
+    assert_operator instantiated, :<=, rows.size
+    assert_nil TrainingEditApproval.transfer_owner_username(Struct.new(:id).new(999999999))
+  end
+
   test "a second worker reuses exact version-matched revision IDs without reading snapshots" do
     previous_cache = Rails.cache
     directory = Dir.mktmpdir("jj-shared-revision-")

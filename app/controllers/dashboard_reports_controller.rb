@@ -2936,7 +2936,20 @@ class DashboardReportsController < ModulesController
   end
 
   def training_fcoc_filter_values(*values)
-    (super + values.flatten.compact.map { |value| AgreementVrpScope.office_key(value) }.compact_blank + values.flatten.compact.flat_map { |value| DashboardFcoDirectory.aliases_for(value) }.map { |value| normalize_dashboard_text(value) }).uniq
+    # Every target/panel resolves the same few offices. Keep aliases within
+    # this request and the same directory snapshot, without caching access
+    # decisions or carrying office data across users/requests.
+    source = DashboardFcoDirectory.offices
+    unless @dashboard_fcoc_filter_values_source.equal?(source)
+      @dashboard_fcoc_filter_values_source = source
+      @dashboard_fcoc_filter_values_cache = {}
+    end
+    key = values.flatten.map { |value| value.to_s.strip }
+    cached = @dashboard_fcoc_filter_values_cache[key] ||= begin
+      (super + values.flatten.compact.map { |value| AgreementVrpScope.office_key(value) }.compact_blank + values.flatten.compact.flat_map { |value| DashboardFcoDirectory.aliases_for(value) }.map { |value| normalize_dashboard_text(value) }).uniq.map(&:freeze).freeze
+    end
+    # Preserve the previous fresh, mutable return values.
+    cached.map(&:dup)
   end
 
   def training_fcoc_ids_from_param(value)
