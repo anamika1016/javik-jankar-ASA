@@ -391,7 +391,7 @@
                   class: "dashboard-view-switch-item#{" active" if active}",
                   title: view[:caption],
                   aria: { current: active ? "page" : nil },
-                  data: { turbo_prefetch: true, dashboard_mode_link: true } do %>
+                  data: { turbo_prefetch: false, dashboard_mode_link: true } do %>
               <span data-dashboard-mode-label><%= view[:label] %></span>
               <% if entry_mode_counts[view[:key]].present? %>
                 <b title="Target mapping entries"><%= entry_mode_counts[view[:key]] %> targets</b>

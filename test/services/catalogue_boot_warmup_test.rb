@@ -1,6 +1,13 @@
 require "test_helper"
 
 class CatalogueBootWarmupTest < ActiveSupport::TestCase
+  test "ordinary production startup does not build unrelated catalogues by default" do
+    previous = ENV.delete("PREWARM_CATALOGUES_ON_BOOT")
+    refute CatalogueBootWarmup.run(environment: "production") { flunk "Startup must not block on catalogue fills" }
+  ensure
+    ENV["PREWARM_CATALOGUES_ON_BOOT"] = previous if previous
+  end
+
   test "only enabled production cluster warmup executes the loader" do
     calls = 0
     refute CatalogueBootWarmup.run(environment: "test", enabled: "1") { calls += 1 }

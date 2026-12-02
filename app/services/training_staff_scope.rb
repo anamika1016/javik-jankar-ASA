@@ -7,12 +7,16 @@ class TrainingStaffScope
     value.to_s.downcase.gsub(/\Afco\s*-?\s*c\s*/, "").gsub(/\s+/, " ").strip
   end
 
-  def self.office_for(data, actor = {})
+  def self.office_for(data, actor = {}, vrp: :lookup)
     vrp_id = data.values_at("jeevika_jankar_id", "vrp_id", "select_vrp").find(&:present?)
-    vrp = Vrp.find_by(id: vrp_id) if vrp_id.present?
+    vrp = (Vrp.find_by(id: vrp_id) if vrp_id.present?) if vrp == :lookup
+    # This is the first-priority answer. Do not fetch a target that cannot
+    # affect it, or reload the JJ already resolved by approval routing.
+    return vrp.fcoc if vrp&.fcoc.present?
+
     target_id = data["target_mapping_id"].presence || Array(data["target_mapping_ids"]).first
     target = TargetMapping.find_by(id: target_id) if target_id.present?
-    vrp&.fcoc.presence || target&.fco_name.presence ||
+    target&.fco_name.presence ||
       data.values_at("fco_name", "trainee_department", "fcoc_name", "fcoc").find(&:present?) ||
       actor.values_at(*OFFICE_KEYS).find(&:present?)
   end

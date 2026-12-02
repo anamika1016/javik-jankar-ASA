@@ -23,7 +23,7 @@ class DashboardSwitchSpeedTest < ActionDispatch::IntegrationTest
     assert_equal "hit", response.headers["X-Dashboard-Cache"]
     assert_empty target_loads
     assert_select "#dashboard_summary_boxes .dashboard-summary-box:first-child strong", text: "1"
-    assert_select ".dashboard-view-switch-item[data-dashboard-mode-link][data-turbo-prefetch=true]", 3
+    assert_select ".dashboard-view-switch-item[data-dashboard-mode-link][data-turbo-prefetch=false]", 3
   end
 
   test "dashboard does not load unused JJ ICS mappings" do

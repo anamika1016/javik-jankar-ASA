@@ -1,6 +1,6 @@
 # Puma cluster bootstrap only; ordinary runners/migrations do not call this.
 class CatalogueBootWarmup
-  def self.run(environment: Rails.env, enabled: ENV.fetch("PREWARM_CATALOGUES_ON_BOOT", "1"))
+  def self.run(environment: Rails.env, enabled: ENV.fetch("PREWARM_CATALOGUES_ON_BOOT", "0"))
     return false unless environment.to_s == "production" && enabled == "1"
 
     started = Process.clock_gettime(Process::CLOCK_MONOTONIC)

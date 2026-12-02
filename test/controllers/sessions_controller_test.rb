@@ -1,6 +1,19 @@
 require "test_helper"
 
 class SessionsControllerTest < ActionDispatch::IntegrationTest
+  test "public login retains its controls without preloading unused application controllers" do
+    get root_path
+    assert_response :success
+    assert_select 'form[action=?][data-turbo=false]', login_path
+    assert_select 'input[name=login]', 1
+    assert_select 'input[type=password][name=password]', 1
+    assert_select '[data-password-toggle]', 1
+    assert_select 'a[href=?]', forgot_password_path
+    preloads = css_select('link[rel=modulepreload]').map { |node| node['href'] }
+    assert preloads.any? { |path| path.include?('password_toggles') }
+    refute preloads.any? { |path| path.include?('stimulus') || path.include?('/controllers/') }
+  end
+
   test "login explains unknown username inactive account and pending approval" do
     post login_path, params: { login: "unknown_login_#{SecureRandom.hex(8)}", password: "wrong" }
     assert_equal "Username not found. Please check your username.", flash[:alert]
@@ -167,28 +180,18 @@ class SessionsControllerTest < ActionDispatch::IntegrationTest
 
   test "forgot password otp api returns json success" do
     create_vrp(user_name: "otp_vrp", password: "secret", agreement_accepted_at: Time.current)
-    sender = Minitest::Mock.new
-    sender.expect(:deliver, OtpSmsSender::Result.new(success: true, message: "Gateway accepted OTP request."))
-
-    OtpSmsSender.stub(:new, sender) do
+    with_otp_delivery_result(OtpSmsSender::Result.new(success: true, message: "Gateway accepted OTP request.")) do
       post send_forgot_password_otp_path, params: { username: "otp_vrp" }, as: :json
     end
 
     assert_response :success
     assert_equal true, response.parsed_body["success"]
     assert_equal "OTP sent to registered mobile number.", response.parsed_body["message"]
-    sender.verify
   end
 
   test "forgot password otp api returns json failure when sms gateway fails" do
     create_vrp(user_name: "gateway_fail_vrp", password: "secret", agreement_accepted_at: Time.current)
-    sender = Minitest::Mock.new
-    sender.expect(
-      :deliver,
-      OtpSmsSender::Result.new(success: false, message: "Net::ReadTimeout: timed out")
-    )
-
-    OtpSmsSender.stub(:new, sender) do
+    with_otp_delivery_result(OtpSmsSender::Result.new(success: false, message: "Net::ReadTimeout: timed out")) do
       post send_forgot_password_otp_path, params: { username: "gateway_fail_vrp" }, as: :json
     end
 
@@ -196,7 +199,6 @@ class SessionsControllerTest < ActionDispatch::IntegrationTest
     assert_equal false, response.parsed_body["success"]
     assert_equal "OTP could not be sent. Net::ReadTimeout: timed out. Please try again.", response.parsed_body["message"]
     assert_equal "Net::ReadTimeout: timed out", response.parsed_body.dig("sms", "message")
-    sender.verify
   end
 
   test "deactivated JJ is logged out on the next request" do
@@ -213,6 +215,20 @@ class SessionsControllerTest < ActionDispatch::IntegrationTest
   end
 
   private
+
+  # Minitest 6 does not bundle Minitest::Mock. Keep gateway calls isolated
+  # with a plain test double, while checking delivery was attempted once.
+  def with_otp_delivery_result(result)
+    original = OtpSmsSender.method(:new)
+    calls = 0
+    sender = Object.new
+    sender.define_singleton_method(:deliver) { calls += 1; result }
+    OtpSmsSender.define_singleton_method(:new) { |*| sender }
+    yield
+    assert_equal 1, calls
+  ensure
+    OtpSmsSender.define_singleton_method(:new, original) if original
+  end
 
   def create_vrp(attributes = {})
     defaults = {

@@ -47,8 +47,9 @@ if worker_count.to_s == "auto" || worker_count.to_i.positive?
   workers worker_count
   preload_app!
   before_fork do
-    # Fill once in the preloaded parent, before workers serve requests. Frozen
-    # catalogue graphs can then remain copy-on-write shared between workers.
+    # Optional only: a full catalogue fill delayed worker boot by 71 seconds
+    # in production, blocking even login. Prefer performance:prepare during
+    # release; ordinary startup serves requests without eagerly building forms.
     CatalogueBootWarmup.run
   end
 end

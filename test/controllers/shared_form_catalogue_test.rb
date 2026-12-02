@@ -23,7 +23,7 @@ class SharedFormCatalogueTest < ActiveSupport::TestCase
       "bill_items" => [{ "activity" => "Original", "farmer_details" => [{ "name" => "Large unused detail" }] }]
     })
     first = consumer(ModulesController)
-    expected = first.send(:bill_summary_scope, ModuleRecord.where(id: bill.id)).first.data
+    expected = first.send(:bill_summary_scope, ModuleMirror.read_scope(bill.module_slug).where(id: bill.id)).first.data
     assert_equal expected, first.send(:cached_jeevika_bill_summary_records).find { |row| row.id == bill.id }.data
     Rails.cache.clear
     second = consumer(ModulesController)
@@ -35,7 +35,7 @@ class SharedFormCatalogueTest < ActiveSupport::TestCase
     bill.update_columns(data: bill.data.merge("grand_total" => "200.00"))
     assert_equal "200.00", consumer(ModulesController).send(:cached_jeevika_bill_summary_records).find { |row| row.id == bill.id }.data["grand_total"]
 
-    scope = ModuleRecord.where(id: bill.id, module_slug: bill.module_slug)
+    scope = ModuleMirror.read_scope(bill.module_slug).where(id: bill.id)
     assert_equal ["200.00"], ModuleFieldOptionsCache.fetch(scope, ["grand_total"], shared: @shared) { [bill.reload.data["grand_total"]] }
     Rails.cache.clear
     actual = ModuleFieldOptionsCache.fetch(scope, ["grand_total"], shared: @shared) { raise "Rebuilt shared dropdown" }

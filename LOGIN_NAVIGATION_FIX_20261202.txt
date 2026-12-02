@@ -1,0 +1,196 @@
+Login and navigation performance fix - 2 December 2026 (new 06:45 UTC journal excerpt)
+
+All 837 supplied lines reviewed. Parser grouped 155 request IDs, 154 completions. Startup events without request IDs were inspected separately. All timings below are observations before deploying this change unless labeled synthetic.
+
+Confirmed findings:
+1. Workers were blocked by the before_fork catalogue warmer for 71,491.7 ms. Log lines 10-36 show the warmer running from 06:45:31 to 06:46:43 UTC; workers start only after it finishes. Thus even login can wait during restart despite short SessionsController timings.
+2. Anonymous login renders took 13-39 ms in the excerpt; logout actions took 3-6 ms and no SQL. Requests to / with an authenticated session redirect to /dashboard, whose worst completion was 28,014 ms with 268 queries, 18,500+ ms ActiveRecord and 12,701.6 ms process GC. Application logs do not measure all proxy/worker queueing, DNS/TLS or browser painting.
+3. dashboard_switcher.js fetched ICS Wise, Block Wise and Both automatically after each new dashboard DOM, while the links also enabled hover prefetch. Aborting a browser request does not guarantee its Ruby work stops. These speculative reports compete for the two workers / two threads shown in this log. The exact amount of queue delay cannot be isolated without runtime/proxy measurements.
+4. Shared approval summaries repeatedly hydrated complete before/proposed/evidence JSON to recheck owner or unassigned routing. The query source also converted stored payload_text back to JSONB. This work occurs in the sidebar and training action buttons and can therefore affect many unrelated pages.
+5. The user.form_options items=17 measurement is a 17-key payload, not 17 database rows: it includes dropdowns and a serialized full location hierarchy. Its 12.28-second build, the 15,196-row directory build and the 8.79MB escaped VRP attribute occurred in pre-fork warmup, not inside a login action.
+
+Implemented changes:
+- CatalogueBootWarmup is disabled by default at worker boot. PREWARM_CATALOGUES_ON_BOOT=1 remains an explicit opt-in. Existing lazy/versioned readers and performance:prepare release warming remain available.
+- Removed automatic dashboard-mode fetches and hover prefetch. Actual mode URLs, current source checks, server-side HTML cache, loading indicators and navigation error feedback remain.
+- Login preloads only its needed modules; Stimulus/controller preloads are scoped to the application entrypoint. Form submission, password toggle, forgot-password links and authentication are unchanged.
+- Revision entry_scope reads native JSONB. Rechecking a pending summary locks the authoritative row and reads only routing inputs, bypassing the query cache. Unchanged routing does not load photo/base64 snapshots or issue writes. Real reassignment uses the original full-row update/history path under the same lock. Training list buttons reuse this path.
+- Automatic approval routing reuses the JJ already read. When its FCO is present, an unused target lookup is skipped. Owner priority and FCO/target/requester fallback selection remain covered by tests.
+- Supplied config/nginx/compression.conf for nginx-served assets. Rails already has Rack::Deflater for dynamic content; static assets can bypass it.
+
+Read-only public measurements from this environment (single samples): anonymous https://jj.asaindia.org/ returned 200, 3,933 bytes, first byte 0.173 s and total 0.173 s. CSS returned 200 and transferred 309,239 bytes even with compression requested. The same CSS gzips locally at level 4 to 58,990 bytes; that is an estimate of achievable transfer size, not a deployed result. Login JS returned 200, 281 bytes. These are not measurements from the user browser or an authenticated dashboard.
+
+Synthetic rollback-only approval comparison: 10 pending revisions with 9MB photo/evidence snapshots. Baseline: {'ms': 116.43, 'queries': 55, 'instantiated': 40, 'allocations': 30256}. Optimized: {'ms': 49.22, 'queries': 13, 'instantiated': 10, 'allocations': 4465}. Summary output equal and saved source payloads unchanged. This is a local service benchmark, not a production request-time guarantee.
+
+Validation:
+- 117 Rails tests / 1537 assertions: zero failures/errors/skips. Covers login authentication and deactivation, agreement/redirect paths, mode cache/filters, catalogue edits/rollback, bill reads, approval summaries, owner reassignment history, pending-to-approved races, evidence preservation and uncached row locks.
+- Follow-up review closed the OTP test gap: replaced Minitest::Mock/stub with a plain isolated test double (restored in ensure), and ran both success/failure cases without exclusions. OTP production code was not modified.
+- Real concurrency check passed: a separate writer holds an uncommitted approval decision; PostgreSQL confirms the summary reader is blocked on that row; after commit the reader returns Approved without stale reassignment. Test polling bypasses Rails SQL query caching.
+- Dashboard switcher / report-export JavaScript checks passed.
+- All 551 menu/module UI comparisons matched visible values, controls, links and permission/redirect responses. This does not exhaust every upload, mutation, export or production data size; large approval payloads have separate focused tests and the benchmark above.
+- nginx -t passed using a temporary wrapper containing the compression snippet; no real nginx/Puma service was started or reloaded.
+- Ruby syntax and git diff whitespace checks passed. Tests use the previously prepared temporary compatible Gemfile for Ruby 3.2; project dependency files were not modified.
+
+Deployment steps still required (not performed on production):
+Deploy the application changes and compiled/fingerprinted assets. Ensure PREWARM_CATALOGUES_ON_BOOT=0 in the service environment if a previous explicit override is present. For warm forms, run performance:prepare during release while the previous workers still serve traffic, rather than blocking worker startup. Include config/nginx/compression.conf inside the existing server{} or http{} block, validate the actual server config with nginx -t, then reload nginx. Reload existing dashboard tabs so old JavaScript stops speculative requests. Remeasure login/root, mode clicks, saves and the listed pages under real concurrency.
+
+Remaining limits:
+No authenticated production session, SSH deployment or production DB EXPLAIN/resource capture was performed. The generic dashboard_sql_cache.rb slow-source line identifies an execution point, not the exact SQL plan. Cold location construction and real upload/approval writes still have legitimate work; this change reduces startup/shared contention without changing their calculations or deleting evidence. No claim that every production page is now instantaneous.
+
+Evidence: tmp/performance_logs_20261202_latest.json; tmp/navigation_contention_audit_20261202.json; tmp/latest_behavior_full_recheck_20261202.log; tmp/latest_navigation_ui_parity_20261202.json. Repeat benchmark: script/navigation_contention_audit.rb. Follow-up review changed tests only; no additional production logic change was needed. Reviewed uncovered limits remain the production deployment and non-exhaustive save/upload/export coverage noted above.
+
+Completed requests from the supplied log (query strings/IPs/parameters omitted):
+Source line | path | status | total ms | queries | GC ms
+80 | /dashboard | 200 | 28014.0 | 268 | 12701.6
+129 | /dashboard | 200 | 18424.0 | 266 | 7421.0
+471 | /dashboard | 200 | 17782.0 | 255 | 6139.5
+97 | /modules/other-target-list | 200 | 16358.0 | 206 | 7854.6
+71 | /dashboard | 200 | 15940.0 | 238 | 5381.5
+441 | /dashboard | 200 | 15903.0 | 240 | 7573.4
+439 | /dashboard | 200 | 15756.0 | 234 | 7529.5
+495 | /modules/jeevika-jankar-bill-list | 200 | 14849.0 | 223 | 6776.2
+463 | /modules/training-form | 200 | 14238.0 | 226 | 6880.9
+488 | /modules/approval-list | 200 | 13226.0 | 209 | 6995.5
+100 | /dashboard | 200 | 13222.0 | 245 | 3469.9
+140 | /modules/other-target-list | 200 | 13141.0 | 206 | 6575.3
+67 | /dashboard | 200 | 13118.0 | 224 | 4671.9
+707 | /modules/training-form-list | 200 | 12947.0 | 231 | 3457.8
+513 | /modules/training-form-list | 200 | 12510.0 | 217 | 4338.7
+723 | /modules/jeevika-jankar-payment-list | 200 | 12187.0 | 258 | 4079.1
+429 | /vrps | 200 | 10494.0 | 204 | 3836.8
+713 | /modules/jeevika-jankar-observation-list | 200 | 9826.0 | 221 | 3014.8
+624 | /modules/training-form | 200 | 9808.0 | 224 | 2837.8
+579 | /modules/other-target-with-farmer | 200 | 9557.0 | 225 | 4219.5
+554 | /modules/other-target-with-farmer | 200 | 9312.0 | 225 | 3700.8
+274 | /modules/other-target | 200 | 9175.0 | 214 | 4093.7
+366 | /modules/training-form-list | 200 | 8696.0 | 209 | 3449.5
+777 | /dashboard | 200 | 8677.0 | 72 | 257.9
+265 | /modules/training-form-list | 200 | 8654.0 | 208 | 3422.6
+125 | /jj-mapped-farmers | 200 | 8611.0 | 204 | 2810.0
+784 | /dashboard | 200 | 8508.0 | 71 | 330.9
+763 | /modules/training-form | 200 | 8374.0 | 235 | 3248.8
+43 | /modules/training-form/records/184418 | 302 | 6424.0 | 66 | 768.1
+444 | /modules/training-form/records/184416 | 302 | 6248.0 | 62 | 2323.6
+687 | /modules/jeevika-jankar-bill-list | 200 | 5557.0 | 44 | 558.1
+293 | /modules/office-list | 200 | 4841.0 | 4 | 2137.1
+702 | /modules/training-form/records/184414 | 302 | 4277.0 | 62 | 216.7
+160 | /vrps | 200 | 4235.0 | 22 | 1174.8
+60 | /modules/other-target/records | 302 | 4190.0 | 91 | 630.6
+452 | /vrps/approvals | 200 | 3714.0 | 9 | 611.3
+561 | /target_mappings | 200 | 3576.0 | 10 | 137.9
+517 | /dashboard | 200 | 2930.0 | 50 | 951.9
+468 | /modules/training-form-list | 200 | 2796.0 | 19 | 719.7
+115 | /modules/training-form-list | 200 | 2755.0 | 19 | 398.8
+800 | /dashboard | 200 | 2723.0 | 65 | 40.3
+479 | /dashboard | 200 | 2638.0 | 42 | 127.4
+46 | /modules/training-form/training_target_farmers | 200 | 2595.0 | 19 | 317.2
+636 | /dashboard | 200 | 2437.0 | 48 | 263.4
+695 | /modules/training-form/training_target_farmers | 200 | 2353.0 | 18 | 102.9
+190 | /modules/training-form-list | 200 | 2243.0 | 19 | 61.5
+420 | /dashboard | 200 | 2199.0 | 52 | 4.6
+606 | /modules/training-form-list | 200 | 2103.0 | 9 | 337.4
+120 | /dashboard | 200 | 1997.0 | 50 | 141.7
+220 | /modules/training-form/records/184416/edit | 200 | 1963.0 | 42 | 320.9
+538 | /modules/training-form/records/184414/edit | 200 | 1892.0 | 42 | 29.2
+571 | /target_mappings/list | 200 | 1825.0 | 6 | 137.6
+739 | /dashboard | 200 | 1825.0 | 36 | 368.6
+543 | /modules/training-form/records/184414/edit | 200 | 1812.0 | 42 | 148.6
+690 | /modules/training-form/records/184358/edit | 200 | 1785.0 | 36 | 436.1
+510 | /modules/training-form-list | 200 | 1763.0 | 14 | 833.4
+89 | /dashboard | 200 | 1500.0 | 38 | 0.0
+109 | /dashboard | 200 | 1495.0 | 50 | 36.5
+668 | /modules/training-form/training_target_farmers | 200 | 1438.0 | 20 | 18.7
+208 | /modules/training-form/records/184416/edit | 200 | 1434.0 | 44 | 9.9
+646 | /dashboard | 200 | 1412.0 | 47 | 37.9
+325 | /dashboard | 200 | 1381.0 | 40 | 38.7
+788 | /modules/training-form/records/184412/edit | 200 | 1376.0 | 42 | 40.1
+260 | /modules/training-form/records | 302 | 1211.0 | 39 | 133.5
+639 | /modules/other-target | 200 | 1162.0 | 15 | 218.7
+745 | /modules/jeevika-jankar-payment-list-detail | 200 | 1115.0 | 28 | 404.3
+416 | /vrps/new | 200 | 1104.0 | 21 | 194.5
+361 | /modules/training-form/records | 302 | 1061.0 | 39 | 52.9
+672 | /modules/other-target-with-farmer | 200 | 1061.0 | 18 | 181.4
+720 | /modules/other-target-with-farmer/records | 302 | 1048.0 | 44 | 69.4
+728 | /modules/other-target-with-farmer | 200 | 938.0 | 22 | 236.7
+601 | /modules/training-form | 200 | 887.0 | 23 | 255.2
+585 | /modules/other-target-with-farmer | 200 | 882.0 | 22 | 180.6
+278 | /modules/office-category-add | 200 | 817.0 | 10 | 597.4
+576 | /modules/other-target-with-farmer/seed_target_farmers | 200 | 796.0 | 17 | 30.9
+735 | /modules/training-form/training_target_farmers | 200 | 773.0 | 14 | 43.9
+230 | /modules/training-form/training_target_farmers | 200 | 755.0 | 20 | 27.0
+316 | /modules/training-form/training_target_farmers | 200 | 753.0 | 14 | 14.6
+422 | /api/v1/jeevika-jankar-dashboard | 200 | 635.0 | 12 | 51.6
+153 | /modules/lg-directory-list | 200 | 631.0 | 3 | 179.3
+211 | /modules/other-target-list | 200 | 614.0 | 17 | 213.4
+534 | /vrp-agreements | 200 | 596.0 | 10 | 110.8
+632 | /dashboard | 200 | 587.0 | 35 | 31.7
+353 | /users/new | 200 | 550.0 | 3 | 185.4
+651 | /dashboard | 200 | 525.0 | 35 | 15.3
+39 | / | 302 | 522.0 | 3 | 79.1
+656 | /modules/other-target-list | 200 | 515.0 | 6 | 10.6
+41 | / | 302 | 443.0 | 1 | 79.1
+550 | /modules/training-form/training_target_farmers | 200 | 424.0 | 17 | 31.0
+794 | /modules/training-form/training_target_farmers | 200 | 376.0 | 17 | 10.1
+194 | /modules/gram-panchayat-master | 200 | 354.0 | 6 | 203.8
+175 | /modules/district-master | 200 | 348.0 | 4 | 231.6
+223 | /modules/month-master | 200 | 335.0 | 8 | 0.1
+319 | /modules/add-activity-group | 200 | 328.0 | 8 | 2.8
+203 | /modules/village-master | 200 | 326.0 | 7 | 85.6
+283 | /modules/office-mapping-add | 200 | 321.0 | 9 | 88.5
+597 | /modules/other-target-with-farmer/seed_target_farmers | 200 | 309.0 | 13 | 41.2
+309 | /modules/training-form | 200 | 291.0 | 23 | 20.5
+244 | /modules/jeevika-jankar-bill-list | 200 | 286.0 | 14 | 15.4
+268 | /modules/parent-office-add | 200 | 285.0 | 10 | 1.2
+376 | /modules/user-hierarchy-list | 200 | 266.0 | 5 | 16.3
+663 | /modules/training-form | 200 | 207.0 | 21 | 21.9
+296 | /asa360-mapping | 200 | 206.0 | 3 | 112.9
+677 | /modules/other-target-with-farmer-list | 200 | 186.0 | 8 | 9.5
+682 | /modules/jeevika-jankar-bill-process | 200 | 183.0 | 10 | 56.8
+185 | /modules/block-master | 200 | 181.0 | 5 | 98.4
+234 | /modules/jeevika-jankar-bill-process | 200 | 178.0 | 13 | 1.1
+255 | /modules/role-name | 200 | 146.0 | 11 | 0.7
+357 | /users/new | 200 | 145.0 | 3 | 69.8
+766 | /modules/jeevika-jankar-completed-payment-list | 200 | 130.0 | 6 | 9.0
+385 | /modules/jeevika-jankar-transfer | 200 | 120.0 | 8 | 2.5
+171 | /vrp-agreements | 200 | 117.0 | 10 | 7.0
+250 | /modules/stakeholder-role | 200 | 117.0 | 9 | 2.1
+150 | /dashboard | 200 | 111.0 | 5 | 8.1
+397 | /modules/access-control | 200 | 109.0 | 13 | 6.3
+567 | /target_mappings/vrp_mappings | 200 | 81.0 | 4 | 8.2
+334 | /modules/add-vrp-activity | 200 | 77.0 | 6 | 0.3
+371 | /modules/user-hierarchy-mapping | 200 | 65.0 | 6 | 1.7
+557 | /afls | 200 | 64.0 | 5 | 2.6
+304 | /modules/project-master | 200 | 50.0 | 3 | 5.1
+239 | /modules/stakeholder-master | 200 | 49.0 | 3 | 1.6
+288 | /modules/office-list | 200 | 46.0 | 2 | 1.9
+349 | /users | 200 | 46.0 | 4 | 0.3
+164 | /modules/state-master | 200 | 44.0 | 3 | 2.7
+411 | /modules/add-vrp-type | 200 | 44.0 | 5 | 0.8
+180 | /target_mappings/list | 200 | 41.0 | 5 | 3.6
+456 | /modules/approval-master | 200 | 41.0 | 4 | 0.0
+344 | /modules/crop-season-master | 200 | 40.0 | 3 | 0.1
+524 | /login | 200 | 39.0 | 1 | 3.5
+405 | /modules/access-control-list | 200 | 38.0 | 3 | 0.8
+58 | / | 302 | 37.0 | 3 | 0.0
+327 | /modules/activity-group-list | 200 | 36.0 | 3 | 0.5
+339 | /modules/vrp-activity-list | 200 | 36.0 | 3 | 2.1
+402 | /api/v1/sidebar-menus | 200 | 36.0 | 4 | 1.2
+392 | /modules/jeevika-jankar-transfer-list | 200 | 28.0 | 3 | 1.9
+590 | /jj-mapped-farmers | 200 | 27.0 | 3 | 1.9
+381 | /api/v1/jeevika-jankar-masters/months | 200 | 26.0 | 3 | 0.0
+594 | /target_mappings/jj_user_options | 200 | 26.0 | 2 | 1.7
+475 | / | 302 | 22.0 | 3 | 0.0
+52 | / | 302 | 21.0 | 1 | 0.0
+431 | / | 200 | 21.0 | 1 | 0.0
+618 | /login | 200 | 20.0 | 2 | 2.0
+807 | /login | 200 | 20.0 | 1 | 0.0
+435 | / | 302 | 13.0 | 3 | 0.0
+820 | /login | 200 | 13.0 | 1 | 0.0
+831 | /login | 200 | 13.0 | 1 | 0.0
+627 | /login | 302 | 12.0 | 1 | 1.4
+146 | / | 302 | 9.0 | 1 | 0.0
+773 | / | 302 | 7.0 | 1 | 0.0
+611 | /login | 302 | 6.0 | 0 | 0.0
+803 | /logout | 302 | 6.0 | 0 | 0.2
+827 | /logout | 302 | 4.0 | 0 | 0.0
+502 | /logout | 302 | 3.0 | 0 | 0.0
+813 | /login | 302 | 3.0 | 0 | 0.0

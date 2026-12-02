@@ -9779,9 +9779,7 @@ class ModulesController < ApplicationController
     if !skip_auto_assign && revision && revision.data["status"] == "Pending" && revision.data["approval_role"] != "agronomist" &&
         !@training_edit_auto_assigned_ids.include?(revision.id)
       @training_edit_staff_catalogue ||= TrainingStaffScope.staff_catalogue
-      full_revision = ModuleEntry.find(revision.id)
-      TrainingEditApproval.assign_automatic_approver!(full_revision, staff_catalogue: @training_edit_staff_catalogue)
-      revision.data = full_revision.data.except("before", "proposed", "evidence", "history")
+      TrainingEditApproval.refresh_summary_routing!(revision, staff_catalogue: @training_edit_staff_catalogue)
       @training_edit_auto_assigned_ids << revision.id
     end
     revision

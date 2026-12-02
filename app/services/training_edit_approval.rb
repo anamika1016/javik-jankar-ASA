@@ -180,8 +180,8 @@ class TrainingEditApproval
   end
 
   # The owner of the Jeevika Jankar, as an approver entry, or nil.
-  def self.owner_approver(data, staff_catalogue: nil)
-    vrp = training_vrp(data)
+  def self.owner_approver(data, staff_catalogue: nil, vrp: :lookup)
+    vrp = training_vrp(data) if vrp == :lookup
     return if vrp.blank?
 
     catalogue = staff_catalogue || TrainingStaffScope.staff_catalogue
@@ -198,8 +198,8 @@ class TrainingEditApproval
 
   # The office, every Agronomist on it, and the ones who could actually
   # approve this edit (its own author cannot approve it).
-  def self.approver_candidates(data, actor, staff_catalogue: nil)
-    office = TrainingStaffScope.office_for(data, actor)
+  def self.approver_candidates(data, actor, staff_catalogue: nil, vrp: :lookup)
+    office = TrainingStaffScope.office_for(data, actor, vrp: vrp)
     assigned = TrainingStaffScope.staff(office, :agronomist, catalogue: staff_catalogue)
       .reject { |candidate| candidate["user_name"].blank? }
       .uniq { |candidate| username(candidate["user_name"]) }
@@ -245,15 +245,16 @@ class TrainingEditApproval
     # The Jeevika Jankar's own owner comes first: it is a single, named person
     # whoever else works that office. Only when the training cannot be traced
     # back to a Jeevika Jankar does this fall back to the office Agronomist.
-    owner = owner_approver(data, staff_catalogue: staff_catalogue)
+    vrp = training_vrp(data)
+    owner = owner_approver(data, staff_catalogue: staff_catalogue, vrp: vrp)
     if owner && identity(owner) != identity(actor)
       return { "approvers" => [TrainingStaffScope.name(owner)],
                "approver_identities" => [identity(owner)],
-               "approval_office" => TrainingStaffScope.office_for(data, actor),
+               "approval_office" => TrainingStaffScope.office_for(data, actor, vrp: vrp),
                "approval_role" => "jeevika_jankar_owner" }
     end
 
-    office, _assigned, candidates = approver_candidates(data, actor, staff_catalogue: staff_catalogue)
+    office, _assigned, candidates = approver_candidates(data, actor, staff_catalogue: staff_catalogue, vrp: vrp)
     return {} unless candidates.one?
 
     approver = candidates.first
@@ -395,7 +396,7 @@ class TrainingEditApproval
     # than reading source_slug, and keep the columns callers already select.
     ModuleEntry.from(<<~SQL.squish)
       (SELECT id, #{ModuleEntry.connection.quote(SLUG)}::text AS module_slug,
-              payload_text AS data, created_at, updated_at, status,
+              data, created_at, updated_at, status,
               id AS storage_order, xmin::text AS xmin, ctid::text AS ctid
        FROM #{ENTRY_TABLE}) AS module_entries
     SQL
@@ -446,11 +447,57 @@ class TrainingEditApproval
       if summary.data["status"] == "Pending" && summary.data["approval_role"] != "agronomist"
         # Preserve legacy routing, loading staff once only when routing is needed.
         staff_catalogue ||= TrainingStaffScope.staff_catalogue
-        revision = ModuleEntry.find(summary.id)
-        assign_automatic_approver!(revision, staff_catalogue: staff_catalogue)
-        summary.data = revision.data.except("before", "proposed", "evidence", "history")
+        refresh_summary_routing!(summary, staff_catalogue: staff_catalogue)
       end
       summary if visible?(summary, actor)
+    end
+  end
+
+  ROUTING_TRAINING_KEYS = %w[jeevika_jankar_id vrp_id select_vrp target_mapping_id target_mapping_ids
+    fco_name trainee_department fcoc_name fcoc].freeze
+
+  def self.refresh_summary_routing!(summary, staff_catalogue:)
+    unless dedicated_entry_table?
+      revision = ModuleEntry.find(summary.id)
+      assign_automatic_approver!(revision, staff_catalogue: staff_catalogue)
+      summary.data = revision.data.except("before", "proposed", "evidence", "history")
+      return
+    end
+
+    # Owner-routed and unassigned pending requests must still be rechecked.
+    # Lock the same source row, but fetch only routing inputs first. Evidence
+    # can contain megabytes of base64; unchanged routing must not hydrate it
+    # several times just to draw the sidebar badge on every application page.
+    ModuleEntry.transaction do
+      connection = ModuleEntry.connection
+      fields = ROUTING_TRAINING_KEYS.map do |key|
+        quoted = connection.quote(key)
+        "#{quoted}, data -> 'before' -> #{quoted}"
+      end.join(", ")
+      data = ModuleEntry.uncached(dirties: false) do
+        connection.select_value(<<~SQL.squish)
+          SELECT ((data - ARRAY['before', 'proposed', 'evidence', 'history']) ||
+            jsonb_build_object('before', CASE WHEN jsonb_typeof(data -> 'before') = 'object'
+              THEN jsonb_build_object(#{fields}) ELSE data -> 'before' END))::text
+          FROM #{connection.quote_table_name(ENTRY_TABLE)} WHERE id = #{connection.quote(summary.id)} FOR UPDATE
+        SQL
+      end
+      raise ActiveRecord::RecordNotFound, "Couldn't find module entry with id=#{summary.id}" unless data
+      data = JSON.parse(data)
+      needs_routing = data["status"] == "Pending" &&
+        (data["approval_role"] != "agronomist" || approver_stale?(ModuleEntry.new(data: data), staff_catalogue: staff_catalogue))
+      if needs_routing
+        routing = automatic_routing(data["before"] || {}, data["requester"] || {}, staff_catalogue: staff_catalogue)
+        routing = { "approvers" => [], "approver_identities" => [], "approval_role" => nil } if routing.empty?
+        if data.merge(routing).merge("step" => 0) != data
+          # Real reassignment keeps the complete existing write/history path,
+          # under the row lock above. No snapshot or upload is overwritten.
+          revision = ModuleEntry.find(summary.id)
+          assign_automatic_approver!(revision, staff_catalogue: staff_catalogue)
+          data = revision.data
+        end
+      end
+      summary.data = data.except("before", "proposed", "evidence", "history")
     end
   end
 
