@@ -6670,13 +6670,10 @@ function initDeferredLayoutPage() {
       // The month is lower-cased to match the keys the server builds; selectedMonth
       // here is the raw option text ("September"), which never matched.
       const hasAchievement = (vrpId) => {
-        if (!achievementKeys.size) return true;
         return achievementKeys.has(`${String(vrpId || "").trim()}|${normalizedMonth(selectedMonth)}`);
       };
 
-      // Nobody qualifying this month is a real answer, so the list is allowed to
-      // come out empty. hasAchievement only waves everyone through when the
-      // index itself is missing, never when it simply has no match.
+      // An empty eligibility index means nobody qualifies for a new bill.
       const availableOptions = originalVrpOptions.filter((option) => {
         if (initialVrpValue && String(option.value) === initialVrpValue) return true;
         return !billExistsFor(option.value, selectedMonth) && hasAchievement(option.value);

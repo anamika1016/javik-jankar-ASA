@@ -15740,6 +15740,11 @@ class ModulesController < ApplicationController
     )
     return errors if errors.any?
 
+    rows = jeevika_jankar_bill_rows(vrp_id: data["select_vrp"], month_name: data["bill_month"])
+    unless rows.any? { |row| dashboard_numeric(row[:achievement_count]).positive? }
+      errors << "Selected month mein kam se kam 1 farmer ya activity ki achievement hone par hi bill ban sakta hai."
+    end
+
     total_payment = decimal_value(data["grand_total"])
     errors << "Total Payment valid amount hona chahiye." if total_payment.nil?
     errors << "Total Payment zero se jyada hona chahiye." if total_payment && total_payment <= 0

@@ -4,6 +4,33 @@ const fs = require("node:fs");
 const vm = require("node:vm");
 const source = fs.readFileSync("app/javascript/layout.js", "utf8");
 
+test("bill JJ eligibility requires a matching achievement, including when nobody qualifies", () => {
+  const start = source.indexOf("const syncJeevikaVrpOptions = () => {");
+  const end = source.indexOf("    const farmerDetailsHtml", start);
+  const select = { value: "", children: [], appendChild(option) { this.children.push(option); },
+    set innerHTML(_) { this.children = []; } };
+  const context = vm.createContext({
+    vrpSelect: select, monthSelect: { value: "November" },
+    document: { createElement: () => ({ dataset: {} }) },
+    achievementKeysLoaded: true, achievementKeys: new Set(), initialVrpValue: "",
+    originalVrpOptions: [{ value: "165", label: "JJ" }],
+    normalizedMonth: (value) => value.trim().toLowerCase(), billExistsFor: () => false
+  });
+  vm.runInContext(source.slice(start, end) + "\nthis.sync = syncJeevikaVrpOptions;", context);
+  context.sync();
+  assert.equal(select.children.length, 1);
+  context.achievementKeys = new Set(["165|october"]);
+  context.sync();
+  assert.equal(select.children.length, 1);
+  context.achievementKeys = new Set(["165|november"]);
+  context.sync();
+  assert.equal(select.children[1].value, "165");
+  context.achievementKeysLoaded = false;
+  context.sync();
+  assert.equal(select.disabled, true);
+  assert.equal(select.children.length, 1);
+});
+
 test("bill placeholder stays empty instead of becoming a JJ name", () => {
   const start = source.indexOf("const selectedVrpValue = () => {");
   const end = source.indexOf("    if (!billForm.dataset.originalVrpOptions)", start);
