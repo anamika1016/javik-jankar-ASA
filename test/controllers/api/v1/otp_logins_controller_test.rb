@@ -83,6 +83,7 @@ class Api::V1::OtpLoginsControllerTest < ActionDispatch::IntegrationTest
       gram_panchayat_ids: [1],
       village_ids: [1],
       is_active: true,
+      status: 55,
       is_deleted: false
     }
 

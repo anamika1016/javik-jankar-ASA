@@ -36,6 +36,7 @@ class ApiLoginOtp
     return unless "Vrp".safe_constantize&.table_exists?
 
     scope = Vrp.all
+    scope = scope.where(status: 55)
     scope = scope.where(is_active: true) if Vrp.column_names.include?("is_active")
     scope = scope.where(is_deleted: false) if Vrp.column_names.include?("is_deleted")
 
@@ -68,7 +69,7 @@ class ApiLoginOtp
   end
 
   def self.find_user(data)
-    case data["record_type"]
+    user = case data["record_type"]
     when "Vrp"
       Vrp.find_by(id: data["id"]) if "Vrp".safe_constantize&.table_exists?
     when "User"
@@ -76,6 +77,7 @@ class ApiLoginOtp
     when "ModuleRecord"
       ModuleEntry.where(module_slug: "new-user").find_by(id: data["id"]) if defined?(ModuleRecord) && ModuleEntry.table_exists?
     end
+    user if AppUserAuthenticator.login_allowed?(user)
   end
 
   def self.digest(otp)

@@ -1,6 +1,93 @@
 require "test_helper"
 
 class SessionsControllerTest < ActionDispatch::IntegrationTest
+  test "login explains unknown username inactive account and pending approval" do
+    post login_path, params: { login: "unknown_login_#{SecureRandom.hex(8)}", password: "wrong" }
+    assert_equal "Username not found. Please check your username.", flash[:alert]
+
+    vrp = create_vrp(user_name: "login_reason_jj", password: "secret", is_active: false)
+    post login_path, params: { login: vrp.user_name, password: "secret" }
+    assert_equal "Your account is inactive. Please contact your administrator.", flash[:alert]
+
+    vrp.update_columns(is_active: true, status: 25)
+    post login_path, params: { login: vrp.user_name, password: "secret" }
+    assert_includes flash[:alert], "not Final Approved"
+
+    user = User.create!(user_name: "login_reason_user", password: "secret", status: "Inactive")
+    post login_path, params: { login: user.user_name, password: "secret" }
+    assert_equal "Your account is inactive. Please contact your administrator.", flash[:alert]
+  end
+
+  test "missing username and password report both required fields" do
+    assert_equal "Username and password are required.", AppUserAuthenticator.failure_message(login: "", password: "")
+    assert_equal "Username is required.", AppUserAuthenticator.failure_message(login: "", password: "secret")
+    assert_equal "Password is required.", AppUserAuthenticator.failure_message(login: "jj", password: "")
+  end
+
+  test "JJ must be final approved as well as active to log in" do
+    vrp = create_vrp(user_name: "pending_jj", password: "secret", status: 25, agreement_accepted_at: Time.current)
+    [25, 30, 31, 32, 99].each do |status|
+      vrp.update_columns(status: status)
+      assert_nil AppUserAuthenticator.authenticate(login: vrp.user_name, password: "secret")
+      assert_nil AppUserAuthenticator.authenticate_vrp(login: vrp.user_name, password: "secret")
+    end
+    vrp.update_columns(status: 55)
+    post login_path, params: { login: vrp.user_name, password: "secret" }
+    assert_redirected_to dashboard_path
+    token = ApiAuthToken.encode(vrp)
+    assert_equal vrp, ApiAuthToken.find_user(token)
+    vrp.update_columns(status: 25)
+    assert_nil ApiAuthToken.find_user(token)
+    get dashboard_path
+    assert_redirected_to login_path
+  end
+
+  test "inactive user loses an existing web session and API token" do
+    user = User.create!(user_name: "deactivated_user", password: "secret", status: "Active")
+    post login_path, params: { login: user.user_name, password: "secret" }
+    assert_redirected_to dashboard_path
+    token = ApiAuthToken.encode(user)
+    assert_equal user, ApiAuthToken.find_user(token)
+    user.update!(status: "Inactive")
+    assert_nil ApiAuthToken.find_user(token)
+    assert_nil AppUserAuthenticator.authenticate(login: user.user_name, password: "secret")
+    get dashboard_path
+    assert_redirected_to login_path
+  end
+
+  test "JJ login matches legacy usernames with surrounding spaces and mixed case" do
+    vrp = create_vrp(user_name: " Padded_JJ ", password: "secret", agreement_accepted_at: Time.current)
+
+    post login_path, params: { login: "padded_jj", password: "secret" }
+
+    assert_redirected_to dashboard_path
+    assert_equal vrp, AppUserAuthenticator.authenticate_vrp(login: "PADDED_JJ", password: "secret")
+    assert_nil AppUserAuthenticator.authenticate_vrp(login: "PADDED_JJ", password: "wrong")
+    vrp.update!(is_active: false)
+    assert_nil AppUserAuthenticator.authenticate_vrp(login: "PADDED_JJ", password: "secret")
+  end
+
+  test "user login matches legacy usernames with surrounding spaces" do
+    user = User.create!(user_name: " Padded_User ", password: "secret", status: "Active")
+
+    post login_path, params: { login: "padded_user", password: "secret" }
+
+    assert_redirected_to dashboard_path
+    assert_equal user, AppUserAuthenticator.authenticate(login: "PADDED_USER", password: "secret")
+    assert_nil AppUserAuthenticator.authenticate(login: "PADDED_USER", password: "wrong")
+    user.update!(status: "Inactive")
+    assert_nil AppUserAuthenticator.authenticate(login: "PADDED_USER", password: "secret")
+  end
+
+  test "module user login matches legacy usernames with surrounding spaces" do
+    user = ModuleEntry.create!(module_slug: "new-user", data: {
+      "user_name" => " Padded_Module_User ", "password" => "secret", "status" => "Active"
+    })
+
+    assert_equal user, AppUserAuthenticator.authenticate(login: "padded_module_user", password: "secret")
+    assert_nil AppUserAuthenticator.authenticate(login: "padded_module_user", password: "wrong")
+  end
+
   test "login page uses normal navigation while preserving the login form contract" do
     get login_path
 
@@ -75,7 +162,7 @@ class SessionsControllerTest < ActionDispatch::IntegrationTest
     assert_redirected_to login_path
     follow_redirect!
     assert_response :success
-    assert_includes response.body, "Invalid username or password."
+    assert_includes response.body, "Incorrect password. Please try again."
   end
 
   test "forgot password otp api returns json success" do
@@ -149,6 +236,7 @@ class SessionsControllerTest < ActionDispatch::IntegrationTest
       gram_panchayat_ids: [1],
       village_ids: [1],
       is_active: true,
+      status: 55,
       is_deleted: false
     }
 

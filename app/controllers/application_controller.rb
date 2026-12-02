@@ -59,12 +59,21 @@ class ApplicationController < ActionController::Base
     # an already-open session instead of waiting for the refresh interval.
     if stored_user["record_type"] == "Vrp"
       vrp = Vrp.without_agreement_signature.where(is_active: true, is_deleted: false).find_by(id: stored_user["id"])
-      unless vrp
+      unless AppUserAuthenticator.login_allowed?(vrp)
         reset_session
         return
       end
 
       return refresh_app_user_session!(vrp)
+    end
+
+    if %w[User ModuleRecord].include?(stored_user["record_type"])
+      user = find_current_session_user(stored_user)
+      unless AppUserAuthenticator.login_allowed?(user)
+        reset_session
+        return
+      end
+      return refresh_app_user_session!(user)
     end
 
     if session_refresh_fresh?

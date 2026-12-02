@@ -24,7 +24,10 @@ class SessionsController < ApplicationController
       refresh_app_user_session!(user)
       redirect_to dashboard_path, notice: "Logged in successfully."
     else
-      redirect_to login_path, alert: "Invalid username or password."
+      redirect_to login_path, alert: AppUserAuthenticator.failure_message(
+        login: params[:login].presence || params[:email].presence,
+        password: params[:password]
+      )
     end
   end
 
@@ -153,7 +156,7 @@ class SessionsController < ApplicationController
     return unless "Vrp".safe_constantize&.table_exists?
     return unless Vrp.column_names.include?("agreement_accepted_at")
 
-    Vrp.where(is_active: true, is_deleted: false).find_by(id: session[:pending_vrp_agreement_id])
+    Vrp.where(is_active: true, is_deleted: false, status: 55).find_by(id: session[:pending_vrp_agreement_id])
   end
 
   def vrp_agreement_required?(user)

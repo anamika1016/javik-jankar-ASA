@@ -14,7 +14,7 @@ module Api
         unless user
           return render json: {
             success: false,
-            message: "Invalid username or password."
+            message: AppUserAuthenticator.failure_message(login: login, password: password)
           }, status: :unauthorized
         end
 
@@ -47,7 +47,7 @@ module Api
         unless user
           return render json: {
             success: false,
-            message: "Invalid Jeevika Jankar username or password."
+            message: AppUserAuthenticator.failure_message(login: login, password: params[:password], vrp_only: true)
           }, status: :unauthorized
         end
 

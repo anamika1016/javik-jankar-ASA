@@ -86,7 +86,7 @@ class Api::V1::SessionsControllerTest < ActionDispatch::IntegrationTest
 
     assert_response :unauthorized
     assert_equal false, response.parsed_body["success"]
-    assert_equal "Invalid username or password.", response.parsed_body["message"]
+    assert_equal "Incorrect password. Please try again.", response.parsed_body["message"]
   end
 
   test "api login blocks vrp without agreement" do
@@ -328,6 +328,7 @@ class Api::V1::SessionsControllerTest < ActionDispatch::IntegrationTest
       gram_panchayat_ids: [1],
       village_ids: [1],
       is_active: true,
+      status: 55,
       is_deleted: false
     }
 

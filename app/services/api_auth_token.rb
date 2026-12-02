@@ -27,7 +27,7 @@ class ApiAuthToken
     data = decode(token)
     return unless data
 
-    case data["record_type"]
+    user = case data["record_type"]
     when "User"
       User.find_by(id: data["id"]) if "User".safe_constantize&.table_exists?
     when "Vrp"
@@ -35,6 +35,7 @@ class ApiAuthToken
     when "ModuleRecord"
       ModuleEntry.where(module_slug: "new-user").find_by(id: data["id"]) if defined?(ModuleRecord) && ModuleEntry.table_exists?
     end
+    user if AppUserAuthenticator.login_allowed?(user)
   end
 
   def self.record_type_for(user)
