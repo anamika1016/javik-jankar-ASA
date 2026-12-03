@@ -157,6 +157,10 @@ module Api
 
       def calculator
         @calculator ||= ModulesController.new.tap do |controller|
+          controller.request = request
+          # Match the web bill list's transfer-menu permissions. API query
+          # parameters must not select another module's transferred JJs.
+          controller.instance_variable_set(:@slug, "jeevika-jankar-bill-list")
           controller.instance_variable_set(:@current_app_user, current_api_user_payload)
         end
       end

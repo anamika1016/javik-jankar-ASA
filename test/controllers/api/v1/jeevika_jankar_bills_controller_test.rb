@@ -60,6 +60,42 @@ class Api::V1::JeevikaJankarBillsControllerTest < ActionDispatch::IntegrationTes
     assert_equal 20, response.parsed_body["count"]
   end
 
+  test "staff bill visibility has a request context and excludes another coordinator's bills" do
+    staff = User.create!(first_name: "Scoped", last_name: "Coordinator", user_name: "api_scoped_cc",
+      password: "secret", user_type: "User", role: "Cluster Incharge", status: "Active")
+    own = create_vrp(name: "Scoped JJ", user_name: "api_scoped_jj", cluster_incharge: "Scoped Coordinator (Cluster Incharge)")
+    outside = create_vrp(name: "Outside JJ", user_name: "api_outside_jj", cluster_incharge: "Different Coordinator (Cluster Incharge)")
+    bills = [own, outside].map do |vrp|
+      ModuleEntry.create!(module_slug: "jeevika-jankar-bill-process", data: {
+        "select_vrp" => vrp.id.to_s, "select_vrp_name" => vrp.name,
+        "bill_month" => "October", "status" => "Submitted", "bill_items" => []
+      })
+    end
+    get "/api/v1/jeevika-jankar-bills", headers: { "Authorization" => "Bearer #{ApiAuthToken.encode(staff)}" }, as: :json
+    assert_response :success
+    assert_equal [bills.first.id], response.parsed_body["bills"].map { |row| row["id"] }
+  end
+
+  test "API bill visibility preserves the bill-list transfer menu boundary" do
+    staff = User.create!(first_name: "Transfer", last_name: "Reviewer", user_name: "api_transfer_cc",
+      password: "secret", user_type: "User", role: "Cluster Incharge", status: "Active")
+    bills = ["Bill List", "Training Form"].each_with_index.map do |menu, index|
+      vrp = create_vrp(name: "Transferred #{index}", user_name: "api_transferred_#{index}", cluster_incharge: "Other Coordinator")
+      ModuleEntry.create!(module_slug: "jeevika-jankar-transfer", data: {
+        "user_name" => "Transfer Reviewer", "sidebar_menu" => menu,
+        "jeevika_jankar_names" => ["#{vrp.name} - #{vrp.id}"], "status" => "Active"
+      })
+      ModuleEntry.create!(module_slug: "jeevika-jankar-bill-process", data: {
+        "select_vrp" => vrp.id.to_s, "select_vrp_name" => vrp.name,
+        "bill_month" => "October", "status" => "Submitted", "bill_items" => []
+      })
+    end
+    get "/api/v1/jeevika-jankar-bills", params: { slug: "training-form" },
+      headers: { "Authorization" => "Bearer #{ApiAuthToken.encode(staff)}" }, as: :json
+    assert_response :success
+    assert_equal [bills.first.id], response.parsed_body["bills"].map { |row| row["id"] }
+  end
+
   private
 
   def create_vrp(attributes = {})

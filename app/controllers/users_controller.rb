@@ -188,8 +188,37 @@ class UsersController < ApplicationController
   # form's cache revision moves. Slugs not moved across keep their old query.
   def preload_user_form_module_records!
     @ordered_user_form_records = {}
+    @location_catalogue_records = {}
     mirrored, remaining = ModuleMirror.partition(FORM_OPTION_SLUGS)
-    records = ModuleMirror.records_for(mirrored)
+    location_slugs = mirrored & ModulesController::LOCATION_MODULE_SLUGS
+    records = ModuleMirror.records_for(mirrored - location_slugs)
+
+    if location_slugs.any?
+      # The same location masters feed both dropdown labels and the browser
+      # hierarchy. Previously full import payloads were hydrated here, then
+      # every location table was queried/projected a second time below.
+      connection = ModuleEntry.connection
+      keys = LOCATION_PROJECTION_KEYS.map { |key| connection.quote(key) }.join(", ")
+      projection = <<~SQL.squish
+        CASE WHEN jsonb_typeof(data::jsonb) = 'object' THEN
+          (SELECT COALESCE(jsonb_object_agg(key, value), '{}'::jsonb)
+           FROM jsonb_each(data::jsonb) WHERE key IN (#{keys}))
+        ELSE data::jsonb END
+      SQL
+      scope = ModuleMirror.projection_scope(slugs: location_slugs).where(record_active: true).catalogue_order
+      scope.pluck(:id, :module_slug, :created_at, :updated_at, Arel.sql(projection)).each do |id, slug, created_at, updated_at, data|
+        records << ModuleMirror::Row.new(id, slug, data, created_at, updated_at)
+        # Match jsonb_strip_nulls(jsonb_build_object(...)) from the old
+        # hierarchy query, including nested object nulls and array values.
+        if ModuleMirror.model_for(slug)
+          hierarchy_data = data.is_a?(Hash) ? strip_location_object_nulls(data) : {}
+          (@location_catalogue_records[slug] ||= []) << LocationRecord.new(id, hierarchy_data)
+        end
+      end
+      location_slugs.each do |slug|
+        @location_catalogue_records[slug] ||= [] if ModuleMirror.model_for(slug)
+      end
+    end
 
     if remaining.any?
       records += ModuleMirror.read_scope(remaining)
@@ -202,6 +231,17 @@ class UsersController < ApplicationController
     end
 
     @user_form_module_records = records.group_by(&:module_slug)
+  end
+
+  def strip_location_object_nulls(value)
+    case value
+    when Hash
+      value.each_with_object({}) do |(key, item), result|
+        result[key] = strip_location_object_nulls(item) unless item.nil?
+      end
+    when Array then value.map { |item| strip_location_object_nulls(item) }
+    else value
+    end
   end
 
   def user_form_module_records(module_slugs)

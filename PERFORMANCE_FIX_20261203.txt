@@ -1,0 +1,216 @@
+Performance rescan completed 3 December 2026 - supplied 2 December 07:26 UTC logs
+
+Scope: all 873 supplied lines reviewed; 180 request IDs, 177 completed requests. Three requests are incomplete at the end of the supplied excerpt, which is not evidence that they timed out. Completed statuses: 142 HTTP 200, 1 HTTP 500, 15 HTTP 303, 4 HTTP 422 and 15 HTTP 302. Validation/redirect behavior was not relaxed.
+
+What the new log established:
+- Workers boot immediately at 07:26:35; the prior 71.5-second pre-fork catalogue gate is gone. This moves cold catalogue work to the first page that needs it unless release caches are prepared.
+- Dashboard maximum was 14.056 seconds in this excerpt versus 28.014 seconds in the prior excerpt. These are different request samples, not a controlled production speedup measurement.
+- Remaining cold bottlenecks: JJ Mapped Farmers 15.647 seconds (external catalogue 15.214 seconds and timeout), LG directory 15.339 seconds (directory build 10.178 seconds), Village Master 14.193 seconds, District Master 13.835 seconds, User Form 12.250 seconds, VRP Form 11.963 seconds. Shared pending-routing work continues to add many queries to otherwise unrelated pages.
+- One real server error: GET /api/v1/jeevika-jankar-bills raised NoMethodError for filtered_parameters because its ModulesController calculator had no request context.
+
+Implemented:
+1. Bill API calculator receives its authenticated API request and a fixed web Bill List menu context. Staff visibility now executes without the nil-request error; the caller cannot select another transfer menu via slug query parameters. Tests cover coordinator isolation and Bill List versus Training Form transfers.
+2. Cold user-form loading now projects the location keys once and reuses those rows for dropdowns and hierarchy construction. It no longer hydrates full unused import metadata and queries each location table a second time. Legacy no-model fallbacks, timestamp-tie ordering, JSON types/nested nulls, active flags and serialized/escaped hierarchy output are preserved.
+3. Routed revision summaries are cached independently of the viewer, keyed by live revision/staff/transfer/JJ/target source versions and routing code. Visibility is applied separately for every viewer; returned attributes are copied/read-only. Transactional reads bypass publication, and a changed version during fill prevents caching under an old stamp. Shared file slots remain bounded by catalogue/database/list kind rather than accumulating one file per revision.
+4. JJ Mapped Farmers avoids the organisation-wide external catalogue where it cannot affect output: an identified JJ has a saved first-priority local profile, or an unselected staff page already has a local mapped picker. The local JJ lookup excludes agreement-signature blobs. Admin/selected-report/API-identity fallbacks and the actual farmer-data request remain. No external timeout or business-data freshness interval was weakened.
+
+Measured local synthetic cold-form comparison:
+2000 villages with 20MB unused import metadata; fixture writes rolled back.
+Before: {'ms': 264.36, 'queries': 9, 'hydrated': 2000, 'allocations': 284850}
+After: {'ms': 94.71, 'queries': 2, 'hydrated': 0, 'allocations': 261663}
+Complete form payload, option order/types and serialized hierarchy were identical. This measures the form-options builder, not a production HTTP page or browser render. The approximately 64% local time reduction is not a promise for every production page.
+
+Verification:
+- 143 Rails tests, 2742 assertions, zero failures/errors/skips.
+- Source/cache tests cover direct decisions, actor/type isolation, caller mutations, rollback, users/JJs/targets and legacy staff/transfer invalidation, and writes occurring during a cache fill.
+- Existing real two-connection row-lock, owner routing/history/evidence, login/OTP, dashboard-mode, bill-read and form-cache checks remain passing.
+- 551 registered menu/module navigation requests scanned with synthetic fixtures: no exceptions or 500s. Source statuses included expected 403s/redirects; this is not exhaustive CRUD/export/browser-interaction coverage. The test harness transaction bypasses the new cross-request cache; separate nontransactional tests exercise that cache.
+- Dashboard JavaScript checks, Ruby syntax and git diff whitespace checks passed.
+- An older dropdown test was corrected to use a configured live project-master source instead of the nonexistent cache-source fixture slug.
+
+Evidence: tmp/performance_logs_20261202_0726.json; tmp/0726_cold_form_comparison.json; tmp/0726_final_regression.log; tmp/0726_final_page_scan.json; tmp/0726_api_permissions.log; tmp/0726_external_skip_tests.log. Repeat cold comparison with script/cold_navigation_rescan_audit.rb.
+
+Deployment / limits:
+These changes have not been deployed or restarted on production by this agent. They need the application release before their effect can be measured. Current tests use a temporary compatible Gemfile on the available Ruby 3.2 runtime; project dependency files were not changed. Validate exact locked dependencies in deployment.
+Cold VRP/LG/master builders still have legitimate work; the remote farmer/selected-admin catalogue APIs can still be slow. This review does not claim every page is instantaneous, fix third-party server latency, or replace production SQL plans/CPU/memory/wait measurements.
+For predictable first visits, prepare versioned form caches during release while existing workers still serve traffic (script/warm_form_catalogues.rb), rather than re-enabling the blocking pre-fork warmup. The previously supplied nginx compression snippet still requires inclusion/validation/reload on the actual host if it has not been applied.
+
+Completed requests (parameters, phones and IPs omitted):
+Source line | path | status | total ms | queries | GC ms
+609 | /jj-mapped-farmers | 200 | 15647.0 | 15 | 1768.7
+78 | /modules/lg-directory-list | 200 | 15339.0 | 113 | 2807.4
+148 | /modules/village-master | 200 | 14193.0 | 11 | 3062.2
+41 | /dashboard | 200 | 14056.0 | 179 | 774.4
+104 | /modules/district-master | 200 | 13835.0 | 14 | 3346.6
+374 | /users/new | 200 | 12250.0 | 12 | 2895.6
+586 | /vrps/new | 200 | 11963.0 | 24 | 3689.6
+792 | /dashboard | 200 | 9040.0 | 70 | 414.2
+833 | /dashboard | 200 | 8721.0 | 70 | 300.3
+602 | /dashboard | 200 | 8523.0 | 147 | 853.8
+404 | /vrps | 200 | 8391.0 | 129 | 1741.9
+48 | /dashboard | 200 | 7840.0 | 160 | 349.2
+813 | /dashboard | 200 | 6876.0 | 156 | 66.8
+56 | /dashboard | 200 | 6667.0 | 143 | 520.0
+615 | /modules/jeevika-jankar-bill-list | 200 | 6592.0 | 137 | 645.4
+156 | /dashboard | 200 | 6433.0 | 173 | 384.4
+61 | /modules/training-form/records/184056/edit | 200 | 5883.0 | 155 | 303.3
+749 | /modules/jeevika-jankar-bill-list | 200 | 5406.0 | 44 | 676.9
+258 | /modules/jeevika-jankar-bill-list | 200 | 5400.0 | 139 | 231.8
+102 | /dashboard | 200 | 5249.0 | 169 | 352.3
+567 | /jj-mapped-farmers | 200 | 5134.0 | 115 | 0.0
+323 | /modules/office-list | 200 | 5086.0 | 4 | 0.0
+263 | /dashboard | 200 | 5027.0 | 142 | 128.9
+752 | /modules/training-form/records/184177/edit | 200 | 4979.0 | 143 | 45.6
+503 | /dashboard | 200 | 4880.0 | 142 | 205.3
+295 | /dashboard | 200 | 4582.0 | 142 | 135.7
+629 | /vrps/approvals | 200 | 4349.0 | 9 | 1139.2
+746 | /modules/jeevika-jankar-observation-list | 200 | 4300.0 | 116 | 65.8
+389 | /target_mappings | 200 | 4056.0 | 121 | 38.4
+783 | /modules/jeevika-jankar-completed-payment-list | 200 | 4007.0 | 111 | 39.0
+82 | /target_mappings | 200 | 3987.0 | 116 | 5.1
+655 | /target_mappings | 200 | 3830.0 | 11 | 785.8
+598 | /modules/jeevika-jankar-payment-list | 200 | 3678.0 | 49 | 286.4
+410 | /modules/user-hierarchy-mapping | 200 | 3549.0 | 112 | 9.7
+479 | /modules/access-control | 200 | 3441.0 | 118 | 0.0
+114 | /jj-mapped-farmers | 200 | 3436.0 | 115 | 2.4
+476 | /target_mappings/list | 200 | 3387.0 | 112 | 0.0
+771 | /modules/jeevika-jankar-payment-list | 200 | 3187.0 | 48 | 795.2
+855 | /dashboard | 200 | 2774.0 | 54 | 296.6
+716 | /dashboard | 200 | 2537.0 | 50 | 3.4
+74 | /modules/training-form/training_target_farmers | 200 | 2402.0 | 18 | 177.4
+522 | /modules/training-form-list | 200 | 2190.0 | 19 | 134.4
+721 | /modules/other-target | 200 | 2162.0 | 19 | 480.3
+709 | /modules/training-form-list | 200 | 2004.0 | 9 | 6.6
+119 | /modules/jeevika-jankar-bill-list | 200 | 1898.0 | 32 | 208.7
+134 | /modules/gram-panchayat-master | 200 | 1894.0 | 10 | 223.7
+680 | /target_mappings/list | 200 | 1890.0 | 6 | 283.2
+12 | /api/v1/user-dashboard | 200 | 1705.0 | 19 | 300.6
+731 | /modules/other-target-with-farmer | 200 | 1625.0 | 19 | 728.3
+762 | /modules/training-form/training_target_farmers | 200 | 1429.0 | 15 | 21.7
+657 | /modules/training-form-list | 200 | 1251.0 | 14 | 42.5
+357 | /target_mappings/village_farmers | 200 | 1194.0 | 1 | 0.0
+216 | /modules/training-form-list | 200 | 1158.0 | 14 | 83.4
+685 | /modules/jeevika-jankar-bill-process/jeevika_jankar_bill_target_rows | 200 | 1078.0 | 25 | 58.1
+570 | /target_mappings/village_farmers | 200 | 979.0 | 1 | 0.0
+20 | /api/v1/jeevika-jankar-bills | 500 | 891.0 | 8 | 188.2
+777 | /modules/jeevika-jankar-payment-list-detail | 200 | 811.0 | 28 | 121.5
+704 | /modules/training-form | 200 | 745.0 | 24 | 60.2
+358 | /target_mappings/village_farmers | 200 | 735.0 | 7 | 2.7
+110 | /target_mappings/saved_farmers | 200 | 621.0 | 9 | 2.1
+591 | /modules/other-target-list | 200 | 609.0 | 17 | 124.5
+182 | /modules/jeevika-jankar-bill-list/records/184516/send_for_approval | 303 | 607.0 | 10 | 223.5
+803 | /api/v1/farmer-trainings | 422 | 604.0 | 13 | 18.4
+68 | /api/v1/farmer-trainings | 422 | 595.0 | 13 | 76.0
+700 | /api/v1/farmer-trainings | 422 | 577.0 | 13 | 41.5
+129 | /modules/block-master | 200 | 570.0 | 11 | 284.0
+696 | /modules/jeevika-jankar-bill-process/jeevika_jankar_bill_target_rows | 200 | 565.0 | 20 | 34.9
+726 | /modules/other-target-list | 200 | 532.0 | 6 | 55.9
+569 | /target_mappings/village_farmers | 200 | 531.0 | 4 | 1.8
+623 | /vrps | 200 | 504.0 | 12 | 27.9
+183 | /modules/jeevika-jankar-bill-list/records/184538/send_for_approval | 303 | 465.0 | 10 | 176.1
+546 | /target_mappings/village_farmers | 200 | 459.0 | 1 | 0.5
+190 | /modules/jeevika-jankar-bill-list/records/184530/send_for_approval | 303 | 451.0 | 10 | 182.8
+89 | /api/v1/farmer-trainings | 422 | 442.0 | 13 | 19.9
+647 | /vrp-agreements | 200 | 401.0 | 10 | 39.8
+433 | /target_mappings/vrp_mappings | 200 | 387.0 | 4 | 3.9
+545 | /target_mappings/village_farmers | 200 | 349.0 | 6 | 0.0
+168 | /target_mappings | 200 | 343.0 | 14 | 3.0
+195 | /modules/jeevika-jankar-bill-list/records/184496/send_for_approval | 303 | 340.0 | 10 | 172.2
+335 | /modules/add-activity-group | 200 | 321.0 | 8 | 1.9
+380 | /modules/jeevika-jankar-bill-list/records/184538/approve_bill | 200 | 315.0 | 13 | 48.7
+247 | /modules/jeevika-jankar-bill-list/records/184268/send_for_approval | 303 | 306.0 | 10 | 17.2
+244 | /modules/jeevika-jankar-bill-list/records/184267/send_for_approval | 303 | 296.0 | 10 | 17.2
+16 | / | 200 | 293.0 | 4 | 103.1
+239 | /modules/jeevika-jankar-bill-list/records/184270/send_for_approval | 303 | 286.0 | 10 | 0.0
+766 | /modules/jeevika-jankar-observation-list | 200 | 285.0 | 9 | 0.0
+205 | /modules/jeevika-jankar-bill-list/records/184274/send_for_approval | 303 | 283.0 | 10 | 103.6
+290 | /modules/parent-office-add | 200 | 281.0 | 10 | 1.0
+576 | /modules/jeevika-jankar-bill-list/records/184267/approve_bill | 200 | 281.0 | 13 | 3.6
+236 | /modules/jeevika-jankar-bill-list/records/184269/send_for_approval | 303 | 280.0 | 10 | 0.0
+179 | /modules/jeevika-jankar-bill-list/records/184549/send_for_approval | 303 | 277.0 | 10 | 3.6
+276 | /modules/training-form | 200 | 277.0 | 23 | 16.5
+347 | /target_mappings | 200 | 277.0 | 16 | 6.7
+671 | /modules/jeevika-jankar-bill-list | 200 | 265.0 | 14 | 2.5
+176 | /modules/month-master | 200 | 254.0 | 8 | 15.2
+297 | /modules/other-target-with-farmer/seed_target_farmers | 200 | 252.0 | 13 | 13.4
+437 | /modules/user-hierarchy-list | 200 | 227.0 | 5 | 8.4
+221 | /modules/jeevika-jankar-bill-list/records/184271/send_for_approval | 303 | 214.0 | 10 | 17.4
+736 | /modules/other-target-with-farmer-list | 200 | 212.0 | 6 | 34.1
+442 | /modules/jeevika-jankar-bill-list/records/184275/approve_bill | 200 | 210.0 | 13 | 33.1
+311 | /modules/office-mapping-add | 200 | 209.0 | 10 | 0.0
+406 | /modules/jeevika-jankar-bill-list/records/184516/approve_bill | 200 | 206.0 | 13 | 22.8
+394 | /modules/jeevika-jankar-bill-list/records/184530/approve_bill | 200 | 204.0 | 13 | 0.0
+231 | /modules/jeevika-jankar-bill-list/records/184272/send_for_approval | 303 | 193.0 | 10 | 10.1
+220 | /modules/jeevika-jankar-bill-list/records/184273/send_for_approval | 303 | 187.0 | 10 | 0.0
+376 | /modules/jeevika-jankar-bill-list/records/184549/approve_bill | 200 | 187.0 | 13 | 0.0
+505 | /modules/jeevika-jankar-bill-list/records/184271/approve_bill | 200 | 184.0 | 13 | 0.0
+301 | /modules/office-category-add | 200 | 180.0 | 12 | 0.0
+663 | /modules/jeevika-jankar-bill-process | 200 | 180.0 | 13 | 16.5
+423 | /modules/jeevika-jankar-bill-list/records/184496/approve_bill | 200 | 179.0 | 13 | 19.3
+484 | /modules/jeevika-jankar-bill-list/records/184272/approve_bill | 200 | 179.0 | 13 | 0.0
+472 | /modules/jeevika-jankar-bill-list/records/184273/approve_bill | 200 | 178.0 | 13 | 12.8
+541 | /modules/jeevika-jankar-bill-list/records/184269/approve_bill | 200 | 177.0 | 13 | 0.0
+525 | /modules/jeevika-jankar-bill-list/records/184270/approve_bill | 200 | 174.0 | 13 | 11.1
+463 | /modules/jeevika-jankar-bill-list/records/184274/approve_bill | 200 | 170.0 | 13 | 11.9
+93 | /modules/state-master | 200 | 163.0 | 5 | 3.7
+553 | /modules/jeevika-jankar-bill-list/records/184268/approve_bill | 200 | 161.0 | 13 | 0.0
+200 | /modules/jeevika-jankar-bill-list/records/184275/send_for_approval | 303 | 147.0 | 10 | 0.0
+642 | /modules/approval-list | 200 | 146.0 | 6 | 0.0
+741 | /modules/jeevika-jankar-bill-process | 200 | 127.0 | 10 | 0.0
+271 | /modules/stakeholder-role | 200 | 120.0 | 13 | 0.0
+279 | /modules/role-name | 200 | 116.0 | 13 | 0.0
+51 | /login | 302 | 115.0 | 4 | 0.8
+400 | /target_mappings/vrp_mappings | 200 | 112.0 | 5 | 2.8
+265 | /modules/stakeholder-master | 200 | 106.0 | 3 | 57.9
+161 | /jj-mapped-farmers | 200 | 103.0 | 8 | 0.5
+454 | /modules/jeevika-jankar-transfer | 200 | 102.0 | 8 | 6.3
+450 | /vrp-agreements | 200 | 97.0 | 10 | 0.0
+459 | /target_mappings/vrp_mappings | 200 | 90.0 | 7 | 2.5
+172 | /target_mappings/vrp_mappings | 200 | 75.0 | 5 | 0.4
+352 | /modules/add-vrp-activity | 200 | 72.0 | 6 | 0.0
+651 | /afls | 200 | 71.0 | 5 | 6.0
+861 | /api/v1/login | 200 | 62.0 | 5 | 0.5
+515 | /target_mappings/village_farmers | 200 | 60.0 | 1 | 0.0
+637 | /modules/approval-master | 200 | 58.0 | 4 | 2.4
+306 | /modules/office-category-add | 200 | 57.0 | 6 | 0.0
+557 | /modules/access-control | 200 | 56.0 | 11 | 0.0
+363 | /modules/vrp-activity-list | 200 | 53.0 | 3 | 1.3
+676 | /target_mappings/vrp_mappings | 200 | 53.0 | 4 | 0.5
+536 | /modules/add-vrp-type | 200 | 52.0 | 3 | 29.9
+370 | /users | 200 | 46.0 | 4 | 0.7
+581 | /modules/add-vrp-type | 200 | 42.0 | 3 | 0.0
+330 | /modules/project-master | 200 | 41.0 | 3 | 1.2
+326 | /asa360-mapping | 200 | 38.0 | 3 | 0.9
+509 | /modules/access-control-list | 200 | 34.0 | 3 | 0.0
+467 | /modules/jeevika-jankar-transfer-list | 200 | 33.0 | 5 | 0.0
+562 | /modules/access-control-list | 200 | 32.0 | 3 | 0.0
+37 | / | 302 | 31.0 | 1 | 5.9
+427 | /target_mappings/vrp_mappings | 200 | 30.0 | 5 | 0.2
+689 | /jj-mapped-farmers | 200 | 30.0 | 3 | 0.2
+342 | /modules/activity-group-list | 200 | 28.0 | 3 | 0.0
+693 | /target_mappings/jj_user_options | 200 | 28.0 | 4 | 0.1
+384 | /target_mappings/2152 | 303 | 26.0 | 4 | 1.5
+446 | /target_mappings/vrp_mappings | 200 | 23.0 | 4 | 1.0
+826 | /dashboard | 200 | 21.0 | 3 | 0.0
+318 | /modules/office-list | 200 | 20.0 | 2 | 0.6
+799 | /login | 200 | 18.0 | 1 | 0.4
+498 | /login | 302 | 17.0 | 4 | 0.0
+820 | /login | 200 | 16.0 | 1 | 0.0
+829 | / | 302 | 16.0 | 1 | 0.0
+151 | /login | 302 | 15.0 | 1 | 3.7
+417 | /login | 200 | 14.0 | 1 | 0.0
+144 | /login | 200 | 13.0 | 1 | 0.0
+841 | /login | 200 | 13.0 | 1 | 0.0
+514 | /target_mappings/village_farmers | 200 | 11.0 | 2 | 0.5
+808 | /login | 302 | 11.0 | 1 | 1.0
+44 | / | 302 | 10.0 | 1 | 1.2
+488 | /target_mappings/village_farmers | 200 | 9.0 | 1 | 0.0
+846 | /login | 302 | 9.0 | 1 | 0.0
+489 | /target_mappings/village_farmers | 200 | 8.0 | 2 | 0.0
+788 | / | 302 | 7.0 | 1 | 0.0
+98 | / | 302 | 5.0 | 1 | 0.0
+140 | /logout | 302 | 5.0 | 0 | 2.5
+816 | /logout | 302 | 3.0 | 0 | 0.0
+837 | /logout | 302 | 3.0 | 0 | 0.7
+413 | /logout | 302 | 2.0 | 0 | 0.0
+795 | /logout | 302 | 2.0 | 0 | 0.0

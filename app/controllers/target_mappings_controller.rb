@@ -139,12 +139,26 @@ class TargetMappingsController < ApplicationController
   end
 
   def jj_mapped_farmers
+    user_mobile = current_app_user&.dig("mobile_no").to_s.strip.presence || current_app_user&.dig("username").to_s.strip
+    user_record_type = current_app_user&.dig("record_type").to_s
+    user_type = current_app_user&.dig("user_type").to_s
+    is_admin = jj_mapped_farmers_admin?
+    staff_login = user_record_type.casecmp?("User") || user_record_type.casecmp?("ModuleRecord")
+    known_vrp_login = user_record_type.casecmp?("Vrp") || user_type.casecmp?("vrp")
+    vrp_in_db = Vrp.without_agreement_signature.find_by("mobile_no = ? OR user_name = ?", user_mobile, user_mobile) if defined?(Vrp) && Vrp.table_exists? && user_mobile.present?
+    blank_selection = params[:mobile_no].to_s.strip.blank? && params[:vrp_mobile].to_s.strip.blank?
+    local_staff_options = jj_mapped_farmer_name_options if !is_admin && staff_login && !known_vrp_login && blank_selection
+    local_profile = !is_admin && (known_vrp_login || !staff_login) && vrp_in_db&.name.present?
+    # These paths never display/use the organisation-wide catalogue: a known
+    # JJ already has the first-priority saved name, or staff have their own
+    # mapped picker and no selected report yet. Avoid a 15-second remote call
+    # that cannot affect either page. Legacy identity/API fallbacks remain.
+    catalogue_unused = local_profile || local_staff_options.present?
     # A blank admin report needs the remote list only for its picker, not for
     # authentication, scoping or report data. Let that frame load independently
     # instead of holding the entire navigation on an external HTTP request.
-    @deferred_api_vrp_users = request.format.html? && jj_mapped_farmers_admin? &&
-      params[:mobile_no].to_s.strip.blank? && params[:vrp_mobile].to_s.strip.blank? && params[:load_users] != "1"
-    @api_vrp_users = @deferred_api_vrp_users ? [] : ReadStageTrace.measure("external.jj_catalogue") { fetch_external_vrp_users }
+    @deferred_api_vrp_users = request.format.html? && is_admin && blank_selection && params[:load_users] != "1"
+    @api_vrp_users = (@deferred_api_vrp_users || catalogue_unused) ? [] : ReadStageTrace.measure("external.jj_catalogue") { fetch_external_vrp_users }
     @month_options = [
       ["January (01)", "1"],
       ["February (02)", "2"],
@@ -162,14 +176,7 @@ class TargetMappingsController < ApplicationController
     @year_options = (2024..2030).map(&:to_s)
 
     # Detect if logged in user is Admin vs Jeevika Jankar (VRP)
-    user_mobile = current_app_user&.dig("mobile_no").to_s.strip.presence || current_app_user&.dig("username").to_s.strip
-    user_record_type = current_app_user&.dig("record_type").to_s
-    user_type = current_app_user&.dig("user_type").to_s
-
-    vrp_in_db = Vrp.find_by("mobile_no = ? OR user_name = ?", user_mobile, user_mobile) if defined?(Vrp) && Vrp.table_exists? && user_mobile.present?
     api_vrp_match = @api_vrp_users.find { |u| u[:mobile_no] == user_mobile } if user_mobile.present?
-
-    is_admin = jj_mapped_farmers_admin?
 
     if is_admin
       @is_vrp_login = false
@@ -180,7 +187,6 @@ class TargetMappingsController < ApplicationController
       # A staff login is never a Jeevika Jankar login, even when a Vrp record or
       # the external list happens to carry the same mobile number. Only fall back
       # to those lookups when the session does not say what it is.
-      staff_login = user_record_type.casecmp?("User") || user_record_type.casecmp?("ModuleRecord")
       @is_vrp_login = user_record_type.casecmp?("Vrp") || user_type.casecmp?("vrp")
       @is_vrp_login ||= (vrp_in_db.present? || api_vrp_match.present?) unless staff_login
 
@@ -199,12 +205,7 @@ class TargetMappingsController < ApplicationController
     @jj_name_options = if is_admin || @is_vrp_login
       []
     else
-      jj_mapped_farmer_vrps.filter_map do |vrp|
-        mobile = vrp.mobile_no.to_s.strip
-        next if mobile.blank?
-
-        [[vrp.name.presence || vrp.user_name, mobile].compact_blank.join(" - "), mobile]
-      end.uniq { |_label, mobile| mobile }.sort_by { |label, _mobile| label.to_s.downcase }
+      local_staff_options || jj_mapped_farmer_name_options
     end
     # With exactly one Jeevika Jankar there is nothing to choose, so load them.
     if !is_admin && !@is_vrp_login && @selected_mobile_no.blank? && @jj_name_options.one?
@@ -326,6 +327,15 @@ class TargetMappingsController < ApplicationController
     user.is_a?(Hash) && (user["user_type"].to_s.casecmp?("admin") ||
       user["role"].to_s.casecmp?("admin") || mobile.casecmp?("admin") ||
       (helpers.respond_to?(:admin_user?) && helpers.admin_user?))
+  end
+
+  def jj_mapped_farmer_name_options
+    jj_mapped_farmer_vrps.filter_map do |vrp|
+      mobile = vrp.mobile_no.to_s.strip
+      next if mobile.blank?
+
+      [[vrp.name.presence || vrp.user_name, mobile].compact_blank.join(" - "), mobile]
+    end.uniq { |_label, mobile| mobile }.sort_by { |label, _mobile| label.to_s.downcase }
   end
 
   # The farmer API frequently omits the address block, so the village would show

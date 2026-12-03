@@ -155,8 +155,8 @@ class ReadHotspotParityTest < ActiveSupport::TestCase
   end
 
   test "dropdown cache retains types scope order and refreshes direct writes and rollback" do
-    row = ModuleRecord.create!(module_slug: "cache-source", data: { "primary" => ["Array"], "alias" => "Legacy" })
-    scope = ModuleRecord.where(module_slug: "cache-source")
+    row = ModuleEntry.create!(module_slug: "project-master", data: { "primary" => ["Array"], "alias" => "Legacy" })
+    scope = ModuleMirror.read_scope("project-master").where(id: row.id)
     read = -> { ModulesController.new.send(:projected_module_field_values, scope, %w[primary alias]) }
     assert_equal [["Array"], "Legacy"], read.call
     projections = []

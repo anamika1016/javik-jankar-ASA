@@ -1,4 +1,5 @@
 require "base64"
+require "digest"
 
 # Revisions remain separate from live training data until the responsible Agronomist approves.
 class TrainingEditApproval
@@ -13,6 +14,10 @@ class TrainingEditApproval
   class InvalidTransition < StandardError; end
   REVISION_READ_CACHE = ActiveSupport::Cache::MemoryStore.new(size: 8.megabytes)
   REVISION_SHARED_CACHE = ActiveSupport::Cache::FileStore.new(Rails.root.join("tmp/cache/training-revisions"))
+  ROUTING_SUMMARY_CACHE = ActiveSupport::Cache::MemoryStore.new(size: 8.megabytes)
+  ROUTING_SUMMARY_CODE = Digest::SHA256.hexdigest(
+    File.binread(__FILE__) + File.binread(Rails.root.join("app/services/training_staff_scope.rb"))
+  ).freeze
 
   # Only the latest revision controls billing; untouched records remain eligible.
   def self.unapproved_record_ids
@@ -441,15 +446,42 @@ class TrainingEditApproval
   def self.summaries_for(actor, pending_only: false)
     return [] if actor.blank?
 
+    # Routing depends on the saved requester, not the viewer. Reuse the small
+    # routed metadata across viewers, then apply visibility to each actor.
+    # Every routing input has a live source stamp; no transaction may publish
+    # uncommitted summaries into this cross-request cache.
+    connection = ModuleEntry.connection
+    version = routing_summary_version if connection.open_transactions.zero?
+    summaries = if version
+      key = ["training-routing-summaries-v1", connection.pool.db_config.database,
+        pending_only, [ROUTING_SUMMARY_CODE, version]]
+      attributes = CatalogueReadCache.fetch(ROUTING_SUMMARY_CACHE, key,
+        version: version, current_version: -> { routing_summary_version },
+        expires_in: 10.minutes, shared: (SharedCatalogueCache.default if Rails.env.production?)) do
+        routed_summaries(pending_only: pending_only).map(&:attributes)
+      end
+      attributes.deep_dup.map { |row| ModuleEntry.instantiate(row).tap(&:readonly!) }
+    else
+      routed_summaries(pending_only: pending_only)
+    end
+    summaries.select { |summary| visible?(summary, actor) }
+  end
+
+  def self.routing_summary_version
+    ModuleRecordReadVersion.read(slugs: [SLUG, "new-user", "jeevika-jankar-transfer"],
+      dependencies: %w[users vrps target_mappings])
+  end
+
+  def self.routed_summaries(pending_only: false)
     scope = pending_only ? pending_entry_scope : entry_scope
     staff_catalogue = nil
-    summary_scope(scope).order(id: :desc).filter_map do |summary|
+    summary_scope(scope).order(id: :desc).map do |summary|
       if summary.data["status"] == "Pending" && summary.data["approval_role"] != "agronomist"
         # Preserve legacy routing, loading staff once only when routing is needed.
         staff_catalogue ||= TrainingStaffScope.staff_catalogue
         refresh_summary_routing!(summary, staff_catalogue: staff_catalogue)
       end
-      summary if visible?(summary, actor)
+      summary
     end
   end
 
