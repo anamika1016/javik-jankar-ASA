@@ -210,7 +210,17 @@ class FarmerTargetApi
     @training_mapping_filters = filters.to_h.stringify_keys
     return { farmers: [], completed_farmer_ids: [], target_mapping_ids: [] } unless model_ready?(:TargetMapping)
 
+    activity_settings = main_activity_settings
+    sub_activity_settings = sub_activity_settings_for(activity_settings)
+    saved_target_ids = training_saved_target_mapping_ids
+    # These filters name a month and a village rather than one target, so an
+    # Other target in the same village would otherwise hand its farmers to the
+    # Training Form. Same split the form's own target list uses.
     targets = filtered_training_target_scope.includes(:vrp).to_a
+      .select do |target|
+        saved_target_ids.include?(target.id.to_s) ||
+          training_activity_setting?(target, activity_settings, sub_activity_settings)
+      end
     village_ids = targets.flat_map { |target| target_village_ids(target) }.uniq
     mapped_ids = targets.flat_map { |target| target_farmer_ids(target) }.map(&:to_s).uniq
     live_ids = (mapped_ids + local_village_farmer_ids(village_ids) +
@@ -902,8 +912,17 @@ class FarmerTargetApi
 
     activity_settings = main_activity_settings
     sub_activity_settings = sub_activity_settings_for(activity_settings)
+    saved_target_ids = training_saved_target_mapping_ids
     targets = filtered_training_target_scope.includes(:vrp)
       .order(:ics_name, :ics_id, :village_name, :village_id, :id).to_a
+      .select do |target|
+        # The Training Form offers Training targets only - an Other target
+        # belongs to the Other Target screens and cannot be reported here. The
+        # target a record was already saved against is kept regardless, so an
+        # existing record stays editable. Same rule as the web form.
+        saved_target_ids.include?(target.id.to_s) ||
+          training_activity_setting?(target, activity_settings, sub_activity_settings)
+      end
     @training_completion_months = targets.map { |target| normalize_text(target.month_name) }.uniq
     preload_training_mapping_farmers(targets)
     @training_target_mappings = targets.filter_map do |target|
@@ -1006,12 +1025,23 @@ class FarmerTargetApi
   def training_target_month_names
     return training_target_mappings.map { |mapping| mapping[:month] } if defined?(@training_target_mappings)
 
+    activity_settings = main_activity_settings
+    sub_activity_settings = sub_activity_settings_for(activity_settings)
+
     filtered_training_target_scope
-      .pluck(:month_name, :ics_name, :ics_id, :village_name, :village_id)
-      .filter_map do |month, ics_name, ics_id, village_name, village_id|
+      .pluck(:month_name, :ics_name, :ics_id, :village_name, :village_id,
+        :main_activity_name, :activity_name)
+      .filter_map do |month, ics_name, ics_id, village_name, village_id,
+        main_activity_name, activity_name|
         # The mapping list drops a target with neither an ICS nor a village, so
         # its month must not appear here either.
         next if ics_name.blank? && ics_id.blank? && village_name.blank? && village_id.blank?
+
+        # Nor may a month appear only because an Other target falls in it: the
+        # mapping list no longer offers those.
+        setting = activity_setting_for_names(main_activity_name, activity_name,
+          activity_settings, sub_activity_settings)
+        next if setting.present? && !training_main_activity_type?(setting[:main_activity_type])
 
         month.to_s.strip
       end
@@ -1703,11 +1733,16 @@ class FarmerTargetApi
     @pending_training_completed_farmer_ids = []
     training_target_scope.each_with_object([]) do |target, ids|
       activity_setting = activity_settings[normalize_text(target.main_activity_name)] || {}
+      # The farmers a training save may claim belong to Training targets only.
+      # An Other target sharing the month, village and activity names keeps its
+      # farmers on its own screen.
+      next if activity_setting.present? && !training_main_activity_type?(activity_setting[:main_activity_type])
 
       target_main_activity_type = normalize_text(activity_setting[:main_activity_type].presence || "Training")
       next if normalize_text(target.month_name) != selected_month
       next if selected_ics.present? && normalize_text(target.ics_name.presence || target.ics_id) != selected_ics
       next if normalize_text(target.village_name.presence || target.village_id) != selected_village
+      next if selected_main_activity_type.present? && target_main_activity_type != selected_main_activity_type
       next unless selected_main_activities.include?(normalize_text(target.main_activity_name))
       next unless selected_sub_activities.include?(normalize_text(target.activity_name))
 
@@ -1920,9 +1955,39 @@ class FarmerTargetApi
   end
 
   def activity_setting_for(target, activity_settings, sub_activity_settings)
-    main_key = normalize_text(target.main_activity_name)
-    sub_key = normalize_text(target.activity_name)
+    activity_setting_for_names(target.main_activity_name, target.activity_name,
+      activity_settings, sub_activity_settings)
+  end
+
+  # The month list reads its targets with pluck rather than loading rows, so the
+  # same lookup has to be reachable from the two activity names alone.
+  def activity_setting_for_names(main_activity_name, activity_name, activity_settings, sub_activity_settings)
+    main_key = normalize_text(main_activity_name)
+    sub_key = normalize_text(activity_name)
     activity_settings[main_key] || activity_settings[sub_key] || sub_activity_settings[sub_key] || sub_activity_settings[main_key]
+  end
+
+  # A target reaches the Training Form unless its activity is set up as one of
+  # the Other types. An activity with no setup row at all keeps the form's
+  # existing default of Training rather than disappearing from it.
+  def training_activity_setting?(target, activity_settings, sub_activity_settings)
+    setting = activity_setting_for(target, activity_settings, sub_activity_settings)
+    setting.blank? || training_main_activity_type?(setting[:main_activity_type])
+  end
+
+  # The record being edited is passed in as exclude_record_id. Its saved target
+  # has to stay on the list even if that target is not a Training one, or the
+  # record could no longer be edited against the target it already carries.
+  def training_saved_target_mapping_ids
+    return @training_saved_target_mapping_ids if defined?(@training_saved_target_mapping_ids)
+    return @training_saved_target_mapping_ids = [] if @exclude_record_id.blank?
+    return @training_saved_target_mapping_ids = [] unless model_ready?(:ModuleEntry)
+
+    record = ModuleEntry.find_by(id: @exclude_record_id, module_slug: "training-form")
+    data = record&.data || {}
+    @training_saved_target_mapping_ids =
+      Array(data["target_mapping_ids"].presence || data["target_mapping_id"])
+        .map(&:to_s).reject(&:blank?).uniq
   end
 
   def training_main_activity_type?(value)
