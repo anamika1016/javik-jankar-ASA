@@ -1942,12 +1942,16 @@ class FarmerTargetApi
 
     projected_module_records(
       "add-vrp-activity",
-      %w[status deleted is_deleted discarded main_activity activity_group sub_activity_name activity_name]
+      %w[status deleted is_deleted discarded main_activity activity_group activity_group_name group_name
+        sub_activity_name activity_name vrp_activity_name activity]
     ).order(created_at: :desc)
       .select { |record| active_module_record?(record) }
       .each_with_object({}) do |record, settings|
-        main_key = normalize_text(record.data["main_activity"].presence || record.data["activity_group"])
-        sub_key = normalize_text(record.data["sub_activity_name"].presence || record.data["activity_name"])
+        # Match the web's activity setup reader, including older imported rows.
+        # Without these aliases their targets lose their Other activity type
+        # and disappear from the API's ICS/activity options.
+        main_key = normalize_text(first_present_data(record, "main_activity", "activity_group", "activity_group_name", "group_name"))
+        sub_key = normalize_text(first_present_data(record, "sub_activity_name", "activity_name", "vrp_activity_name", "activity"))
         next if main_key.blank? || sub_key.blank? || settings.key?(sub_key)
 
         settings[sub_key] = activity_settings[main_key] if activity_settings[main_key].present?

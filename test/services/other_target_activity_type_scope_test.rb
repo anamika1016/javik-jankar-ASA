@@ -81,6 +81,22 @@ class OtherTargetActivityTypeScopeTest < ActiveSupport::TestCase
     assert_equal ["ASA 360"], activities_for("other-target-with-farmer")
   end
 
+  test "December Other targets resolve legacy activity setup labels like the web" do
+    ModuleRecord.create!(module_slug: "add-vrp-activity", data: {
+      "group_name" => "ICS-Doc", "vrp_activity_name" => "Legacy document collection", "status" => "Active"
+    })
+    # Older mappings can carry the sub-activity label in the main field.
+    mapping = target("Legacy document collection", "Legacy document collection")
+    api = FarmerTargetApi.new(current_app_user: ADMIN, module_slug: "other-target")
+
+    options = api.form_options(filters: { month: "December", jeevika_jankar_id: @vrp.id })
+
+    assert_equal [mapping.id.to_s], options[:target_mappings].map { |row| row[:target_mapping_id] }
+    assert_equal ["Lanjigarh"], options[:target_mappings].map { |row| row[:ics] }
+    assert_includes options[:months], "December"
+    assert_empty activities_for("other-target-with-farmer")
+  end
+
   # Nothing may fall through the gaps and nothing may be claimed twice.
   test "each target lands on exactly one form" do
     seed_all_three
