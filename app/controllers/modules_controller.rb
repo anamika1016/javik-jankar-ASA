@@ -2656,6 +2656,7 @@ class ModulesController < ApplicationController
           completed_total
         end
         next first.merge(completed: bill_completed_total, assigned_farmer_ids: assigned_farmer_ids,
+          target_mapping_ids: rows.map { |row| row[:target_mapping_id].to_s }.uniq,
           completed_farmer_ids: completed_farmer_ids)
       end
 
@@ -13148,17 +13149,9 @@ class ModulesController < ApplicationController
       target = progress[:target_record]
       if totals_only
         activity_setting = jeevika_jankar_activity_setting_for(target, activity_settings, sub_activity_settings)
-        is_training = activity_setting.blank? || training_main_activity_type?(activity_setting[:main_activity_type])
-        achievement_count = if is_training
-          records = dashboard_training_candidates_for_target(target)
-            .select { |record| training_record_matches_dashboard_target?(record, target, []) }
-          records.any? ? records.sum { |record| training_form_achievement_count(record) } : progress[:completed]
-        else
-          # The full bill uses the grouped progress value, including saved
-          # fallback quantities and its target cap. Keep the fast total equal
-          # to that value instead of substituting a raw index hit (or zero).
-          progress[:completed]
-        end
+        # Grouped dashboard progress already includes every sub activity.
+        # Re-reading only the representative target drops the other activities.
+        achievement_count = progress[:completed]
         next {
           target_mapping_id: progress[:target_mapping_id],
           vrp_id: target.vrp_id.to_s,
@@ -13177,11 +13170,15 @@ class ModulesController < ApplicationController
       # Keep the full selection set for billing; assigned IDs remain the target
       # farmer list and determine the Total Farmer Count.
       if training_main_activity_type?(main_activity_type)
-        training_records = dashboard_training_candidates_for_target(target)
-          .select do |record|
-            training_record_vrp_scope_matches?(record, target.vrp) &&
-              training_record_matches_dashboard_target?(record, target, [])
+        grouped_targets = Array(progress[:target_mapping_ids]).filter_map do |id|
+          @other_target_candidate_targets_by_id[id.to_s]
+        end.presence || [target]
+        training_records = grouped_targets.flat_map do |grouped_target|
+          dashboard_training_candidates_for_target(grouped_target).select do |record|
+            training_record_vrp_scope_matches?(record, grouped_target.vrp) &&
+              training_record_matches_dashboard_target?(record, grouped_target, [])
           end
+        end.uniq(&:id)
         completed_ids.merge(training_records.flat_map { |record| training_record_selected_farmer_ids(record) })
       end
       # A target mapped without a farmer roll still has farmers behind its
@@ -13247,7 +13244,10 @@ class ModulesController < ApplicationController
         target = @other_target_candidate_targets_by_id[row[:target_mapping_id].to_s]
         next [row] unless target
 
-        records_by_date = jeevika_bill_training_records_by_date([target], row[:month_name])
+        grouped_targets = Array(row[:target_mapping_ids]).filter_map do |id|
+          @other_target_candidate_targets_by_id[id.to_s]
+        end
+        records_by_date = jeevika_bill_training_records_by_date(grouped_targets.presence || [target], row[:month_name])
         next [row] if records_by_date.empty?
 
         records_by_date.sort_by(&:first).map do |date, records|
