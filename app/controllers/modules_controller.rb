@@ -2554,6 +2554,7 @@ class ModulesController < ApplicationController
           target_mapping_id: target.id.to_s, target_record: target,
           assigned_farmer_ids: assigned_farmer_ids, completed_farmer_ids: completed_farmer_ids,
           training_completion: training_completion, completion_uses_farmer_ids: completion_uses_farmer_ids,
+          training_records: training_records,
           target: effective_target, completed: full_achievement,
           full_training_achievement: full_training_achievement
         }
@@ -11876,7 +11877,7 @@ class ModulesController < ApplicationController
     training_record_selected_farmer_ids(training).size.to_f
   end
 
-  def jeevika_bill_training_records_by_date(targets, month_name)
+  def jeevika_bill_training_records_by_date(targets, month_name, use_selected_month: false)
     targets = Array(targets).compact
     return {} if targets.blank?
 
@@ -11885,7 +11886,9 @@ class ModulesController < ApplicationController
       next unless targets.any? { |target| training_record_matches_dashboard_target?(training, target, []) }
 
       date = parse_module_date(training_summary(training)[:training_date])
-      next unless date && (!month_number || date.month == month_number)
+      # Bill Process follows the selected form month, just like the dashboard.
+      # Invoice date/year filtering remains separate from achievement counting.
+      next unless use_selected_month || (date && (!month_number || date.month == month_number))
 
       (grouped[date] ||= []) << training
     end
@@ -13247,10 +13250,10 @@ class ModulesController < ApplicationController
         grouped_targets = Array(row[:target_mapping_ids]).filter_map do |id|
           @other_target_candidate_targets_by_id[id.to_s]
         end
-        records_by_date = jeevika_bill_training_records_by_date(grouped_targets.presence || [target], row[:month_name])
+        records_by_date = jeevika_bill_training_records_by_date(grouped_targets.presence || [target], row[:month_name], use_selected_month: true)
         next [row] if records_by_date.empty?
 
-        records_by_date.sort_by(&:first).map do |date, records|
+        records_by_date.sort_by { |date, _records| date.to_s }.map do |date, records|
           count = records.sum { |training| training_form_achievement_count(training) }
           selected_ids = records.flat_map { |training| training_record_selected_farmer_ids(training) }.uniq
           farmers = Array(row[:farmer_details]).select { |farmer| selected_ids.include?(farmer[:id].to_s) }.map do |farmer|
@@ -13261,7 +13264,7 @@ class ModulesController < ApplicationController
             achievement_count: count, same_activity_count: count, other_activity_count: 0,
             pending_count: [row[:target_quantity].to_f - count, 0].max,
             timesheet_dates: date.to_s, farmer_details: farmers,
-            training_session_key: "#{row[:target_mapping_id]}|#{date.iso8601}"
+            training_session_key: "#{row[:target_mapping_id]}|#{date&.iso8601 || 'undated'}"
           )
         end
       end

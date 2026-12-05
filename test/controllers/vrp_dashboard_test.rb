@@ -254,7 +254,7 @@ class VrpDashboardTest < ActionDispatch::IntegrationTest
     assert_equal target.target_quantity, rows.sum { |row| row[:target_quantity].to_i }
   end
 
-  test "bill full rows and fast totals include all grouped sub activities" do
+  test "bill rows and fast totals match dashboard when grouped training dates cross months" do
     vrp = create_vrp(user_name: "session_count_vrp", password: "secret", agreement_accepted_at: Time.current)
     assigned = 150.times.map { |i| create_afl(farmer_name: "Assigned #{i}", mobile_no: "91000000#{i}") }
     selected = 99.times.map { |i| create_afl(farmer_name: "Selected #{i}", mobile_no: "92000000#{i}") }
@@ -276,11 +276,11 @@ class VrpDashboardTest < ActionDispatch::IntegrationTest
     second_target.save!
     2.times do |index|
       ModuleRecord.create!(module_slug: "training-form", data: {
-        "month" => "July", "training_date" => "2026-07-#{10 + index}",
+        "month" => "July", "training_date" => index.zero? ? "2026-07-10" : "2026-08-01",
         "main_activity" => "Farmers' Training", "sub_activity" => index.zero? ? "Lead Farmers Meeting" : "Second Training Activity",
         "ics" => mapping.ics_id, "village" => mapping.village_name,
-        "selected_farmer_ids" => (index.zero? ? selected.first(75) : selected.last(24)).map { |farmer| farmer.id.to_s },
-        "farmer_count" => index.zero? ? "75" : "24", "vrp_id" => vrp.id.to_s
+        "selected_farmer_ids" => (index.zero? ? selected.first(95) : selected.last(4)).map { |farmer| farmer.id.to_s },
+        "farmer_count" => index.zero? ? "95" : "4", "vrp_id" => vrp.id.to_s
       })
     end
 
