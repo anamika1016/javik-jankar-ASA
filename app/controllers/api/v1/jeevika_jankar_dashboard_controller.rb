@@ -29,7 +29,7 @@ module Api
             sub_activities: unique_count(targets, :activity_name),
             assigned_target: number(assigned),
             achieved_target: number(achieved),
-            pending_target: number([assigned - achieved, 0].max)
+            pending_target: number(progress.sum { |row| row[:pending].to_f })
           },
           target_progress: progress,
           generated_at: Time.current.iso8601
@@ -275,7 +275,8 @@ module Api
 
         rows.map do |row|
           assigned = row[:target].to_f
-          achieved = [row[:completed].to_f, assigned].min
+          achieved = row[:full_training_achievement].nil? ? row[:completed].to_f : row[:full_training_achievement].to_f
+          completed = [achieved, assigned].min
           {
             target_mapping_id: row[:target_mapping_id],
             month: row[:month],
@@ -289,7 +290,7 @@ module Api
             assigned: number(assigned),
             achieved: number(achieved),
             pending: number([assigned - achieved, 0].max),
-            progress_percent: assigned.positive? ? ((achieved / assigned) * 100).round(2) : 0
+            progress_percent: assigned.positive? ? ((completed / assigned) * 100).round(2) : 0
           }
         end
       end

@@ -2540,7 +2540,8 @@ class ModulesController < ApplicationController
       other_achievement = if training_completion
         0.0
       else
-        other_target_achievement_index.dig(target.id.to_s, :achievement).to_f
+        indexed_achievement = other_target_achievement_index.dig(target.id.to_s, :achievement)
+        indexed_achievement.nil? ? completed.to_f : indexed_achievement.to_f
       end
       full_training_achievement = training_completion ? completed.to_f : other_achievement
       full_achievement = training_completion ? completed.to_f : other_achievement
@@ -2664,7 +2665,10 @@ class ModulesController < ApplicationController
       full_training_achievement = if has_training_records
         training_form_completed_total
       else
-        rows.sum { |row| row[:full_training_achievement].to_f }
+        # These rows share one assigned quantity. Use the same grouping rule as
+        # completed_total above so summary cards do not multiply achievement
+        # while the progress row still shows a single target.
+        rows.map { |row| row[:full_training_achievement].to_f }.max.to_f
       end
 
       first.merge(
@@ -2719,7 +2723,13 @@ class ModulesController < ApplicationController
     assigned = rows.sum { |row| row[:target].to_f }
     achieved = rows.sum { |row| row[:full_training_achievement].nil? ? row[:completed].to_f : row[:full_training_achievement].to_f }
 
-    { assigned: assigned, achieved: achieved, pending: [assigned - achieved, 0].max }
+    # Extra work on one target cannot complete work pending on another target.
+    pending = rows.sum do |row|
+      completed = row[:full_training_achievement].nil? ? row[:completed].to_f : row[:full_training_achievement].to_f
+      [row[:target].to_f - completed, 0].max
+    end
+
+    { assigned: assigned, achieved: achieved, pending: pending }
   end
 
   def vrp_dashboard_farmer_status_totals(rows)
