@@ -11818,8 +11818,24 @@ class ModulesController < ApplicationController
     rows = dated.sort_by(&:first).map { |date, farmers| base.merge(working_date: bill_display_date(date), number: farmers.size) }
     remaining = achievement - rows.sum { |row| row[:number] }
     if remaining.positive? || rows.empty?
+      attendance = jeevika_bill_training_attendance_by_date(item)
+      # One line per training day, not every day on one line: each farmer is
+      # counted once, on the first day they attended this month.
+      if rows.empty?
+        seen_farmers = Set.new
+        per_day = attendance.filter_map { |value, ids| [parse_module_date(value), ids] }
+          .select { |date, _ids| date_in_period.call(date) }
+          .sort_by(&:first)
+          .filter_map do |date, ids|
+            new_ids = Array(ids).map(&:to_s).uniq.reject { |id| seen_farmers.include?(id) }
+            seen_farmers.merge(new_ids)
+            base.merge(working_date: bill_display_date(date), number: new_ids.size) if new_ids.any?
+          end
+        return per_day if per_day.any?
+      end
+
       dates = item["timesheet_dates"].to_s.split(",").filter_map { |value| parse_module_date(value.strip) }.select(&date_in_period).uniq
-      attendance_dates = jeevika_bill_training_attendance_by_date(item).keys
+      attendance_dates = attendance.keys
         .filter_map { |value| parse_module_date(value) }
         .select(&date_in_period)
       dates = (dates + attendance_dates).uniq.sort
@@ -11944,18 +11960,17 @@ class ModulesController < ApplicationController
         .map { |date, attendees| base.merge(working_date: bill_display_date(date), number: attendees.size) }
     end
 
-    # Other Target work: one line per day the Jeevika Jankar worked, from the
-    # saved Completion Dates. Bills made before this kept the approval date in
-    # timesheet_dates, so they are read from the source records too. If those
-    # records no longer add up to the billed achievement, the bill's own total
-    # stays and only the dates are corrected.
+    # Other Target work: one line per day the Jeevika Jankar worked (its saved
+    # Completion Date), with that day's count. Bills made before this kept the
+    # approval date in timesheet_dates, so the days come from the source records.
+    # The count that adds up to the billed achievement is used; with farmers
+    # each farmer counts once, on the first day they were covered.
     unless training_main_activity_type?(item["main_activity_type"].presence || "Training")
-      by_date = other_target_achievement_by_work_date(Array(item["target_mapping_ids"]) + [item["target_mapping_id"]])
+      work = other_target_work_by_date(approved_other_target_records_for_targets(Array(item["target_mapping_ids"]) + [item["target_mapping_id"]]))
+      by_date = [work[:farmers], work[:achievement]].find { |counts| counts.any? && (counts.values.sum - achievement.to_f).abs < 0.0001 }
+      by_date ||= work[:farmers].presence || work[:achievement]
       if by_date.any?
-        if (by_date.values.sum - achievement.to_f).abs < 0.0001
-          return by_date.map { |date, count| base.merge(working_date: bill_display_date(date), number: dashboard_quantity(count)) }
-        end
-        dates = by_date.keys.map { |date| bill_display_date(date) }
+        return by_date.map { |date, count| base.merge(working_date: bill_display_date(date), number: dashboard_quantity(count)) }
       end
     end
 
@@ -12929,21 +12944,35 @@ class ModulesController < ApplicationController
       parse_module_date(data["date"]) || record.updated_at.to_date
   end
 
-  # Approved Other Target work saved against these targets, as
-  # { work date => achievement that day }, oldest first.
-  def other_target_achievement_by_work_date(target_mapping_ids)
+  # Approved Other Target work saved against these targets, oldest first.
+  def approved_other_target_records_for_targets(target_mapping_ids)
     ids = Array(target_mapping_ids).map { |id| id.to_s.strip }.compact_blank.uniq
-    return {} if ids.empty? || !model_ready?(:ModuleEntry)
+    return [] if ids.empty? || !model_ready?(:ModuleEntry)
 
-    records = other_target_progress_records_scope
+    other_target_progress_records_scope
       .where("#{jsonb_object_or_empty("module_entries.data")} ->> 'target_mapping_id' IN (?)", ids)
       .to_a
-    records.select { |record| approved_other_target_record?(record) }
-      .each_with_object(Hash.new(0.0)) do |record, by_date|
-        achievement = decimal_value(record.data["achievement"])
-        by_date[other_target_work_date(record)] += achievement.to_f if achievement
-      end
-      .sort.to_h
+      .select { |record| approved_other_target_record?(record) }
+      .sort_by { |record| [other_target_work_date(record), record.id.to_i] }
+  end
+
+  # The work done each day, two ways: the achievement entered that day, and the
+  # farmers first covered that day (a farmer met again later is not counted
+  # twice). The bill uses whichever adds up to the achievement it billed.
+  def other_target_work_by_date(records)
+    by_achievement = Hash.new(0.0)
+    by_new_farmers = Hash.new(0)
+    seen_farmers = Set.new
+    records.each do |record|
+      date = other_target_work_date(record)
+      achievement = decimal_value(record.data["achievement"])
+      by_achievement[date] += achievement.to_f if achievement
+      farmers = Array(record.data["selected_farmer_ids"]).map { |id| id.to_s.strip }.compact_blank.uniq
+      new_farmers = farmers.reject { |id| seen_farmers.include?(id) }
+      seen_farmers.merge(new_farmers)
+      by_new_farmers[date] += new_farmers.size if farmers.any?
+    end
+    { achievement: by_achievement.sort.to_h, farmers: by_new_farmers.reject { |_date, count| count.zero? }.sort.to_h }
   end
 
   def approved_other_target_achievement_index
