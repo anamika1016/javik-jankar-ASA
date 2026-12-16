@@ -54,26 +54,43 @@ class JeevikaBillWorkDatesTest < ActiveSupport::TestCase
     assert_equal [["30/11/2026", 140]], rows.map { |row| [row[:working_date], row[:number]] }
   end
 
-  test "a bill with two activities shows two lines" do
+  test "the invoice has a line for every day the Jeevika Jankar worked in the bill month" do
     c = calculator
+    seeding = [
+      other(1, "completion_date" => "2026-10-30", "achievement" => "17"), # October: another bill
+      other(2, "completion_date" => "2026-11-07", "achievement" => "15"),
+      other(3, "completion_date" => "2026-11-11", "achievement" => "22"),
+      other(4, "completion_date" => "2026-11-30", "achievement" => "14"),
+      other(5, "completion_date" => "2026-11-15", "achievement" => "40"),
+      other(6, "completion_date" => "2026-11-15", "achievement" => "8")   # same day, added
+    ]
+    registration = [other(7, "completion_date" => "2026-11-30", "achievement" => "50")]
+    by_target = { "11" => seeding, "12" => registration }
+    c.define_singleton_method(:approved_other_target_records_for_targets) do |ids|
+      ids.compact.flat_map { |id| by_target.fetch(id.to_s, []) }.sort_by { |r| [other_target_work_date(r), r.id] }
+    end
     c.define_singleton_method(:jeevika_bill_training_records_for_invoice) { |*_args| {} }
     c.define_singleton_method(:bill_item_targets) { |_item| [] }
-    # Like the real one: attendance exists only for training activities.
-    c.define_singleton_method(:jeevika_bill_training_attendance_by_date) do |item|
-      item["main_activity_type"] == "Training" ? { "2026-11-07" => %w[a], "2026-11-30" => %w[b] } : {}
-    end
-    registration = [other(1, "completion_date" => "2026-11-30", "achievement" => "100")]
-    c.define_singleton_method(:approved_other_target_records_for_targets) { |_ids| registration }
+    c.define_singleton_method(:jeevika_bill_training_attendance_by_date) { |_item| {} }
     bill = ModuleRecord.new(module_slug: "jeevika-jankar-bill-process", data: {
       "bill_month" => "November", "financial_year" => "2026-2027",
       "bill_items" => [
-        { "main_activity_type" => "Other", "main_activity" => "ASA 360", "activity" => "Farmer Registration", "achievement_count" => "50", "target_mapping_id" => "9" },
-        { "main_activity_type" => "Training", "main_activity" => "New Farmers Training", "activity" => "Concept Seeding", "achievement_count" => "140", "farmer_details" => [] }
+        { "main_activity_type" => "Other", "main_activity" => "ASA 360", "activity" => "Farmer Registration", "achievement_count" => "50", "target_mapping_id" => "12" },
+        { "main_activity_type" => "Training", "main_activity" => "New Farmers Training", "activity" => "Concept Seeding", "achievement_count" => "140", "target_mapping_ids" => ["11"] },
+        # No Other Target entries: shown as before, one line.
+        { "main_activity_type" => "Training", "main_activity" => "Farmers Training", "activity" => "Organic", "achievement_count" => "9",
+          "farmer_details" => [], "timesheet_dates" => "2026-11-20" }
       ]
     })
 
-    rows = c.send(:jeevika_bill_time_slot_rows, bill)
-    assert_equal [["ASA 360", "30/11/2026", 50], ["New Farmers Training", "30/11/2026", 140]],
-      rows.map { |row| [row[:tci], row[:working_date], row[:number]] }
+    rows = c.send(:jeevika_bill_time_slot_rows, bill).map { |row| [row[:activity], row[:working_date], row[:number]] }
+    assert_equal [
+      ["Farmer Registration", "30/11/2026", 50],
+      ["Concept Seeding", "07/11/2026", 15],
+      ["Concept Seeding", "11/11/2026", 22],
+      ["Concept Seeding", "15/11/2026", 48],
+      ["Concept Seeding", "30/11/2026", 14],
+      ["Organic", "20/11/2026", 9]
+    ], rows
   end
 end

@@ -11757,15 +11757,18 @@ class ModulesController < ApplicationController
   # into a single row whenever they shared the same farmers.
   def jeevika_bill_time_slot_rows(record)
     items = jeevika_bill_detail_rows(record)
-    rows = if record.data["bill_month"].blank?
-      items.flat_map { |item| jeevika_bill_time_slot_rows_for_item(item) }
-    else
-      items.flat_map do |item|
-        if training_main_activity_type?(item["main_activity_type"].presence || "Training")
-          jeevika_bill_saved_worksheet_rows(record, item)
-        else
-          jeevika_bill_time_slot_rows_for_item(item)
-        end
+    rows = items.flat_map do |item|
+      # Work the Jeevika Jankar saved on Other Target: one line per day worked
+      # in the bill month (its Completion Date) with that day's achievement.
+      daily = jeevika_bill_other_target_daily_rows(record, item)
+      next daily if daily.any?
+
+      if record.data["bill_month"].blank?
+        jeevika_bill_time_slot_rows_for_item(item)
+      elsif training_main_activity_type?(item["main_activity_type"].presence || "Training")
+        jeevika_bill_saved_worksheet_rows(record, item)
+      else
+        jeevika_bill_time_slot_rows_for_item(item)
       end
     end
     # Bill items that share a target each return that target's full set of daily
@@ -11775,6 +11778,30 @@ class ModulesController < ApplicationController
 
     # Nothing was achieved on that line, so it is not worth an invoice row.
     rows.reject { |row| jeevika_bill_worksheet_row_empty?(row) }
+  end
+
+  # The approved Other Target entries saved against this bill line's targets,
+  # one row per Completion Date in the bill month, achievements of the same
+  # day added together. Empty when the work was not saved on Other Target.
+  def jeevika_bill_other_target_daily_rows(record, item)
+    ids = Array(item["target_mapping_ids"]) + [item["target_mapping_id"]]
+    entries = approved_other_target_records_for_targets(ids)
+    return [] if entries.empty?
+
+    month = month_number_value(record.data["bill_month"])
+    start_year = record.data["financial_year"].to_s[/\b\d{4}\b/]&.to_i
+    year = start_year && month ? start_year + (month < 4 ? 1 : 0) : nil
+    base = { village: item["village"].presence || "-", activity: item["activity"].presence || "-", tci: item["main_activity"].presence || "-" }
+
+    entries.each_with_object(Hash.new(0.0)) do |entry, by_date|
+      date = other_target_work_date(entry)
+      next if month && date.month != month
+      next if year && date.year != year
+
+      by_date[date] += decimal_value(entry.data["achievement"]).to_f
+    end.sort.map do |date, achievement|
+      base.merge(working_date: bill_display_date(date), number: dashboard_quantity(achievement))
+    end
   end
 
   # Only drops a genuinely numeric zero; a dash or blank is left alone so a row
