@@ -87,6 +87,7 @@ class ModulesController < ApplicationController
     target_mapping_id jeevika_jankar_id jeevika_jankar_name select_vrp month ics village
     training_topic main_activity training_subject sub_activity deleted is_deleted discarded
     approval_status approval_state status achievement achievement_date selected_farmer_ids
+    completion_date date
   ].freeze
   # Columns of the "Main Major Work Indicator - Other" drill-down list.
   OTHER_INDICATOR_LIST_HEADERS = {
@@ -11943,6 +11944,21 @@ class ModulesController < ApplicationController
         .map { |date, attendees| base.merge(working_date: bill_display_date(date), number: attendees.size) }
     end
 
+    # Other Target work: one line per day the Jeevika Jankar worked, from the
+    # saved Completion Dates. Bills made before this kept the approval date in
+    # timesheet_dates, so they are read from the source records too. If those
+    # records no longer add up to the billed achievement, the bill's own total
+    # stays and only the dates are corrected.
+    unless training_main_activity_type?(item["main_activity_type"].presence || "Training")
+      by_date = other_target_achievement_by_work_date(Array(item["target_mapping_ids"]) + [item["target_mapping_id"]])
+      if by_date.any?
+        if (by_date.values.sum - achievement.to_f).abs < 0.0001
+          return by_date.map { |date, count| base.merge(working_date: bill_display_date(date), number: dashboard_quantity(count)) }
+        end
+        dates = by_date.keys.map { |date| bill_display_date(date) }
+      end
+    end
+
     # Legacy items store no per-farmer dates, so there is nothing to split on.
     [base.merge(working_date: dates.presence&.join(", ") || "-", number: dashboard_quantity(achievement))]
   end
@@ -12904,6 +12920,32 @@ class ModulesController < ApplicationController
     @jeevika_bill_calculation_reads[key] ||= build.call
   end
 
+  # The day the Jeevika Jankar did the work: the Completion Date entered on
+  # Other Target (saved as completion_date and date). updated_at is only the
+  # last edit or approval, which put the bill's own date on the worksheet.
+  def other_target_work_date(record)
+    data = record.data || {}
+    parse_module_date(data["achievement_date"]) || parse_module_date(data["completion_date"]) ||
+      parse_module_date(data["date"]) || record.updated_at.to_date
+  end
+
+  # Approved Other Target work saved against these targets, as
+  # { work date => achievement that day }, oldest first.
+  def other_target_achievement_by_work_date(target_mapping_ids)
+    ids = Array(target_mapping_ids).map { |id| id.to_s.strip }.compact_blank.uniq
+    return {} if ids.empty? || !model_ready?(:ModuleEntry)
+
+    records = other_target_progress_records_scope
+      .where("#{jsonb_object_or_empty("module_entries.data")} ->> 'target_mapping_id' IN (?)", ids)
+      .to_a
+    records.select { |record| approved_other_target_record?(record) }
+      .each_with_object(Hash.new(0.0)) do |record, by_date|
+        achievement = decimal_value(record.data["achievement"])
+        by_date[other_target_work_date(record)] += achievement.to_f if achievement
+      end
+      .sort.to_h
+  end
+
   def approved_other_target_achievement_index
     return {} unless model_ready?(:ModuleEntry)
 
@@ -12934,7 +12976,7 @@ class ModulesController < ApplicationController
           entry[:achievement] += achievement.to_f
           entry[:source_modules] |= [record.module_slug]
           entry[:source_record_ids] |= [record.id.to_s]
-          entry[:achieved_dates] |= [(parse_module_date(record.data["achievement_date"]) || record.updated_at.to_date).to_s]
+          entry[:achieved_dates] |= [other_target_work_date(record).to_s]
         end
       end.transform_values do |entry|
         {
