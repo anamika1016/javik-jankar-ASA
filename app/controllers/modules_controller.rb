@@ -82,6 +82,8 @@ class ModulesController < ApplicationController
 
   APPROVAL_REGISTRATION_MODULES = ["Farmer Registration", "VRP Registration", "Jeevika Jankar Registration"].freeze
   OTHER_TARGET_MODULE_SLUGS = ["seed-distribution-target", "papl360-target", "other-target", "other-target-with-farmer"].freeze
+  # Which saved list a bill's daily worksheet lines are read from, first match wins.
+  OTHER_TARGET_DAILY_SOURCE_ORDER = ["other-target", "other-target-with-farmer", "seed-distribution-target", "papl360-target"].freeze
   TARGET_RECORD_MODULE_SLUGS = (["training-form", "add-farmer-form"] + OTHER_TARGET_MODULE_SLUGS).freeze
   OTHER_TARGET_PROGRESS_DATA_KEYS = %w[
     target_mapping_id jeevika_jankar_id jeevika_jankar_name select_vrp month ics village
@@ -11793,12 +11795,18 @@ class ModulesController < ApplicationController
     year = start_year && month ? start_year + (month < 4 ? 1 : 0) : nil
     base = { village: item["village"].presence || "-", activity: item["activity"].presence || "-", tci: item["main_activity"].presence || "-" }
 
-    entries.each_with_object(Hash.new(0.0)) do |entry, by_date|
+    in_month = entries.select do |entry|
       date = other_target_work_date(entry)
-      next if month && date.month != month
-      next if year && date.year != year
+      (!month || date.month == month) && (!year || date.year == year)
+    end
+    # The same work is sometimes saved on both Other Target and Other Target
+    # with Farmer. Use one list per line so a day is not counted twice:
+    # Other Target first, else Other Target with Farmer, else the others.
+    source = OTHER_TARGET_DAILY_SOURCE_ORDER.find { |slug| in_month.any? { |entry| entry.module_slug == slug } }
+    in_month = in_month.select { |entry| entry.module_slug == source } if source
 
-      by_date[date] += decimal_value(entry.data["achievement"]).to_f
+    in_month.each_with_object(Hash.new(0.0)) do |entry, by_date|
+      by_date[other_target_work_date(entry)] += decimal_value(entry.data["achievement"]).to_f
     end.sort.map do |date, achievement|
       base.merge(working_date: bill_display_date(date), number: dashboard_quantity(achievement))
     end

@@ -8,6 +8,10 @@ class JeevikaBillWorkDatesTest < ActiveSupport::TestCase
     ModulesController.new.tap { |c| c.define_singleton_method(:model_ready?) { |_| true } }
   end
 
+  def with_farmer(id, data)
+    other(id, data).tap { |record| record.module_slug = "other-target-with-farmer" }
+  end
+
   # Last edited on 14/12/2026, the day the bill was being prepared.
   def other(id, data = {}, **fields)
     data = data.merge(fields.transform_keys(&:to_s))
@@ -64,8 +68,16 @@ class JeevikaBillWorkDatesTest < ActiveSupport::TestCase
       other(5, "completion_date" => "2026-11-15", "achievement" => "40"),
       other(6, "completion_date" => "2026-11-15", "achievement" => "8")   # same day, added
     ]
-    registration = [other(7, "completion_date" => "2026-11-30", "achievement" => "50")]
-    by_target = { "11" => seeding, "12" => registration }
+    # The same work saved again on Other Target with Farmer, plus a day only there.
+    seeding += [
+      with_farmer(8, "completion_date" => "2026-11-07", "achievement" => "15"),
+      with_farmer(9, "completion_date" => "2026-11-12", "achievement" => "37")
+    ]
+    registration = [other(7, "completion_date" => "2026-11-30", "achievement" => "50"),
+                    with_farmer(10, "completion_date" => "2026-11-30", "achievement" => "50")]
+    # Saved only on Other Target with Farmer: that list is used.
+    visits = [with_farmer(11, "completion_date" => "2026-11-05", "achievement" => "6")]
+    by_target = { "11" => seeding, "12" => registration, "13" => visits }
     c.define_singleton_method(:approved_other_target_records_for_targets) do |ids|
       ids.compact.flat_map { |id| by_target.fetch(id.to_s, []) }.sort_by { |r| [other_target_work_date(r), r.id] }
     end
@@ -77,6 +89,7 @@ class JeevikaBillWorkDatesTest < ActiveSupport::TestCase
       "bill_items" => [
         { "main_activity_type" => "Other", "main_activity" => "ASA 360", "activity" => "Farmer Registration", "achievement_count" => "50", "target_mapping_id" => "12" },
         { "main_activity_type" => "Training", "main_activity" => "New Farmers Training", "activity" => "Concept Seeding", "achievement_count" => "140", "target_mapping_ids" => ["11"] },
+        { "main_activity_type" => "Other with Farmer", "main_activity" => "Farmer House Visit", "activity" => "Visit", "achievement_count" => "6", "target_mapping_id" => "13" },
         # No Other Target entries: shown as before, one line.
         { "main_activity_type" => "Training", "main_activity" => "Farmers Training", "activity" => "Organic", "achievement_count" => "9",
           "farmer_details" => [], "timesheet_dates" => "2026-11-20" }
@@ -90,6 +103,7 @@ class JeevikaBillWorkDatesTest < ActiveSupport::TestCase
       ["Concept Seeding", "11/11/2026", 22],
       ["Concept Seeding", "15/11/2026", 48],
       ["Concept Seeding", "30/11/2026", 14],
+      ["Visit", "05/11/2026", 6],
       ["Organic", "20/11/2026", 9]
     ], rows
   end
