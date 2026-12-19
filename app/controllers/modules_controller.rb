@@ -11140,10 +11140,16 @@ class ModulesController < ApplicationController
       bill_month = data["bill_month"].to_s
       next if selected_month.present? && bill_month != selected_month
 
+      # TO and FCO come from the helper the Bill List already reads, so the two
+      # screens cannot disagree about which office a bill belongs to.
+      summary = jeevika_bill_summary(record)
+
       {
         id: record.id,
         jeevika_jankar_name: (data["select_vrp_name"].presence || data["jeevika_jankar_name"].presence ||
           jeevika_bill_vrp(record)&.name).to_s,
+        to_name: summary[:to].presence || "-",
+        fco_name: summary[:fco].presence || "-",
         bill_month: bill_month,
         ratings: JEEVIKA_JANKAR_OBSERVATION_PARAMETERS.map do |parameter|
           option_key = observations[parameter[:key]].to_s
@@ -11194,11 +11200,12 @@ class ModulesController < ApplicationController
   end
 
   def jeevika_jankar_observation_export_rows
-    headers = ["Jeevika Jankar Name", "Bill Month"] +
+    headers = ["Jeevika Jankar Name", "TO Name", "FCO Name", "Bill Month"] +
       JEEVIKA_JANKAR_OBSERVATION_PARAMETERS.each_with_index.map { |parameter, index| "#{index + 1}. #{parameter[:short_label]}" } +
       ["Score", "Score %", "Overall"]
     rows = Array(@observation_rows).map do |row|
-      [row[:jeevika_jankar_name].presence || "-", row[:bill_month].presence || "-"] +
+      [row[:jeevika_jankar_name].presence || "-", row[:to_name].presence || "-",
+       row[:fco_name].presence || "-", row[:bill_month].presence || "-"] +
         row[:ratings].map { |rating| rating[:label].presence || "Not Rated" } +
         ["#{row[:score_earned]}/#{row[:score_maximum]}", "#{row[:score_percentage]}%", row[:grade][:label]]
     end

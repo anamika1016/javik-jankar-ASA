@@ -2077,6 +2077,8 @@
           <thead>
             <tr>
               <th>Jeevika Jankar Name</th>
+              <th>TO Name</th>
+              <th>FCO Name</th>
               <th>Bill Month</th>
               <% ModulesController::JEEVIKA_JANKAR_OBSERVATION_PARAMETERS.each_with_index do |parameter, index| %>
                 <th class="observation-rating-head" title="<%= parameter[:label] %>">
@@ -2092,6 +2094,8 @@
               <% @observation_rows.each do |row| %>
                 <tr>
                   <td><%= row[:jeevika_jankar_name].presence || "-" %></td>
+                  <td><%= row[:to_name].presence || "-" %></td>
+                  <td><%= row[:fco_name].presence || "-" %></td>
                   <td><%= row[:bill_month].presence || "-" %></td>
                   <% row[:ratings].each do |rating| %>
                     <td>
@@ -2111,7 +2115,7 @@
               <% end %>
             <% else %>
               <tr>
-                <td colspan="<%= ModulesController::JEEVIKA_JANKAR_OBSERVATION_PARAMETERS.size + 3 %>">No observation saved yet.</td>
+                <td colspan="<%= ModulesController::JEEVIKA_JANKAR_OBSERVATION_PARAMETERS.size + 5 %>">No observation saved yet.</td>
               </tr>
             <% end %>
           </tbody>
