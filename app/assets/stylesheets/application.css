@@ -3371,7 +3371,26 @@ body {
 
 .jeevika-bill-detail-card {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 18px;
+}
+
+.jeevika-bill-detail-card > *,
+.jeevika-bill-detail-card .approval-progress-section > * {
+  min-width: 0;
+}
+
+.jeevika-bill-detail-card .approval-progress-grid {
+  grid-template-columns: repeat(auto-fit, minmax(min(240px, 100%), 350px));
+}
+
+.jeevika-bill-detail-card .approval-progress-card {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.jeevika-bill-detail-card .module-form-actions {
+  flex-wrap: wrap;
 }
 
 .jeevika-payment-detail-card {
