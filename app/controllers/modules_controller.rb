@@ -82,11 +82,14 @@ class ModulesController < ApplicationController
 
   APPROVAL_REGISTRATION_MODULES = ["Farmer Registration", "VRP Registration", "Jeevika Jankar Registration"].freeze
   OTHER_TARGET_MODULE_SLUGS = ["seed-distribution-target", "papl360-target", "other-target", "other-target-with-farmer"].freeze
+  # Which saved list a bill's daily worksheet lines are read from, first match wins.
+  OTHER_TARGET_DAILY_SOURCE_ORDER = ["other-target", "other-target-with-farmer", "seed-distribution-target", "papl360-target"].freeze
   TARGET_RECORD_MODULE_SLUGS = (["training-form", "add-farmer-form"] + OTHER_TARGET_MODULE_SLUGS).freeze
   OTHER_TARGET_PROGRESS_DATA_KEYS = %w[
     target_mapping_id jeevika_jankar_id jeevika_jankar_name select_vrp month ics village
     training_topic main_activity training_subject sub_activity deleted is_deleted discarded
     approval_status approval_state status achievement achievement_date selected_farmer_ids
+    completion_date date
   ].freeze
   # Columns of the "Main Major Work Indicator - Other" drill-down list.
   OTHER_INDICATOR_LIST_HEADERS = {
@@ -11756,15 +11759,18 @@ class ModulesController < ApplicationController
   # into a single row whenever they shared the same farmers.
   def jeevika_bill_time_slot_rows(record)
     items = jeevika_bill_detail_rows(record)
-    rows = if record.data["bill_month"].blank?
-      items.flat_map { |item| jeevika_bill_time_slot_rows_for_item(item) }
-    else
-      items.flat_map do |item|
-        if training_main_activity_type?(item["main_activity_type"].presence || "Training")
-          jeevika_bill_saved_worksheet_rows(record, item)
-        else
-          jeevika_bill_time_slot_rows_for_item(item)
-        end
+    rows = items.flat_map do |item|
+      # Work the Jeevika Jankar saved on Other Target: one line per day worked
+      # in the bill month (its Completion Date) with that day's achievement.
+      daily = jeevika_bill_other_target_daily_rows(record, item)
+      next daily if daily.any?
+
+      if record.data["bill_month"].blank?
+        jeevika_bill_time_slot_rows_for_item(item)
+      elsif training_main_activity_type?(item["main_activity_type"].presence || "Training")
+        jeevika_bill_saved_worksheet_rows(record, item)
+      else
+        jeevika_bill_time_slot_rows_for_item(item)
       end
     end
     # Bill items that share a target each return that target's full set of daily
@@ -11774,6 +11780,36 @@ class ModulesController < ApplicationController
 
     # Nothing was achieved on that line, so it is not worth an invoice row.
     rows.reject { |row| jeevika_bill_worksheet_row_empty?(row) }
+  end
+
+  # The approved Other Target entries saved against this bill line's targets,
+  # one row per Completion Date in the bill month, achievements of the same
+  # day added together. Empty when the work was not saved on Other Target.
+  def jeevika_bill_other_target_daily_rows(record, item)
+    ids = Array(item["target_mapping_ids"]) + [item["target_mapping_id"]]
+    entries = approved_other_target_records_for_targets(ids)
+    return [] if entries.empty?
+
+    month = month_number_value(record.data["bill_month"])
+    start_year = record.data["financial_year"].to_s[/\b\d{4}\b/]&.to_i
+    year = start_year && month ? start_year + (month < 4 ? 1 : 0) : nil
+    base = { village: item["village"].presence || "-", activity: item["activity"].presence || "-", tci: item["main_activity"].presence || "-" }
+
+    in_month = entries.select do |entry|
+      date = other_target_work_date(entry)
+      (!month || date.month == month) && (!year || date.year == year)
+    end
+    # The same work is sometimes saved on both Other Target and Other Target
+    # with Farmer. Use one list per line so a day is not counted twice:
+    # Other Target first, else Other Target with Farmer, else the others.
+    source = OTHER_TARGET_DAILY_SOURCE_ORDER.find { |slug| in_month.any? { |entry| entry.module_slug == slug } }
+    in_month = in_month.select { |entry| entry.module_slug == source } if source
+
+    in_month.each_with_object(Hash.new(0.0)) do |entry, by_date|
+      by_date[other_target_work_date(entry)] += decimal_value(entry.data["achievement"]).to_f
+    end.sort.map do |date, achievement|
+      base.merge(working_date: bill_display_date(date), number: dashboard_quantity(achievement))
+    end
   end
 
   # Only drops a genuinely numeric zero; a dash or blank is left alone so a row
@@ -11821,8 +11857,10 @@ class ModulesController < ApplicationController
       attendance_dates = jeevika_bill_training_attendance_by_date(item).keys
         .filter_map { |value| parse_module_date(value) }
         .select(&date_in_period)
-      dates = (dates + attendance_dates).uniq.sort
-      rows << base.merge(working_date: dates.map { |date| bill_display_date(date) }.presence&.join(", ") || "-", number: dashboard_quantity(remaining))
+      # One date: the day this work was completed in the bill month, not a
+      # list of every day it touched.
+      completed_on = (dates + attendance_dates).max
+      rows << base.merge(working_date: completed_on ? bill_display_date(completed_on) : "-", number: dashboard_quantity(remaining))
     end
     rows
   end
@@ -11941,6 +11979,16 @@ class ModulesController < ApplicationController
         .group_by { |farmer| farmer["training_date"] }
         .sort_by { |date, _attendees| parse_module_date(date) || Date.new(1900, 1, 1) }
         .map { |date, attendees| base.merge(working_date: bill_display_date(date), number: attendees.size) }
+    end
+
+    # Other Target work is one line: the achievement the bill was made for and
+    # the day the work was completed -- the last Completion Date the Jeevika
+    # Jankar saved for it. Bills made before this kept the approval date in
+    # timesheet_dates, so the date is read from the source records.
+    unless training_main_activity_type?(item["main_activity_type"].presence || "Training")
+      records = approved_other_target_records_for_targets(Array(item["target_mapping_ids"]) + [item["target_mapping_id"]])
+      completed_on = records.map { |record| other_target_work_date(record) }.max
+      return [base.merge(working_date: bill_display_date(completed_on), number: dashboard_quantity(achievement))] if completed_on
     end
 
     # Legacy items store no per-farmer dates, so there is nothing to split on.
@@ -12904,6 +12952,27 @@ class ModulesController < ApplicationController
     @jeevika_bill_calculation_reads[key] ||= build.call
   end
 
+  # The day the Jeevika Jankar did the work: the Completion Date entered on
+  # Other Target (saved as completion_date and date). updated_at is only the
+  # last edit or approval, which put the bill's own date on the worksheet.
+  def other_target_work_date(record)
+    data = record.data || {}
+    parse_module_date(data["achievement_date"]) || parse_module_date(data["completion_date"]) ||
+      parse_module_date(data["date"]) || record.updated_at.to_date
+  end
+
+  # Approved Other Target work saved against these targets, oldest first.
+  def approved_other_target_records_for_targets(target_mapping_ids)
+    ids = Array(target_mapping_ids).map { |id| id.to_s.strip }.compact_blank.uniq
+    return [] if ids.empty? || !model_ready?(:ModuleEntry)
+
+    other_target_progress_records_scope
+      .where("#{jsonb_object_or_empty("module_entries.data")} ->> 'target_mapping_id' IN (?)", ids)
+      .to_a
+      .select { |record| approved_other_target_record?(record) }
+      .sort_by { |record| [other_target_work_date(record), record.id.to_i] }
+  end
+
   def approved_other_target_achievement_index
     return {} unless model_ready?(:ModuleEntry)
 
@@ -12934,7 +13003,7 @@ class ModulesController < ApplicationController
           entry[:achievement] += achievement.to_f
           entry[:source_modules] |= [record.module_slug]
           entry[:source_record_ids] |= [record.id.to_s]
-          entry[:achieved_dates] |= [(parse_module_date(record.data["achievement_date"]) || record.updated_at.to_date).to_s]
+          entry[:achieved_dates] |= [other_target_work_date(record).to_s]
         end
       end.transform_values do |entry|
         {
