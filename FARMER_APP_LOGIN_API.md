@@ -461,9 +461,13 @@ stateless, so the app must also delete its stored copy.
 
 ## Notes for the app
 
-**Token scope.** Farmer tokens work **only** on `/api/v1/farmer/*`. They are
-rejected by every Jeevika Jankar and staff endpoint, and those tokens are
-rejected here. Do not share one token store between the two apps.
+**Token scope.** Farmer tokens work on `/api/v1/farmer/*` and the shared
+read-only crop, seed and unit catalogue APIs (`/api/v1/crop-masters`,
+`/api/v1/seed-masters`, `/api/v1/units`, and their crop/seed lookup routes).
+Send `Authorization: Bearer <token>` with the session token returned by OTP
+verify, not the temporary `otp_token` returned by OTP send.
+Farmer tokens are rejected by Jeevika Jankar and staff APIs. Staff tokens
+are rejected by farmer APIs. Keep separate token stores for the two apps.
 
 **Aadhaar handling.** Send the Aadhaar only on step 1 and do not persist it on
 the device. The server stores only the last four digits plus a one-way hash —

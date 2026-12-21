@@ -8,7 +8,7 @@ module Api
     #   GET /api/v1/seed-products/:id
     #   GET /api/v1/seed-masters   seed crop -> varieties -> products in one call
     # A product's amount/subsidy is null when it is not to be shown to farmers.
-    class SeedsController < BaseController
+    class SeedsController < CatalogueBaseController
       def crops
         render json: { success: true, seed_crops: catalogue.crops, count: catalogue.crops.size }, status: :ok
       end

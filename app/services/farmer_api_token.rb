@@ -1,8 +1,8 @@
 # Session token for the Android farmer app.
 #
 # Separate from ApiAuthToken by design: these two token families are signed
-# with different keys, so a farmer token is rejected by every existing
-# Jeevika Jankar / staff endpoint and vice versa.
+# with different keys. Only the shared read-only catalogue controllers accept
+# both families; Jeevika Jankar / staff endpoints still reject farmer tokens.
 class FarmerApiToken
   PURPOSE = :farmer_api_auth
   DEFAULT_TTL = 30.days

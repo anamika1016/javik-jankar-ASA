@@ -1,7 +1,7 @@
 module Api
   module V1
     # GET /api/v1/units  active units from the Unit Master (read only).
-    class UnitsController < BaseController
+    class UnitsController < CatalogueBaseController
       def index
         units = CropCatalogue.active_records("unit-master")
           .filter_map { |record| { id: record.id, name: record.data["unit_name"].to_s.strip } }

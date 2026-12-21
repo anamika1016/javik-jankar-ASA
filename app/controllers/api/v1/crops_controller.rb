@@ -6,7 +6,7 @@ module Api
     #   GET /api/v1/crop-types?crop_season=Kharif        (or crop_season_id=)
     #   GET /api/v1/crops?crop_season=Kharif&crop_type=Cereal  (or *_id=)
     #   GET /api/v1/crop-masters   season -> types -> crops in one call
-    class CropsController < BaseController
+    class CropsController < CatalogueBaseController
       def seasons
         render json: { success: true, crop_seasons: catalogue.seasons, count: catalogue.seasons.size }, status: :ok
       end
