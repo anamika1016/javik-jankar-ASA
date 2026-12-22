@@ -77,3 +77,18 @@ test('the Completion Date limit is only on Other Target and Other Target with Fa
    '/modules/papl360-target', '/modules/training-form'].forEach((path) => assert.ok(!rule.test(path), path));
   assert.ok(source.includes(rule.source), 'layout.js uses this rule');
 });
+
+test('Target Mapping (nearest): the closest such month, future days allowed', () => {
+  const near = (month, saved = '') => JSON.parse(JSON.stringify(context.trainingDateRange(month, saved, today, 'nearest')));
+  assert.deepEqual(near('December'), { min: '2026-12-01', max: '2026-12-31' });
+  assert.deepEqual(near('January'), { min: '2027-01-01', max: '2027-01-31' });
+  assert.deepEqual(near('November'), { min: '2026-11-01', max: '2026-11-30' });
+  assert.deepEqual(near('June'), { min: '2026-06-01', max: '2026-06-30' });
+  assert.deepEqual(near('July'), { min: '2026-07-01', max: '2026-07-31' }); // 5 months back is nearer than 7 ahead
+  assert.deepEqual(near('January', '2026-01-20'), { min: '2026-01-01', max: '2026-01-31' }, 'editing keeps the saved year');
+});
+
+test('the past mode is unchanged by the nearest mode', () => {
+  assert.deepEqual(range('January', '', today), { min: '2026-01-01', max: '2026-01-31' });
+  assert.ok(source.includes('initTrainingDateMonthLimit(monthSelect, dateInput, null, "nearest")'));
+});

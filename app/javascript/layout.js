@@ -1768,6 +1768,13 @@ function initDeferredLayoutPage() {
     });
   }
 
+  // Target Mapping: the Completion Date can only be a day of the chosen Month;
+  // targets are planned ahead, so the nearest such month, future days allowed.
+  document.querySelectorAll('select[name="target_mapping[month_name]"]').forEach((monthSelect) => {
+    const dateInput = monthSelect.closest("form")?.querySelector('input[type="date"][name="target_mapping[completion_date]"]');
+    if (dateInput) initTrainingDateMonthLimit(monthSelect, dateInput, null, "nearest");
+  });
+
   // Seed Product form: the Seed Variety list only shows varieties of the chosen seed crop.
   document.querySelectorAll("[data-seed-product-form]").forEach((formShell) => {
     const cropSelect = formShell.querySelector("[data-seed-product-crop-select]");
@@ -8139,16 +8146,24 @@ function isoDate(date) {
   return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
 }
 
-function trainingDateRange(monthName, savedValue, today = new Date()) {
-  const month = TRAINING_MONTH_NAMES.indexOf(`${monthName || ""}`.trim().toLowerCase());
+// mode "past" (work already done): the latest such month that is not in the
+// future, and no day after today. mode "nearest" (targets planned ahead, e.g.
+// Target Mapping): the such month closest to today, future days allowed.
+function trainingDateRange(monthName, savedValue, today = new Date(), mode = "past") {
+  const month = TRAINING_MONTH_NAMES.indexOf(`${monthName || ""}`.trim().split(/\s+/)[0].toLowerCase());
   if (month < 0) return null;
 
   const saved = /^\d{4}-\d{2}-\d{2}$/.test(savedValue || "") ? new Date(`${savedValue}T00:00:00`) : null;
-  let year = today.getFullYear() - (month > today.getMonth() ? 1 : 0);
-  if (saved && saved.getMonth() === month && saved <= today) year = saved.getFullYear();
+  const monthsFromNow = (year) => Math.abs((year - today.getFullYear()) * 12 + month - today.getMonth());
+  let year = mode === "nearest"
+    ? [today.getFullYear() - 1, today.getFullYear(), today.getFullYear() + 1].reduce((best, candidate) => (monthsFromNow(candidate) < monthsFromNow(best) ? candidate : best))
+    : today.getFullYear() - (month > today.getMonth() ? 1 : 0);
+  if (saved && saved.getMonth() === month && (mode === "nearest" || saved <= today)) year = saved.getFullYear();
 
   const first = new Date(year, month, 1);
   const last = new Date(year, month + 1, 0);
+  if (mode === "nearest") return { min: isoDate(first), max: isoDate(last) };
+
   const todayOnly = new Date(today.getFullYear(), today.getMonth(), today.getDate());
   return { min: isoDate(first), max: isoDate(last < todayOnly ? last : todayOnly) };
 }
@@ -8167,12 +8182,12 @@ function applyNextTrainingDateLimit(dateInput, nextDateInput) {
   if (nextDateInput.value && nextDateInput.value < nextDateInput.min) nextDateInput.value = "";
 }
 
-function initTrainingDateMonthLimit(monthSelect, dateInput, nextDateInput = null) {
+function initTrainingDateMonthLimit(monthSelect, dateInput, nextDateInput = null, mode = "past") {
   if (dateInput.dataset.trainingMonthLimit) return;
   dateInput.dataset.trainingMonthLimit = "true";
 
   const apply = () => {
-    const range = trainingDateRange(monthSelect.value, dateInput.value);
+    const range = trainingDateRange(monthSelect.value, dateInput.value, new Date(), mode);
     if (!range) {
       dateInput.removeAttribute("min");
       dateInput.removeAttribute("max");
