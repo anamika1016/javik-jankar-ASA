@@ -107,4 +107,65 @@ class JeevikaBillWorkDatesTest < ActiveSupport::TestCase
       ["Organic", "20/11/2026", 9]
     ], rows
   end
+
+  test "bill details Working Period lists the item's worked days from the worksheet" do
+    c = calculator
+    records = [
+      other(1, "completion_date" => "2026-11-12", "achievement" => "4"),
+      other(2, "completion_date" => "2026-11-30", "achievement" => "6"),
+      other(3, "completion_date" => "2026-11-12", "achievement" => "2")
+    ]
+    c.define_singleton_method(:approved_other_target_records_for_targets) { |_ids| records }
+    bill = ModuleRecord.new(module_slug: "jeevika-jankar-bill-process", data: { "bill_month" => "November", "financial_year" => "2026-2027" })
+    item = { "main_activity_type" => "Other", "main_activity" => "ASA 360", "activity" => "Farmer Registration",
+             "village" => "Baneya", "achievement_count" => "12", "target_mapping_id" => "9" }
+
+    assert_equal "12/11/2026, 30/11/2026", c.send(:jeevika_bill_item_working_period, bill, item)
+  end
+
+  test "bill details Working Period is a dash when no work day is known" do
+    c = calculator
+    c.define_singleton_method(:approved_other_target_records_for_targets) { |_ids| [] }
+    bill = ModuleRecord.new(module_slug: "jeevika-jankar-bill-process", data: {})
+    item = { "main_activity_type" => "Other", "achievement_count" => "3", "target_mapping_id" => "9" }
+
+    assert_equal "-", c.send(:jeevika_bill_item_working_period, bill, item)
+  end
+
+  test "a training line's Working Period is that session's own date, not every date of the target" do
+    c = calculator
+    c.define_singleton_method(:approved_other_target_records_for_targets) { |_ids| [] }
+    bill = ModuleRecord.new(module_slug: "jeevika-jankar-bill-process", data: { "bill_month" => "October", "financial_year" => "2026-2027" })
+    first = { "main_activity_type" => "Training", "target_mapping_id" => "9", "timesheet_dates" => "2026-10-01" }
+    second = { "main_activity_type" => "Training", "target_mapping_id" => "9", "timesheet_dates" => "",
+               "farmer_details" => [{ "training_date" => "2026-10-04", "status" => "Completed" },
+                                    { "training_date" => "2026-10-09", "status" => "Pending" }] }
+
+    assert_equal "01/10/2026", c.send(:jeevika_bill_item_working_period, bill, first)
+    assert_equal "04/10/2026", c.send(:jeevika_bill_item_working_period, bill, second)
+  end
+
+  test "the bill's Working Period box lists every worksheet day once, in date order" do
+    c = calculator
+    c.define_singleton_method(:jeevika_bill_time_slot_rows) do |_record|
+      [{ working_date: "10/10/2026" }, { working_date: "01/10/2026" }, { working_date: "10/10/2026" }, { working_date: "-" }]
+    end
+
+    assert_equal "01/10/2026, 10/10/2026", c.send(:jeevika_bill_working_period, ModuleRecord.new(data: {}))
+  end
+
+  test "the bill list Working Period uses each line's own date and preloaded Other Target days" do
+    c = calculator
+    bill = ModuleRecord.new(module_slug: "jeevika-jankar-bill-process", data: {
+      "bill_month" => "October", "financial_year" => "2026-2027",
+      "bill_items" => [
+        { "main_activity_type" => "Training", "target_mapping_id" => "1", "timesheet_dates" => "2026-10-04" },
+        { "main_activity_type" => "Other", "target_mapping_id" => "2", "timesheet_dates" => "2026-11-20" }
+      ]
+    })
+    preloaded = { "2" => [other(5, "completion_date" => "2026-10-30", "achievement" => "3"),
+                          other(6, "completion_date" => "2026-11-02", "achievement" => "1")] }
+
+    assert_equal "04/10/2026, 30/10/2026", c.send(:jeevika_bill_list_working_period, bill, preloaded)
+  end
 end
