@@ -3574,6 +3574,10 @@ body {
   color: #52646f;
 }
 
+.bill-detail-summary > .bill-detail-summary-wide {
+  grid-column: 1 / -1;
+}
+
 .bill-print-header {
   display: flex;
   align-items: flex-start;
@@ -5784,6 +5788,11 @@ body {
 
 .bill-activity-attachments {
   min-width: 110px;
+}
+
+.bill-working-period {
+  min-width: 110px;
+  max-width: 220px;
 }
 
 .bill-attachment-links {
@@ -11975,6 +11984,11 @@ body {
 
 .grid-status.rejected {
   background: #c72f45;
+}
+
+/* A returned bill had no colour, so its white label was invisible. */
+.grid-status.returned {
+  background: #c25e00;
 }
 
 @media (max-width: 980px) {

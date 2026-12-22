@@ -53,7 +53,7 @@ class ModulesController < ApplicationController
                 :jeevika_bill_approval_history, :jeevika_bill_current_approval_history, :jeevika_bill_step_history, :jeevika_bill_final_approval_recorded?, :jeevika_bill_current_approver?,
                 :jeevika_bill_approval_steps, :jeevika_bill_summary,
                 :jeevika_bill_attachment_rows, :jeevika_bill_other_activity_uploads, :jeevika_bill_training_uploads, :jeevika_jankar_display_name,
-                :jeevika_jankar_vrp_label, :jeevika_bill_time_slot_rows,
+                :jeevika_jankar_vrp_label, :jeevika_bill_time_slot_rows, :jeevika_bill_item_working_period, :jeevika_bill_working_period,
                 :jeevika_bill_block_name,
                 :jeevika_bill_description_rows, :jeevika_bill_bank_rows,
                 :jeevika_bill_prepared_by, :jeevika_bill_approved_by_rows,
@@ -11233,6 +11233,7 @@ class ModulesController < ApplicationController
 
   def build_jeevika_bill_rows(records)
     preload_jeevika_bill_process_totals(records)
+    other_target_entries = jeevika_bill_list_other_target_entries(records)
     Array(records).map do |record|
       data = record.data
       summary = jeevika_bill_summary(record)
@@ -11283,6 +11284,7 @@ class ModulesController < ApplicationController
         bill_month: data["bill_month"].presence || "-",
         activity_groups: summary[:activity_groups].presence || "-",
         activity_names: summary[:activity_names].presence || "-",
+        working_period: jeevika_bill_list_working_period(record, other_target_entries),
         target: jeevika_jankar_bill_total_target(record),
         achievement: jeevika_jankar_bill_total_achievement(record),
         amount: jeevika_jankar_bill_total_payment(record)
@@ -11766,20 +11768,7 @@ class ModulesController < ApplicationController
   # into a single row whenever they shared the same farmers.
   def jeevika_bill_time_slot_rows(record)
     items = jeevika_bill_detail_rows(record)
-    rows = items.flat_map do |item|
-      # Work the Jeevika Jankar saved on Other Target: one line per day worked
-      # in the bill month (its Completion Date) with that day's achievement.
-      daily = jeevika_bill_other_target_daily_rows(record, item)
-      next daily if daily.any?
-
-      if record.data["bill_month"].blank?
-        jeevika_bill_time_slot_rows_for_item(item)
-      elsif training_main_activity_type?(item["main_activity_type"].presence || "Training")
-        jeevika_bill_saved_worksheet_rows(record, item)
-      else
-        jeevika_bill_time_slot_rows_for_item(item)
-      end
-    end
+    rows = items.flat_map { |item| jeevika_bill_item_worksheet_rows(record, item) }
     # Bill items that share a target each return that target's full set of daily
     # trainings, so the same day was printed once per item -- eight trainings
     # became sixty-four invoice lines. Identical lines are the same day's work.
@@ -11787,6 +11776,115 @@ class ModulesController < ApplicationController
 
     # Nothing was achieved on that line, so it is not worth an invoice row.
     rows.reject { |row| jeevika_bill_worksheet_row_empty?(row) }
+  end
+
+  # The invoice worksheet lines one bill item contributes.
+  def jeevika_bill_item_worksheet_rows(record, item)
+    # Work the Jeevika Jankar saved on Other Target: one line per day worked
+    # in the bill month (its Completion Date) with that day's achievement.
+    daily = jeevika_bill_other_target_daily_rows(record, item)
+    return daily if daily.any?
+
+    if record.data["bill_month"].blank?
+      jeevika_bill_time_slot_rows_for_item(item)
+    elsif training_main_activity_type?(item["main_activity_type"].presence || "Training")
+      jeevika_bill_saved_worksheet_rows(record, item)
+    else
+      jeevika_bill_time_slot_rows_for_item(item)
+    end
+  end
+
+  # Every day worked on the bill, as the invoice worksheet lists them, for the
+  # Working Period box of the bill details.
+  def jeevika_bill_working_period(record)
+    jeevika_bill_working_dates_text(jeevika_bill_time_slot_rows(record).map { |row| row[:working_date] })
+  rescue StandardError => e
+    Rails.logger.warn("Bill working period failed for #{record&.id}: #{e.class}: #{e.message}")
+    "-"
+  end
+
+  # The day(s) this one bill line's work was done, for the Working Period
+  # column. A training line is one session, so it shows that session's own
+  # date; Other Target work shows the days its Completion Date was saved.
+  def jeevika_bill_item_working_period(record, item)
+    dates = jeevika_bill_item_training_dates(record, item)
+    if dates.compact_blank.empty?
+      dates = jeevika_bill_item_worksheet_rows(record, item)
+        .reject { |row| jeevika_bill_worksheet_row_empty?(row) }
+        .map { |row| row[:working_date] }
+    end
+    jeevika_bill_working_dates_text(dates)
+  rescue StandardError => e
+    Rails.logger.warn("Bill working period failed for #{record&.id}: #{e.class}: #{e.message}")
+    "-"
+  end
+
+  # A training line's own session date(s): its saved dates, else the training
+  # dates of its trained farmers. Empty for other work.
+  def jeevika_bill_item_training_dates(record, item)
+    return [] unless training_main_activity_type?(item["main_activity_type"].presence || "Training")
+
+    dates = item["timesheet_dates"].to_s.split(",").map(&:strip)
+    if dates.compact_blank.empty?
+      farmers = item["farmer_details"]
+      farmers = farmers.values if farmers.is_a?(Hash)
+      dates = Array(farmers).select { |farmer| farmer.is_a?(Hash) && !farmer["status"].to_s.match?(/pending|rejected|returned/i) }
+        .map { |farmer| farmer["training_date"] }
+    end
+    jeevika_bill_dates_in_month(record, dates)
+  end
+
+  # Working Period of a bill on the bill list, from the bill lines' own dates
+  # and the Other Target entries preloaded for the whole list, so a long list
+  # does not run the invoice worksheet for every bill.
+  def jeevika_bill_list_working_period(record, other_target_entries_by_target)
+    dates = jeevika_bill_detail_rows(record).flat_map do |item|
+      own = jeevika_bill_item_training_dates(record, item)
+      next own if own.compact_blank.any?
+
+      ids = (Array(item["target_mapping_ids"]) + [item["target_mapping_id"]]).map { |id| id.to_s.strip }.compact_blank.uniq
+      entries = ids.flat_map { |id| other_target_entries_by_target.fetch(id, []) }.uniq
+      worked = jeevika_bill_other_target_entries_in_month(record, entries)
+        .group_by { |entry| other_target_work_date(entry) }
+        .select { |_date, day| day.sum { |entry| decimal_value(entry.data["achievement"]).to_f } != 0 }
+        .keys
+      next worked if worked.any?
+
+      jeevika_bill_dates_in_month(record, item["timesheet_dates"].to_s.split(",").map(&:strip))
+    end
+    jeevika_bill_working_dates_text(dates)
+  rescue StandardError => e
+    Rails.logger.warn("Bill list working period failed for #{record&.id}: #{e.class}: #{e.message}")
+    "-"
+  end
+
+  # Approved Other Target entries for every target the listed bills were made
+  # for, read in one query and grouped by target.
+  def jeevika_bill_list_other_target_entries(records)
+    ids = Array(records).flat_map do |record|
+      jeevika_bill_detail_rows(record).flat_map { |item| Array(item["target_mapping_ids"]) + [item["target_mapping_id"]] }
+    end
+    approved_other_target_records_for_targets(ids).group_by { |entry| entry.data["target_mapping_id"].to_s.strip }
+  rescue StandardError => e
+    Rails.logger.warn("Bill list Other Target preload failed: #{e.class}: #{e.message}")
+    {}
+  end
+
+  # Keeps the dates inside the bill month, unless that would leave none.
+  def jeevika_bill_dates_in_month(record, dates)
+    month = month_number_value(record.data["bill_month"])
+    return dates unless month
+
+    in_month = dates.select { |date| parse_module_date(date.to_s.strip)&.month == month }
+    in_month.presence || dates
+  end
+
+  # Unique display dates in date order, joined; "-" when there is none.
+  def jeevika_bill_working_dates_text(dates)
+    dates = dates.flat_map { |date| date.to_s.split(",") }.map(&:strip).reject { |date| date.blank? || date == "-" }
+    dates = dates.map { |date| bill_display_date(date) }.uniq
+    dates = dates.sort_by { |date| parse_module_date(date) || Date.new(1900, 1, 1) }
+    dates.presence&.join(", ") || "-"
   end
 
   # The approved Other Target entries saved against this bill line's targets,
@@ -11797,10 +11895,21 @@ class ModulesController < ApplicationController
     entries = approved_other_target_records_for_targets(ids)
     return [] if entries.empty?
 
+    base = { village: item["village"].presence || "-", activity: item["activity"].presence || "-", tci: item["main_activity"].presence || "-" }
+    in_month = jeevika_bill_other_target_entries_in_month(record, entries)
+
+    in_month.each_with_object(Hash.new(0.0)) do |entry, by_date|
+      by_date[other_target_work_date(entry)] += decimal_value(entry.data["achievement"]).to_f
+    end.sort.map do |date, achievement|
+      base.merge(working_date: bill_display_date(date), number: dashboard_quantity(achievement))
+    end
+  end
+
+  # The Other Target entries worked in the bill month, from one source list.
+  def jeevika_bill_other_target_entries_in_month(record, entries)
     month = month_number_value(record.data["bill_month"])
     start_year = record.data["financial_year"].to_s[/\b\d{4}\b/]&.to_i
     year = start_year && month ? start_year + (month < 4 ? 1 : 0) : nil
-    base = { village: item["village"].presence || "-", activity: item["activity"].presence || "-", tci: item["main_activity"].presence || "-" }
 
     in_month = entries.select do |entry|
       date = other_target_work_date(entry)
@@ -11810,13 +11919,7 @@ class ModulesController < ApplicationController
     # with Farmer. Use one list per line so a day is not counted twice:
     # Other Target first, else Other Target with Farmer, else the others.
     source = OTHER_TARGET_DAILY_SOURCE_ORDER.find { |slug| in_month.any? { |entry| entry.module_slug == slug } }
-    in_month = in_month.select { |entry| entry.module_slug == source } if source
-
-    in_month.each_with_object(Hash.new(0.0)) do |entry, by_date|
-      by_date[other_target_work_date(entry)] += decimal_value(entry.data["achievement"]).to_f
-    end.sort.map do |date, achievement|
-      base.merge(working_date: bill_display_date(date), number: dashboard_quantity(achievement))
-    end
+    source ? in_month.select { |entry| entry.module_slug == source } : in_month
   end
 
   # Only drops a genuinely numeric zero; a dash or blank is left alone so a row

@@ -221,6 +221,10 @@
           <strong>Total Payable</strong>
           <span><%= money.call(detail_summary[:total_payable]) %></span>
         </div>
+        <div class="bill-detail-summary-wide">
+          <strong>Working Period</strong>
+          <span><%= jeevika_bill_working_period(detail_record) %></span>
+        </div>
       </div>
 
       <div class="table-shell">
@@ -232,6 +236,7 @@
               <th>Village</th>
               <th>Main Activity</th>
               <th>Sub Activity</th>
+              <th>Working Period</th>
               <th>Target</th>
               <th>Achievement</th>
               <th>Pending</th>
@@ -266,6 +271,7 @@
                 <td><%= item["village"].presence || "-" %></td>
                 <td><%= item["main_activity"].presence || "-" %></td>
                 <td><%= item["activity"].presence || "-" %></td>
+                <td class="bill-working-period"><%= jeevika_bill_item_working_period(detail_record, item) %></td>
                 <% [["Target", item["target_quantity"].presence || "0", Array(farmer_details).select { |farmer| farmer.is_a?(Hash) }],
                     ["Achievement", achievement_display, completed_farmers],
                     ["Pending", pending_display, Array(farmer_details).select { |farmer| farmer.is_a?(Hash) && farmer["status"].to_s.match?(/\Apending\z/i) }]].each do |label, count, farmers| %>
@@ -2218,6 +2224,7 @@
               <th>Activity Group</th>
               <th>Total Payment</th>
               <th>Activity Name</th>
+              <th>Working Period</th>
               <th>Total Target</th>
               <th>Total Achievement</th>
               <th>Approval Action</th>
@@ -2261,6 +2268,7 @@
                   <td><%= row[:activity_groups] %></td>
                   <td><%= row[:amount] %></td>
                   <td><%= row[:activity_names] %></td>
+                  <td class="bill-working-period"><%= row[:working_period] %></td>
                   <td><%= row[:target] %></td>
                   <td><%= row[:achievement] %></td>
                   <td>
@@ -2279,7 +2287,7 @@
               <% end %>
             <% else %>
               <tr>
-                <td colspan="19">No Jeevika Jankar bill saved yet.</td>
+                <td colspan="20">No Jeevika Jankar bill saved yet.</td>
               </tr>
             <% end %>
           </tbody>
