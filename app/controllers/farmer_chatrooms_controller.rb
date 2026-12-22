@@ -2,8 +2,16 @@ class FarmerChatroomsController < ApplicationController
   def index
     @state_filter = params[:state].to_s.strip
     @page = [params[:page].to_i, 1].max
-    rooms = FarmerChatroom.includes(:farmer_app_login).order(id: :desc)
-    rooms = rooms.where(state_id: @state_filter) if @state_filter.present?
+    @status_filter = params[:status].to_s
+    @pending_count = FarmerChatroom.where(status: "Open", last_sender_type: "farmer").count
+    rooms = FarmerChatroom.includes(:farmer_app_login).order(updated_at: :desc, id: :desc)
+    if @state_filter == "unassigned"
+      rooms = rooms.where(state_id: [nil, ""])
+    elsif @state_filter.present?
+      rooms = rooms.where(state_id: @state_filter)
+    end
+    rooms = rooms.where(status: "Open", last_sender_type: "farmer") if @status_filter == "pending"
+    rooms = rooms.where(status: @status_filter) if %w[Open Closed].include?(@status_filter)
     @rooms = rooms.offset((@page - 1) * 50).limit(51).to_a
     @has_next = @rooms.size > 50
     @rooms = @rooms.first(50)
@@ -12,10 +20,21 @@ class FarmerChatroomsController < ApplicationController
 
   def show
     @room = FarmerChatroom.find(params[:id])
+    load_messages
+  end
+
+  def messages
+    @room = FarmerChatroom.find(params[:id])
+    load_messages
+    render partial: "messages", locals: { room: @room, messages: @messages }
+  end
+
+  def load_messages
     messages = @room.messages.reorder(id: :desc)
     messages = messages.where("id < ?", params[:before_id].to_i) if params[:before_id].present?
     @messages = messages.limit(100).to_a.reverse
   end
+  private :load_messages
 
   def reply
     room = FarmerChatroom.find(params[:id])

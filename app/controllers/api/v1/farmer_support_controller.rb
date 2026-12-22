@@ -3,7 +3,7 @@ module Api
     class FarmerSupportController < FarmerFeedController
       before_action :load_farmer
       rescue_from ActiveRecord::RecordNotFound do
-        render json: { success: false, message: "Conversation not found." }, status: :not_found
+        render json: { success: false, message: "Conversation or content not found." }, status: :not_found
       end
       rescue_from ActiveRecord::RecordInvalid do |error|
         render json: { success: false, errors: error.record.errors.full_messages }, status: :unprocessable_entity
@@ -27,11 +27,11 @@ module Api
       end
 
       def create
-        if @login.state_id.blank?
-          return render json: { success: false, message: "Your farmer profile needs a state. Please contact support." }, status: :unprocessable_entity
-        end
-        room = FarmerChatroom.new(farmer_app_login: @login, state_id: @login.state_id,
-          state_name: @login.state_name, subject: params[:subject].to_s.strip)
+        source = query_source
+        room = FarmerChatroom.new(farmer_app_login: @login, state_id: @login.state_id.presence,
+          state_name: @login.state_name, subject: params[:subject].to_s.strip.presence || source&.title,
+          source_type: source.is_a?(FarmerFaq) ? "faq" : (source ? "video" : nil),
+          source_id: source&.id, source_title: source&.title)
         room.messages.build(sender_type: "farmer", sender_name: @login.full_name.presence || "Farmer", body: params[:body].to_s.strip)
         room.save!
         render json: { success: true, chatroom: room_payload(room) }, status: :created
@@ -60,6 +60,14 @@ module Api
 
       private
 
+      def query_source
+        if params[:faq_id].present?
+          FarmerFaq.active.for_state(@login.state_id).where("published_at <= ?", Time.current).find(params[:faq_id])
+        elsif params[:video_id].present?
+          FarmerVideo.active.for_state(@login.state_id).where("published_at <= ?", Time.current).find(params[:video_id])
+        end
+      end
+
       def load_farmer
         @login = authenticate_farmer!
       end
@@ -69,7 +77,9 @@ module Api
       end
 
       def room_payload(room)
-        room.slice(:id, :subject, :state_id, :state_name, :status, :created_at, :updated_at)
+        room.slice(:id, :subject, :state_id, :state_name, :status, :source_type, :source_id,
+          :source_title, :last_sender_type, :last_message_preview, :created_at, :updated_at)
+          .merge("reply_pending" => room.reply_pending?)
       end
     end
   end

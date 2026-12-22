@@ -4,7 +4,7 @@ Web screens under Farmer 360:
 - `/farmer-faqs`: publish question/answer for a state or All States, deactivate and delete.
 - `/farmer-chatrooms`: filter farmer queries by state, open a thread, reply, close or reopen.
 
-The chat is a private farmer/support conversation, grouped by the farmer's state. Farmers cannot view or post in another farmer's conversation. State and farmer identity come from the authenticated profile, never the request body. The web screens require the existing staff session. Sidebar permissions use `farmer-faq` and `farmer-chatroom`.
+The chat is a private farmer/support conversation, grouped by the farmer's state. Farmers cannot view or post in another farmer's conversation. State and farmer identity come from the authenticated profile, never the request body. A missing state does not block a query: it is saved with a null state_id and remains visible to support under All States or the State unavailable filter. Existing farmer sessions can submit without logging in again. The web screens require the existing staff session. Sidebar permissions use `farmer-faq` and `farmer-chatroom`.
 
 ## App authentication
 
@@ -47,8 +47,24 @@ Thread response (200):
 
 Send-message response (201) includes `success` and `message` with `id`, `sender_type`, `sender_name`, `body`, `created_at`.
 
-Errors: 401 for missing/invalid farmer token; 404 for a missing or inaccessible thread; 422 for blank/oversized content, a closed thread, or a farmer profile without a state when creating a query. Limits: question/subject 300 characters, FAQ answer 10,000, message 5,000. An empty initial message never creates a conversation.
+Errors: 401 for missing/invalid farmer token; 404 for a missing or inaccessible thread; 422 for blank/oversized content or a closed thread. Limits: question/subject 300 characters, FAQ answer 10,000, message 5,000. An empty initial message never creates a conversation.
 
 ## Setup
 
 Run `bin/rails db:migrate` in the target environment before using these screens/endpoints. Run `bin/rails test test/integration/farmer_support_test.rb test/integration/farmer_feed_test.rb` to verify support and existing farmer feeds. This repository change supplies the backend and web support screens; the separate mobile application must integrate the endpoints above.
+
+## FAQ/video questions and the support inbox
+
+Questions about an FAQ or lesson use the same private chatroom and reply APIs:
+
+- `POST /api/v1/farmer/faqs/:faq_id/questions` with `{"body":"Please explain this answer"}`.
+- `POST /api/v1/farmer/videos/:video_id/questions` with `{"body":"Question about this lesson"}`.
+- Alternatively, `POST /api/v1/farmer/chatrooms` accepts `faq_id` or `video_id` alongside `body`. `subject` is optional when content is supplied; it defaults to the content title.
+
+Only active, published content visible to the signed-in farmer can be referenced. All States FAQ/video questions work even when the farmer has no state. A query without content uses the existing required `subject` and `body`.
+
+The response contains the conversation `id`, `source_type`, `source_id`, `source_title`, `last_sender_type`, `last_message_preview`, and `reply_pending`. Save that conversation id in the app; read answers through `GET /api/v1/farmer/chatrooms/:id` and send follow-ups through `POST /api/v1/farmer/chatrooms/:id/messages`.
+
+Staff workflow: Farmer FAQ → Open farmer questions, or Farmer Chatroom → Reply pending → Open & Reply → type an answer → Send Reply. The farmer reads that reply in the same app conversation. A follow-up marks the thread Reply pending again. Inbox and conversation messages refresh every five seconds in the web UI without replacing the reply form. Published FAQ answers are shared reference content; individual farmer questions and replies are private conversations.
+
+The mobile client must call these backend endpoints; a question saved only on the phone cannot appear in the support inbox. These changes do not add notification delivery for replies.

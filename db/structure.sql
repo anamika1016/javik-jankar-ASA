@@ -892,11 +892,16 @@ CREATE TABLE public.farmer_chatrooms (
     id bigint NOT NULL,
     farmer_app_login_id bigint NOT NULL,
     subject character varying NOT NULL,
-    state_id character varying NOT NULL,
+    state_id character varying,
     state_name character varying,
     status character varying DEFAULT 'Open'::character varying NOT NULL,
     created_at timestamp(6) without time zone NOT NULL,
-    updated_at timestamp(6) without time zone NOT NULL
+    updated_at timestamp(6) without time zone NOT NULL,
+    source_type character varying,
+    source_id bigint,
+    source_title character varying,
+    last_sender_type character varying,
+    last_message_preview character varying
 );
 
 
@@ -6132,6 +6137,13 @@ CREATE INDEX index_farmer_chat_messages_on_farmer_chatroom_id ON public.farmer_c
 --
 
 CREATE INDEX index_farmer_chatrooms_on_farmer_app_login_id ON public.farmer_chatrooms USING btree (farmer_app_login_id);
+
+
+--
+-- Name: index_farmer_chatrooms_on_reply_queue; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX index_farmer_chatrooms_on_reply_queue ON public.farmer_chatrooms USING btree (last_sender_type, status, updated_at);
 
 
 --
@@ -11722,6 +11734,8 @@ ALTER TABLE ONLY public.jj_quiz_answers
 SET search_path TO "$user", public;
 
 INSERT INTO "schema_migrations" (version) VALUES
+('20261222140000'),
+('20261222130000'),
 ('20261222120000'),
 ('20261130121000'),
 ('20261130120000'),

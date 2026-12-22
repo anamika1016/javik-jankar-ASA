@@ -92,10 +92,39 @@ class FarmerSupportTest < ActionDispatch::IntegrationTest
     end
   end
 
-  test "missing farmer state prevents unassigned queries" do
+  test "missing farmer state does not block queries or accept a spoofed state" do
     @farmer.update!(state_id: nil)
-    post "/api/v1/farmer/chatrooms", params: { subject: "Help", body: "Question" }, headers: @headers
-    assert_response :unprocessable_entity
+    post "/api/v1/farmer/chatrooms", params: { subject: "Help", body: "Question", state_id: "8" }, headers: @headers, as: :json
+    assert_response :created
+    room = FarmerChatroom.find(response.parsed_body.dig("chatroom", "id"))
+    assert_nil room.state_id
+    assert_equal "Question", room.messages.first.body
+    post "/api/v1/farmer/chatrooms/#{room.id}/messages", params: { body: "Follow up" }, headers: @headers, as: :json
+    assert_response :created
+    get "/api/v1/farmer/chatrooms/#{room.id}", headers: @headers
+    assert_response :ok
+    assert_equal ["Question", "Follow up"], response.parsed_body["messages"].map { |message| message["body"] }
+  end
+
+  test "staff can find and reply to queries without a farmer state" do
+    @farmer.update!(state_id: nil, state_name: nil)
+    post "/api/v1/farmer/chatrooms", params: { subject: "Unassigned query", body: "Help" }, headers: @headers, as: :json
+    assert_response :created
+    room_id = response.parsed_body.dig("chatroom", "id")
+    FarmerChatroom.create!(farmer_app_login: @other, state_id: "8", subject: "Assigned query")
+    admin = User.create!(user_name: "unassigned_support", password: "secret", user_type: "admin", status: "Active")
+    post login_path, params: { login: admin.user_name, password: "secret" }
+    get farmer_chatrooms_path, params: { state: "unassigned" }
+    assert_response :ok
+    assert_select "a", text: "Unassigned query"
+    assert_select "a", text: "Assigned query", count: 0
+    get farmer_chatroom_path(room_id)
+    assert_response :ok
+    assert_select "p", text: /State unavailable/
+    post reply_farmer_chatroom_path(room_id), params: { body: "We can help" }
+    assert_redirected_to farmer_chatroom_path(room_id)
+    get "/api/v1/farmer/chatrooms/#{room_id}", headers: @headers
+    assert_equal "We can help", response.parsed_body["messages"].last["body"]
   end
 
   test "staff can filter state queries reply and close a thread" do
@@ -222,5 +251,62 @@ class FarmerSupportTest < ActionDispatch::IntegrationTest
         assert_response :unprocessable_entity
       end
     end
+  end
+
+  test "farmer without state asks about all-state FAQ and staff replies from inbox" do
+    @farmer.update!(state_id: nil, state_name: nil)
+    faq = FarmerFaq.create!(title: "How to sow?", answer: "Prepare soil first.")
+    get "/api/v1/farmer/faqs", headers: @headers
+    assert_response :ok
+    assert_equal [faq.id], response.parsed_body["faqs"].map { |item| item["id"] }
+    post "/api/v1/farmer/faqs/#{faq.id}/questions", params: { body: "Please explain this FAQ" }, headers: @headers, as: :json
+    assert_response :created
+    room_id = response.parsed_body.dig("chatroom", "id")
+    assert_equal "faq", response.parsed_body.dig("chatroom", "source_type")
+    assert_equal faq.id, response.parsed_body.dig("chatroom", "source_id")
+    assert_equal true, response.parsed_body.dig("chatroom", "reply_pending")
+    assert_nil response.parsed_body.dig("chatroom", "state_id")
+    admin = User.create!(user_name: "faq_inbox_admin", password: "secret", first_name: "Support", user_type: "admin", status: "Active")
+    post login_path, params: { login: admin.user_name, password: "secret" }
+    get farmer_faqs_path
+    assert_select "a[href=?]", farmer_chatrooms_path(status: "pending"), text: /Open farmer questions/
+    get farmer_chatrooms_path(status: "pending")
+    assert_response :ok
+    assert_select "a[href=?]", farmer_chatroom_path(room_id), text: /Open & Reply/
+    assert_select ".support-badge", text: "Reply pending"
+    get farmer_chatroom_path(room_id)
+    assert_select "textarea[name=body]"
+    assert_select "turbo-frame#farmer-support-messages", count: 1
+    post reply_farmer_chatroom_path(room_id), params: { body: "Here is your FAQ answer" }
+    assert_redirected_to farmer_chatroom_path(room_id)
+    assert_not FarmerChatroom.find(room_id).reply_pending?
+    get messages_farmer_chatroom_path(room_id), headers: { "Turbo-Frame" => "farmer-support-messages" }
+    assert_response :ok
+    assert_select ".support-message.staff p", text: "Here is your FAQ answer"
+    get "/api/v1/farmer/chatrooms/#{room_id}", headers: @headers
+    assert_equal "Here is your FAQ answer", response.parsed_body["messages"].last["body"]
+    post "/api/v1/farmer/chatrooms/#{room_id}/messages", params: { body: "One more question" }, headers: @headers, as: :json
+    assert_response :created
+    assert FarmerChatroom.find(room_id).reply_pending?
+  end
+
+  test "FAQ query rejects inaccessible state-specific or inactive content" do
+    faq = FarmerFaq.create!(title: "Other state FAQ", answer: "Hidden", state_id: "8", state_name: "Odisha")
+    assert_no_difference "FarmerChatroom.count" do
+      post "/api/v1/farmer/faqs/#{faq.id}/questions", params: { body: "Question" }, headers: @headers, as: :json
+      assert_response :not_found
+    end
+    faq.update!(state_id: nil, status: "Inactive")
+    post "/api/v1/farmer/faqs/#{faq.id}/questions", params: { body: "Question" }, headers: @headers, as: :json
+    assert_response :not_found
+  end
+
+  test "video questions preserve lesson context and allow missing state" do
+    @farmer.update!(state_id: nil)
+    video = FarmerVideo.create!(title: "Lesson", video_url: "https://youtu.be/abc123")
+    post "/api/v1/farmer/videos/#{video.id}/questions", params: { body: "Lesson question" }, headers: @headers, as: :json
+    assert_response :created
+    assert_equal "video", response.parsed_body.dig("chatroom", "source_type")
+    assert_equal "Lesson", response.parsed_body.dig("chatroom", "source_title")
   end
 end

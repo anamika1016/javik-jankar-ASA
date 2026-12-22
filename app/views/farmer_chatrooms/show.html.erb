@@ -1,22 +1,21 @@
 <% content_for :title, @room.subject %>
-<section class="module-page farmer-login-page">
-  <div class="module-hero"><div><p class="vrp-eyebrow">Farmer 360 · Chatroom</p><h1><%= @room.subject %></h1>
-    <p><%= @room.farmer_app_login.full_name %> · <%= @room.state_name.presence || @room.state_id %> · <%= @room.status %></p>
-    <%= link_to "Back to queries", farmer_chatrooms_path %>
+<section class="module-page farmer-login-page" data-controller="farmer-chat">
+  <div class="module-hero"><div><p class="vrp-eyebrow">Farmer 360 · Conversation #<%= @room.id %></p><h1><%= @room.subject %></h1>
+    <p><%= @room.farmer_app_login.full_name %> · <%= @room.state_label %> · <%= @room.status %></p>
+    <%= link_to "← Back to farmer questions", farmer_chatrooms_path, class: "support-button secondary" %>
   </div></div>
+  <% if @room.source_type.present? %><section class="module-card support-help"><strong>Question about <%= @room.source_type.upcase %></strong><p><%= @room.source_title %></p></section><% end %>
   <section class="module-card">
-    <% if @messages.any? %><%= link_to "Older messages", farmer_chatroom_path(@room, before_id: @messages.first.id) %><% end %>
-    <% @messages.each do |message| %>
-      <article class="farmer-form-section"><strong><%= message.sender_name %> (<%= message.sender_type %>)</strong>
-        <small><%= farmer_login_time(message.created_at) %></small><%= simple_format(message.body) %>
-      </article>
-    <% end %>
+    <div class="support-inbox-heading"><h2>Conversation</h2><small>New messages update every 5 seconds. Your reply draft stays here.</small></div>
+    <%= render "messages", room: @room, messages: @messages %>
     <% if @room.status == "Open" %>
-      <%= form_with url: reply_farmer_chatroom_path(@room), local: true, html: { class: "farmer-form" } do |form| %>
-        <label class="farmer-field"><span>Reply to farmer</span><%= form.text_area :body, required: true, rows: 4, maxlength: 5000 %></label>
-        <%= form.submit "Send Reply", class: "list-btn active" %>
+      <%= form_with url: reply_farmer_chatroom_path(@room), local: true, data: { turbo: false }, html: { class: "support-composer" } do |form| %>
+        <%= form.label :body, "Your reply to the farmer" %>
+        <%= form.text_area :body, required: true, rows: 4, maxlength: 5000, placeholder: "Type your answer here…" %>
+        <p>The farmer can read this answer in the same conversation in the app.</p>
+        <%= form.submit "Send Reply →", class: "support-button" %>
       <% end %>
-    <% end %>
-    <%= button_to(@room.status == "Open" ? "Close conversation" : "Reopen conversation", farmer_chatroom_path(@room), method: :patch, params: { status: @room.status == "Open" ? "Closed" : "Open" }, class: "list-btn") %>
+    <% else %><div class="support-help"><p>This conversation is closed. Reopen it below to send another answer.</p></div><% end %>
+    <div class="support-thread-actions"><%= button_to(@room.status == "Open" ? "Close conversation" : "Reopen conversation", farmer_chatroom_path(@room), method: :patch, params: { status: @room.status == "Open" ? "Closed" : "Open" }, class: "support-button secondary") %></div>
   </section>
 </section>

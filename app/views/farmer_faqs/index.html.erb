@@ -1,6 +1,11 @@
 <% content_for :title, "Farmer FAQ" %>
 <section class="module-page farmer-login-page">
   <div class="module-hero"><div><p class="vrp-eyebrow">Farmer 360</p><h1>Farmer FAQ</h1><p>Publish questions and answers for one state or All States.</p></div></div>
+  <section class="module-card support-help">
+    <h2>Reply to a farmer's question</h2>
+    <p>Questions asked from the app, including FAQ and video questions, arrive in Farmer Chatroom. Open a query and use Send Reply. Publishing an FAQ creates a shared answer for farmers.</p>
+    <%= link_to "Open farmer questions →", farmer_chatrooms_path(status: "pending"), class: "support-button" %>
+  </section>
   <%= render "shared/farmer_feed_filter", state_filter: @state_filter, path: farmer_faqs_path %>
   <section class="module-card">
     <h2>Publish FAQ</h2>

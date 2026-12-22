@@ -1,0 +1,12 @@
+<%= turbo_frame_tag "farmer-support-messages", src: messages_farmer_chatroom_path(room, before_id: params[:before_id]), data: { farmer_chat_target: "frame", action: "turbo:frame-load->farmer-chat#restoreScroll" } do %>
+  <% if messages.size == 100 %><%= link_to "Older messages", farmer_chatroom_path(room, before_id: messages.first.id), data: { turbo_frame: "_top" } %><% end %>
+  <div class="support-conversation" role="log" aria-label="Farmer conversation">
+    <% messages.each do |message| %>
+      <article class="support-message <%= message.sender_type %>">
+        <div class="support-message-meta"><strong><%= message.sender_type == "staff" ? "Support · #{message.sender_name}" : message.sender_name %></strong><time><%= farmer_login_time(message.created_at) %></time></div>
+        <%= simple_format(message.body) %>
+      </article>
+    <% end %>
+    <% if messages.empty? %><p>No messages in this part of the conversation.</p><% end %>
+  </div>
+<% end %>

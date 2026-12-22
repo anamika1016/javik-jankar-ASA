@@ -130,8 +130,11 @@ class FarmerAppLogin < ApplicationRecord
   # the first row that actually carries a village is the one to read.
   def self.primary_land_row(farmer)
     rows = Array(farmer[:land_details]).select { |row| row.is_a?(Hash) }
-    rows.find { |row| row["village_id"].present? } || rows.first ||
-      farmer.slice(:state_id, :district_id, :block_id, :village_id)
+    primary = rows.find { |row| row["village_id"].present? } || rows.first || {}
+    # Some register responses put the state on the farmer rather than the
+    # land row. Preserve those parent fields when the land row omits them.
+    farmer.slice(:state_id, :district_id, :block_id, :village_id)
+      .merge(primary.compact_blank).with_indifferent_access
   end
   private_class_method :primary_land_row
 
