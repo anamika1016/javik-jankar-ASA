@@ -360,4 +360,36 @@ class FarmerSupportTest < ActionDispatch::IntegrationTest
       assert_match(/Body can't be blank/, response.parsed_body["message"])
     end
   end
+
+  test "inbox is visible initially and filtered background refresh keeps conversations" do
+    room = FarmerChatroom.create!(farmer_app_login: @farmer, subject: "Always visible", state_id: nil)
+    room.messages.create!(sender_type: "farmer", sender_name: "Farmer", body: "Please reply")
+    other = FarmerChatroom.create!(farmer_app_login: @other, subject: "Other state", state_id: "8")
+    other.messages.create!(sender_type: "farmer", sender_name: "Other", body: "Question")
+    admin = User.create!(user_name: "stable_inbox_admin", password: "secret", user_type: "admin", status: "Active")
+    post login_path, params: { login: admin.user_name, password: "secret" }
+    get farmer_chatrooms_path, params: { state: "unassigned", status: "pending" }
+    assert_response :ok
+    assert_select "#farmer-support-inbox a", text: "Always visible"
+    assert_select "#farmer-support-inbox a", text: "Other state", count: 0
+    assert_select "turbo-frame#farmer-support-inbox", count: 0
+    assert_select "[data-farmer-chat-inbox-url-value]", count: 1
+    2.times do
+      get inbox_farmer_chatrooms_path, params: { state: "unassigned", status: "pending" }, as: :json
+      assert_response :ok
+      assert_includes response.parsed_body["html"], "Always visible"
+      assert_not_includes response.parsed_body["html"], "Other state"
+      assert_includes response.headers["Cache-Control"], "no-store"
+    end
+    post reply_farmer_chatroom_path(room), params: { body: "Answer" }
+    get inbox_farmer_chatrooms_path, params: { state: "unassigned" }, as: :json
+    assert_response :ok
+    assert_includes response.parsed_body["html"], "Always visible"
+    assert_includes response.parsed_body["html"], "Replied"
+  end
+
+  test "inbox polling requires staff login" do
+    get inbox_farmer_chatrooms_path, as: :json
+    assert_redirected_to login_path
+  end
 end

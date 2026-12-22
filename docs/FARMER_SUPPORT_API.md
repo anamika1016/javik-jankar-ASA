@@ -118,3 +118,7 @@ Attachment URLs require the same farmer Bearer token on every request. Supply th
 Limits: up to 5 files/message, 10 MB/file. Images: JPEG, PNG, WebP, GIF. Voice/audio: MP3, M4A/MP4, AAC, Ogg, WAV, WebM, AMR, 3GP. Native browser playback depends on format; M4A, MP3, WAV or WebM are preferable for recording. Unsupported, empty, oversized or excessive files return 422 without creating the message. The reverse proxy must allow the intended multipart upload size (up to approximately 51 MB for 5 maximum-size files).
 
 Staff workflow: Open & Reply → view the photo or play the voice note → type a reply and/or choose photo/audio files → Send Reply. The web form supports audio file upload; microphone recording is handled by the mobile app. Web auto-refresh pauses during voice playback so it does not restart the audio. The mobile app must implement its file picker/recorder and multipart upload using this contract.
+
+## Stable web inbox refresh
+
+The support inbox is rendered directly in the first page response, with no auto-loading Turbo frame. Every five seconds the web controller polls authenticated `GET /farmer-chatrooms/inbox` with the applied `state`, `status`, and `page`. A successful response returns the rendered list in JSON `html`. The current list stays visible while loading and during network errors, malformed responses or session redirects. Applying filters is only needed to change which conversations are displayed. This web-only endpoint is separate from the mobile app APIs.

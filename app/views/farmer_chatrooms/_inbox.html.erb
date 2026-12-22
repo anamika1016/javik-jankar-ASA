@@ -1,0 +1,22 @@
+<div data-farmer-inbox-content>
+      <div class="support-inbox-heading"><h2>Farmer questions</h2><span class="support-badge pending"><%= @pending_count %> awaiting reply</span><small>Updates every 5 seconds</small></div>
+      <% if @rooms.empty? %>
+        <div class="support-empty"><h3>No questions here yet</h3><p>Once a farmer successfully sends a question from the app, it appears here. Try All States and All conversations to see every query.</p><%= link_to "Show all queries", farmer_chatrooms_path, data: { turbo_frame: "_top" }, class: "support-button" %></div>
+      <% else %>
+        <div class="table-shell"><table class="module-table compact-table">
+          <thead><tr><th>Farmer / State</th><th>Question &amp; latest message</th><th>Source</th><th>Reply status</th><th>Updated</th><th>Action</th></tr></thead>
+          <tbody><% @rooms.each do |room| %><tr>
+            <td><strong><%= room.farmer_app_login.full_name.presence || "Farmer" %></strong><small class="farmer-sub"><%= room.state_label %></small></td>
+            <td><strong><%= link_to room.subject, farmer_chatroom_path(room), data: { turbo_frame: "_top" } %></strong><p class="support-preview"><%= room.last_message_preview %></p></td>
+            <td><%= room.source_type&.upcase || "General" %><small class="farmer-sub"><%= room.source_title %></small></td>
+            <td><span class="support-badge <%= 'pending' if room.reply_pending? %>"><%= room.reply_pending? ? "Reply pending" : (room.status == "Closed" ? "Closed" : (room.last_sender_type.nil? ? "Awaiting farmer question" : "Replied")) %></span></td>
+            <td><%= farmer_login_time(room.updated_at) %></td>
+            <td><%= link_to "Open & Reply →", farmer_chatroom_path(room), class: "support-button", data: { turbo_frame: "_top" } %></td>
+          </tr><% end %></tbody>
+        </table></div>
+      <% end %>
+      <div class="support-pagination">
+        <% if @page > 1 %><%= link_to "Previous", farmer_chatrooms_path(state: @state_filter, status: @status_filter, page: @page - 1), data: { turbo_frame: "_top" } %><% end %>
+        <% if @has_next %><%= link_to "Next", farmer_chatrooms_path(state: @state_filter, status: @status_filter, page: @page + 1), data: { turbo_frame: "_top" } %><% end %>
+      </div>
+</div>

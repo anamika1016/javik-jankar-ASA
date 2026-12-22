@@ -1,5 +1,16 @@
 class FarmerChatroomsController < ApplicationController
   def index
+    load_inbox
+    @states = AsaLocationNames.state_options
+  end
+
+  def inbox
+    load_inbox
+    response.headers["Cache-Control"] = "private, no-store"
+    render json: { html: render_to_string(partial: "inbox", formats: [:html]) }
+  end
+
+  def load_inbox
     @state_filter = params[:state].to_s.strip
     @page = [params[:page].to_i, 1].max
     @status_filter = params[:status].to_s
@@ -15,8 +26,8 @@ class FarmerChatroomsController < ApplicationController
     @rooms = rooms.offset((@page - 1) * 50).limit(51).to_a
     @has_next = @rooms.size > 50
     @rooms = @rooms.first(50)
-    @states = AsaLocationNames.state_options
   end
+  private :load_inbox
 
   def show
     @room = FarmerChatroom.find(params[:id])

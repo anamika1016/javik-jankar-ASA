@@ -5,6 +5,7 @@ Rails.application.routes.draw do
     patch :toggle_status, on: :member
   end
   resources :farmer_chatrooms, path: "farmer-chatrooms", only: [:index, :show, :update] do
+    get :inbox, on: :collection
     post :reply, on: :member
     get :messages, on: :member
     get "messages/:message_id/attachments/:attachment_id", on: :member, action: :attachment, as: :attachment
