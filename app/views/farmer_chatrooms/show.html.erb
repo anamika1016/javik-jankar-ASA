@@ -1,0 +1,22 @@
+<% content_for :title, @room.subject %>
+<section class="module-page farmer-login-page">
+  <div class="module-hero"><div><p class="vrp-eyebrow">Farmer 360 · Chatroom</p><h1><%= @room.subject %></h1>
+    <p><%= @room.farmer_app_login.full_name %> · <%= @room.state_name.presence || @room.state_id %> · <%= @room.status %></p>
+    <%= link_to "Back to queries", farmer_chatrooms_path %>
+  </div></div>
+  <section class="module-card">
+    <% if @messages.any? %><%= link_to "Older messages", farmer_chatroom_path(@room, before_id: @messages.first.id) %><% end %>
+    <% @messages.each do |message| %>
+      <article class="farmer-form-section"><strong><%= message.sender_name %> (<%= message.sender_type %>)</strong>
+        <small><%= farmer_login_time(message.created_at) %></small><%= simple_format(message.body) %>
+      </article>
+    <% end %>
+    <% if @room.status == "Open" %>
+      <%= form_with url: reply_farmer_chatroom_path(@room), local: true, html: { class: "farmer-form" } do |form| %>
+        <label class="farmer-field"><span>Reply to farmer</span><%= form.text_area :body, required: true, rows: 4, maxlength: 5000 %></label>
+        <%= form.submit "Send Reply", class: "list-btn active" %>
+      <% end %>
+    <% end %>
+    <%= button_to(@room.status == "Open" ? "Close conversation" : "Reopen conversation", farmer_chatroom_path(@room), method: :patch, params: { status: @room.status == "Open" ? "Closed" : "Open" }, class: "list-btn") %>
+  </section>
+</section>

@@ -1,0 +1,226 @@
+require "test_helper"
+
+class FarmerSupportTest < ActionDispatch::IntegrationTest
+  setup do
+    @farmer = FarmerAppLogin.create!(full_name: "Farmer One", state_id: "1", state_name: "MP")
+    @other = FarmerAppLogin.create!(full_name: "Farmer Two", state_id: "8", state_name: "Odisha")
+    @headers = { "Authorization" => "Bearer #{FarmerApiToken.encode(@farmer)}" }
+  end
+
+  test "support requires a farmer login" do
+    get "/api/v1/farmer/faqs"
+    assert_response :unauthorized
+    post "/api/v1/farmer/chatrooms", params: { subject: "Help", body: "Question" }
+    assert_response :unauthorized
+  end
+
+  test "web support screens require a staff session" do
+    get farmer_faqs_path
+    assert_redirected_to login_path
+    get farmer_chatrooms_path
+    assert_redirected_to login_path
+  end
+
+  test "staff can publish deactivate and delete FAQs" do
+    admin = User.create!(user_name: "faq_admin", password: "secret", first_name: "Support", user_type: "admin", status: "Active")
+    post login_path, params: { login: admin.user_name, password: "secret" }
+    post farmer_faqs_path, params: { farmer_faq: { title: "How to ask a question?", answer: "Open Chatroom.", state_id: "all" } }
+    assert_redirected_to farmer_faqs_path
+    faq = FarmerFaq.order(:id).last
+    assert_nil faq.state_id
+    get farmer_faqs_path
+    assert_response :ok
+    assert_select "h3", text: "How to ask a question?"
+    patch toggle_status_farmer_faq_path(faq)
+    assert_equal "Inactive", faq.reload.status
+    delete farmer_faq_path(faq)
+    assert_not FarmerFaq.exists?(faq.id)
+    assert_no_difference "FarmerFaq.count" do
+      post farmer_faqs_path, params: { farmer_faq: { title: "No answer", answer: " ", state_id: "all" } }
+      assert_response :unprocessable_entity
+    end
+  end
+
+  test "FAQ includes published active own-state and all-state answers only" do
+    FarmerFaq.create!(title: "Own state", answer: "Answer", state_id: "1", state_name: "MP")
+    FarmerFaq.create!(title: "All", answer: "Answer")
+    FarmerFaq.create!(title: "Other state", answer: "Hidden", state_id: "8", state_name: "Odisha")
+    FarmerFaq.create!(title: "Inactive", answer: "Hidden", status: "Inactive")
+    FarmerFaq.create!(title: "Future", answer: "Hidden", published_at: 1.day.from_now)
+    get "/api/v1/farmer/faqs", params: { state_id: "8" }, headers: @headers
+    assert_response :ok
+    assert_equal ["All", "Own state"], response.parsed_body["faqs"].map { |faq| faq["question"] }
+  end
+
+  test "new query and initial message save together and ignore spoofed identity" do
+    post "/api/v1/farmer/chatrooms", params: { subject: "Seed query", body: "When to sow?", state_id: "8", farmer_app_login_id: @other.id }, headers: @headers
+    assert_response :created
+    room = FarmerChatroom.find(response.parsed_body.dig("chatroom", "id"))
+    assert_equal @farmer.id, room.farmer_app_login_id
+    assert_equal "1", room.state_id
+    assert_equal "farmer", room.messages.first.sender_type
+    assert_equal "When to sow?", room.messages.first.body
+    assert_no_difference "FarmerChatroom.count" do
+      post "/api/v1/farmer/chatrooms", params: { subject: "Empty query", body: " " }, headers: @headers
+      assert_response :unprocessable_entity
+    end
+  end
+
+  test "farmer cannot read or reply to another farmer query" do
+    room = FarmerChatroom.create!(farmer_app_login: @other, state_id: "8", subject: "Private")
+    get "/api/v1/farmer/chatrooms/#{room.id}", headers: @headers
+    assert_response :not_found
+    assert_no_difference "FarmerChatMessage.count" do
+      post "/api/v1/farmer/chatrooms/#{room.id}/messages", params: { body: "Intrusion" }, headers: @headers
+      assert_response :not_found
+    end
+    get "/api/v1/farmer/chatrooms", headers: @headers
+    assert_equal [], response.parsed_body["chatrooms"]
+  end
+
+  test "messages can be polled in order and closed threads reject messages" do
+    room = FarmerChatroom.create!(farmer_app_login: @farmer, state_id: "1", subject: "Help")
+    first = room.messages.create!(sender_type: "farmer", sender_name: "Farmer", body: "Question")
+    reply = room.messages.create!(sender_type: "staff", sender_name: "Support", body: "Answer")
+    get "/api/v1/farmer/chatrooms/#{room.id}", params: { after_id: first.id }, headers: @headers
+    assert_response :ok
+    assert_equal [reply.id], response.parsed_body["messages"].map { |message| message["id"] }
+    room.update!(status: "Closed")
+    assert_no_difference "FarmerChatMessage.count" do
+      post "/api/v1/farmer/chatrooms/#{room.id}/messages", params: { body: "More" }, headers: @headers
+      assert_response :unprocessable_entity
+    end
+  end
+
+  test "missing farmer state prevents unassigned queries" do
+    @farmer.update!(state_id: nil)
+    post "/api/v1/farmer/chatrooms", params: { subject: "Help", body: "Question" }, headers: @headers
+    assert_response :unprocessable_entity
+  end
+
+  test "staff can filter state queries reply and close a thread" do
+    admin = User.create!(user_name: "support_admin", password: "secret", first_name: "Support", user_type: "admin", status: "Active")
+    post login_path, params: { login: admin.user_name, password: "secret" }
+    room = FarmerChatroom.create!(farmer_app_login: @farmer, state_id: "1", subject: "MP query")
+    FarmerChatroom.create!(farmer_app_login: @other, state_id: "8", subject: "Odisha query")
+    get farmer_chatrooms_path, params: { state: "1" }
+    assert_response :ok
+    assert_select "a", text: "MP query"
+    assert_select "a", text: "Odisha query", count: 0
+    post reply_farmer_chatroom_path(room), params: { body: "Staff answer" }
+    assert_redirected_to farmer_chatroom_path(room)
+    assert_equal "staff", room.messages.last.sender_type
+    get farmer_chatroom_path(room)
+    assert_response :ok
+    assert_select "p", text: "Staff answer"
+    patch farmer_chatroom_path(room), params: { status: "Closed" }
+    assert_equal "Closed", room.reload.status
+  end
+
+  test "JSON app query staff reply close reopen and farmer followup work end to end" do
+    post "/api/v1/farmer/chatrooms", params: { subject: "बीज की जानकारी", body: "बुवाई कब करें?" }, headers: @headers, as: :json
+    assert_response :created
+    room_id = response.parsed_body.dig("chatroom", "id")
+    get "/api/v1/farmer/chatrooms", headers: @headers
+    assert_equal [room_id], response.parsed_body["chatrooms"].map { |room| room["id"] }
+    get "/api/v1/farmer/chatrooms/#{room_id}", headers: @headers
+    assert_response :ok
+    assert_equal "बुवाई कब करें?", response.parsed_body["messages"].first["body"]
+    cursor = response.parsed_body["next_after_id"]
+
+    admin = User.create!(user_name: "json_support", password: "secret", first_name: "Support", user_type: "admin", status: "Active")
+    post login_path, params: { login: admin.user_name, password: "secret" }
+    post reply_farmer_chatroom_path(room_id), params: { body: "कृपया फसल का नाम बताएं।" }
+    assert_redirected_to farmer_chatroom_path(room_id)
+    get "/api/v1/farmer/chatrooms/#{room_id}", params: { after_id: cursor }, headers: @headers
+    assert_response :ok
+    assert_equal ["staff"], response.parsed_body["messages"].map { |message| message["sender_type"] }
+    assert_equal "कृपया फसल का नाम बताएं।", response.parsed_body["messages"].first["body"]
+    cursor = response.parsed_body["next_after_id"]
+
+    patch farmer_chatroom_path(room_id), params: { status: "Closed" }
+    post "/api/v1/farmer/chatrooms/#{room_id}/messages", params: { body: "गेहूं" }, headers: @headers, as: :json
+    assert_response :unprocessable_entity
+    patch farmer_chatroom_path(room_id), params: { status: "Open" }
+    post "/api/v1/farmer/chatrooms/#{room_id}/messages", params: { body: "गेहूं", sender_type: "staff", sender_name: "Admin" }, headers: @headers, as: :json
+    assert_response :created
+    assert_equal "farmer", response.parsed_body.dig("message", "sender_type")
+    assert_equal @farmer.full_name, response.parsed_body.dig("message", "sender_name")
+    get "/api/v1/farmer/chatrooms/#{room_id}", params: { after_id: cursor }, headers: @headers
+    assert_equal ["गेहूं"], response.parsed_body["messages"].map { |message| message["body"] }
+    get "/api/v1/farmer/chatrooms/#{room_id}", params: { after_id: response.parsed_body["next_after_id"] }, headers: @headers
+    assert_equal [], response.parsed_body["messages"]
+  end
+
+  test "FAQ published through web is available to the app and deactivation hides it" do
+    admin = User.create!(user_name: "faq_api_admin", password: "secret", first_name: "Support", user_type: "admin", status: "Active")
+    post login_path, params: { login: admin.user_name, password: "secret" }
+    post farmer_faqs_path, params: { farmer_faq: { title: "सवाल कैसे पूछें?", answer: "Chatroom खोलें।", state_id: "all" } }
+    assert_redirected_to farmer_faqs_path
+    faq = FarmerFaq.order(:id).last
+    get "/api/v1/farmer/faqs", headers: @headers
+    assert_response :ok
+    assert_equal "सवाल कैसे पूछें?", response.parsed_body["faqs"].first["question"]
+    assert_equal "Chatroom खोलें।", response.parsed_body["faqs"].first["answer"]
+    patch toggle_status_farmer_faq_path(faq)
+    get "/api/v1/farmer/faqs", headers: @headers
+    assert_equal [], response.parsed_body["faqs"]
+  end
+
+  test "FAQ and query pagination return remaining records without duplicates" do
+    51.times do |index|
+      FarmerFaq.create!(title: "FAQ #{index}", answer: "Answer")
+      FarmerChatroom.create!(farmer_app_login: @farmer, state_id: "1", subject: "Query #{index}")
+    end
+    { "/api/v1/farmer/faqs" => "faqs", "/api/v1/farmer/chatrooms" => "chatrooms" }.each do |path, key|
+      get path, headers: @headers
+      assert_response :ok
+      first_ids = response.parsed_body[key].map { |item| item["id"] }
+      assert_equal 50, first_ids.size
+      get path, params: { before_id: response.parsed_body["next_before_id"] }, headers: @headers
+      assert_response :ok
+      remaining_ids = response.parsed_body[key].map { |item| item["id"] }
+      assert_equal 1, remaining_ids.size
+      assert_empty first_ids & remaining_ids
+    end
+  end
+
+  test "message pagination covers threads longer than one hundred messages" do
+    room = FarmerChatroom.create!(farmer_app_login: @farmer, state_id: "1", subject: "Long thread")
+    101.times { |index| room.messages.create!(sender_type: "farmer", sender_name: "Farmer", body: "Message #{index}") }
+    get "/api/v1/farmer/chatrooms/#{room.id}", headers: @headers
+    assert_response :ok
+    first_ids = response.parsed_body["messages"].map { |message| message["id"] }
+    assert_equal 100, first_ids.size
+    assert_equal first_ids.sort, first_ids
+    get "/api/v1/farmer/chatrooms/#{room.id}", params: { after_id: response.parsed_body["next_after_id"] }, headers: @headers
+    assert_equal ["Message 100"], response.parsed_body["messages"].map { |message| message["body"] }
+  end
+
+  test "invalid expired and staff tokens cannot access farmer support" do
+    admin = User.create!(user_name: "wrong_support_token", password: "secret", user_type: "admin", status: "Active")
+    tokens = ["invalid", FarmerApiToken.encode(@farmer, expires_in: -1.minute), ApiAuthToken.encode(admin)]
+    tokens.each do |token|
+      get "/api/v1/farmer/faqs", headers: { "Authorization" => "Bearer #{token}" }
+      assert_response :unauthorized
+      get "/api/v1/farmer/chatrooms", headers: { "Authorization" => "Bearer #{token}" }
+      assert_response :unauthorized
+    end
+  end
+
+  test "oversized or blank JSON input never creates messages or queries" do
+    [{ subject: " ", body: "Question" }, { subject: "x" * 301, body: "Question" }, { subject: "Help", body: "x" * 5001 }].each do |payload|
+      assert_no_difference ["FarmerChatroom.count", "FarmerChatMessage.count"] do
+        post "/api/v1/farmer/chatrooms", params: payload, headers: @headers, as: :json
+        assert_response :unprocessable_entity
+      end
+    end
+    room = FarmerChatroom.create!(farmer_app_login: @farmer, state_id: "1", subject: "Help")
+    [" ", "x" * 5001].each do |body|
+      assert_no_difference "FarmerChatMessage.count" do
+        post "/api/v1/farmer/chatrooms/#{room.id}/messages", params: { body: body }, headers: @headers, as: :json
+        assert_response :unprocessable_entity
+      end
+    end
+  end
+end

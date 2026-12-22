@@ -851,6 +851,75 @@ ALTER SEQUENCE public.farmer_app_logins_id_seq OWNED BY public.farmer_app_logins
 
 
 --
+-- Name: farmer_chat_messages; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.farmer_chat_messages (
+    id bigint NOT NULL,
+    farmer_chatroom_id bigint NOT NULL,
+    sender_type character varying NOT NULL,
+    sender_name character varying NOT NULL,
+    body text NOT NULL,
+    created_at timestamp(6) without time zone NOT NULL,
+    updated_at timestamp(6) without time zone NOT NULL
+);
+
+
+--
+-- Name: farmer_chat_messages_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.farmer_chat_messages_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
+-- Name: farmer_chat_messages_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+--
+
+ALTER SEQUENCE public.farmer_chat_messages_id_seq OWNED BY public.farmer_chat_messages.id;
+
+
+--
+-- Name: farmer_chatrooms; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.farmer_chatrooms (
+    id bigint NOT NULL,
+    farmer_app_login_id bigint NOT NULL,
+    subject character varying NOT NULL,
+    state_id character varying NOT NULL,
+    state_name character varying,
+    status character varying DEFAULT 'Open'::character varying NOT NULL,
+    created_at timestamp(6) without time zone NOT NULL,
+    updated_at timestamp(6) without time zone NOT NULL
+);
+
+
+--
+-- Name: farmer_chatrooms_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.farmer_chatrooms_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
+-- Name: farmer_chatrooms_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+--
+
+ALTER SEQUENCE public.farmer_chatrooms_id_seq OWNED BY public.farmer_chatrooms.id;
+
+
+--
 -- Name: farmer_devices; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -883,6 +952,43 @@ CREATE SEQUENCE public.farmer_devices_id_seq
 --
 
 ALTER SEQUENCE public.farmer_devices_id_seq OWNED BY public.farmer_devices.id;
+
+
+--
+-- Name: farmer_faqs; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.farmer_faqs (
+    id bigint NOT NULL,
+    title character varying NOT NULL,
+    answer text NOT NULL,
+    state_id character varying,
+    state_name character varying,
+    status character varying DEFAULT 'Active'::character varying NOT NULL,
+    published_at timestamp(6) without time zone NOT NULL,
+    created_by character varying,
+    created_at timestamp(6) without time zone NOT NULL,
+    updated_at timestamp(6) without time zone NOT NULL
+);
+
+
+--
+-- Name: farmer_faqs_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.farmer_faqs_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
+-- Name: farmer_faqs_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+--
+
+ALTER SEQUENCE public.farmer_faqs_id_seq OWNED BY public.farmer_faqs.id;
 
 
 --
@@ -4613,10 +4719,31 @@ ALTER TABLE ONLY public.farmer_app_logins ALTER COLUMN id SET DEFAULT nextval('p
 
 
 --
+-- Name: farmer_chat_messages id; Type: DEFAULT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.farmer_chat_messages ALTER COLUMN id SET DEFAULT nextval('public.farmer_chat_messages_id_seq'::regclass);
+
+
+--
+-- Name: farmer_chatrooms id; Type: DEFAULT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.farmer_chatrooms ALTER COLUMN id SET DEFAULT nextval('public.farmer_chatrooms_id_seq'::regclass);
+
+
+--
 -- Name: farmer_devices id; Type: DEFAULT; Schema: public; Owner: -
 --
 
 ALTER TABLE ONLY public.farmer_devices ALTER COLUMN id SET DEFAULT nextval('public.farmer_devices_id_seq'::regclass);
+
+
+--
+-- Name: farmer_faqs id; Type: DEFAULT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.farmer_faqs ALTER COLUMN id SET DEFAULT nextval('public.farmer_faqs_id_seq'::regclass);
 
 
 --
@@ -4811,11 +4938,35 @@ ALTER TABLE ONLY public.farmer_app_logins
 
 
 --
+-- Name: farmer_chat_messages farmer_chat_messages_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.farmer_chat_messages
+    ADD CONSTRAINT farmer_chat_messages_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: farmer_chatrooms farmer_chatrooms_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.farmer_chatrooms
+    ADD CONSTRAINT farmer_chatrooms_pkey PRIMARY KEY (id);
+
+
+--
 -- Name: farmer_devices farmer_devices_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
 ALTER TABLE ONLY public.farmer_devices
     ADD CONSTRAINT farmer_devices_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: farmer_faqs farmer_faqs_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.farmer_faqs
+    ADD CONSTRAINT farmer_faqs_pkey PRIMARY KEY (id);
 
 
 --
@@ -5970,6 +6121,27 @@ CREATE INDEX index_farmer_app_logins_on_state_id ON public.farmer_app_logins USI
 
 
 --
+-- Name: index_farmer_chat_messages_on_farmer_chatroom_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX index_farmer_chat_messages_on_farmer_chatroom_id ON public.farmer_chat_messages USING btree (farmer_chatroom_id);
+
+
+--
+-- Name: index_farmer_chatrooms_on_farmer_app_login_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX index_farmer_chatrooms_on_farmer_app_login_id ON public.farmer_chatrooms USING btree (farmer_app_login_id);
+
+
+--
+-- Name: index_farmer_chatrooms_on_state_id_and_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX index_farmer_chatrooms_on_state_id_and_id ON public.farmer_chatrooms USING btree (state_id, id);
+
+
+--
 -- Name: index_farmer_devices_on_login_and_seen; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -5981,6 +6153,13 @@ CREATE INDEX index_farmer_devices_on_login_and_seen ON public.farmer_devices USI
 --
 
 CREATE UNIQUE INDEX index_farmer_devices_on_token ON public.farmer_devices USING btree (token);
+
+
+--
+-- Name: index_farmer_faqs_on_status_and_state_id_and_published_at; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX index_farmer_faqs_on_status_and_state_id_and_published_at ON public.farmer_faqs USING btree (status, state_id, published_at);
 
 
 --
@@ -11481,6 +11660,14 @@ ALTER TABLE ONLY public.jj_quiz_attempts
 
 
 --
+-- Name: farmer_chatrooms fk_rails_a274e3a2eb; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.farmer_chatrooms
+    ADD CONSTRAINT fk_rails_a274e3a2eb FOREIGN KEY (farmer_app_login_id) REFERENCES public.farmer_app_logins(id);
+
+
+--
 -- Name: vrp_profiles fk_rails_bc7847ac80; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -11494,6 +11681,14 @@ ALTER TABLE ONLY public.vrp_profiles
 
 ALTER TABLE ONLY public.active_storage_attachments
     ADD CONSTRAINT fk_rails_c3b3935057 FOREIGN KEY (blob_id) REFERENCES public.active_storage_blobs(id);
+
+
+--
+-- Name: farmer_chat_messages fk_rails_d63470a2a7; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.farmer_chat_messages
+    ADD CONSTRAINT fk_rails_d63470a2a7 FOREIGN KEY (farmer_chatroom_id) REFERENCES public.farmer_chatrooms(id);
 
 
 --
@@ -11527,6 +11722,7 @@ ALTER TABLE ONLY public.jj_quiz_answers
 SET search_path TO "$user", public;
 
 INSERT INTO "schema_migrations" (version) VALUES
+('20261222120000'),
 ('20261130121000'),
 ('20261130120000'),
 ('20261127120000'),

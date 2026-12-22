@@ -1,0 +1,22 @@
+<% content_for :title, "Farmer Chatroom" %>
+<section class="module-page farmer-login-page">
+  <div class="module-hero"><div><p class="vrp-eyebrow">Farmer 360</p><h1>Farmer Chatroom</h1><p>State-wise farmer queries. Open a conversation to reply.</p></div></div>
+  <section class="module-card">
+    <%= form_with url: farmer_chatrooms_path, method: :get, local: true do |form| %>
+      <%= form.label :state, "State" %>
+      <%= form.select :state, options_for_select([["All States", ""]] + @states, @state_filter) %>
+      <%= form.submit "Filter", class: "list-btn" %>
+    <% end %>
+    <div class="table-shell"><table class="module-table compact-table">
+      <thead><tr><th>Query</th><th>Farmer</th><th>State</th><th>Status</th><th>Last activity</th></tr></thead>
+      <tbody><% @rooms.each do |room| %><tr>
+        <td><%= link_to room.subject, farmer_chatroom_path(room) %></td>
+        <td><%= room.farmer_app_login.full_name %></td><td><%= room.state_name.presence || room.state_id %></td>
+        <td><%= room.status %></td><td><%= farmer_login_time(room.updated_at) %></td>
+      </tr><% end %></tbody>
+    </table></div>
+    <% if @rooms.empty? %><p>No farmer queries found.</p><% end %>
+    <% if @page > 1 %><%= link_to "Previous", farmer_chatrooms_path(state: @state_filter, page: @page - 1), class: "list-btn" %><% end %>
+    <% if @has_next %><%= link_to "Next", farmer_chatrooms_path(state: @state_filter, page: @page + 1), class: "list-btn" %><% end %>
+  </section>
+</section>

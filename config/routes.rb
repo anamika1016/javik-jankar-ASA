@@ -1,6 +1,12 @@
 Rails.application.routes.draw do
   resources :training_edit_approvals, only: %i[index show update]
   get "farmer360", to: "farmer360#index", as: :farmer360
+  resources :farmer_faqs, path: "farmer-faqs", only: [:index, :create, :destroy] do
+    patch :toggle_status, on: :member
+  end
+  resources :farmer_chatrooms, path: "farmer-chatrooms", only: [:index, :show, :update] do
+    post :reply, on: :member
+  end
   get "farmer-app-logins", to: "farmer_app_logins#index", as: :farmer_app_logins
   get "farmer-app-logins/export", to: "farmer_app_logins#export", as: :export_farmer_app_logins
 
@@ -60,6 +66,11 @@ Rails.application.routes.draw do
       get "farmer/me", to: "farmer_sessions#profile"
       get "farmer/news", to: "farmer_feed#news"
       get "farmer/videos", to: "farmer_feed#videos"
+      get "farmer/faqs", to: "farmer_support#faqs"
+      get "farmer/chatrooms", to: "farmer_support#index"
+      post "farmer/chatrooms", to: "farmer_support#create"
+      get "farmer/chatrooms/:id", to: "farmer_support#show"
+      post "farmer/chatrooms/:id/messages", to: "farmer_support#reply"
       # Push registration for the farmer app.
       post "farmer/devices", to: "farmer_devices#create"
       delete "farmer/devices", to: "farmer_devices#destroy"
