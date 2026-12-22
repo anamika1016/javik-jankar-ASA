@@ -7,6 +7,8 @@ export default class extends Controller {
     this.scrollToLatest = true
     this.timer = setInterval(() => {
       if (!document.hidden && this.hasFrameTarget && !this.frameTarget.hasAttribute("busy")) {
+        // Replacing the message frame would interrupt a voice note in progress.
+        if (Array.from(this.frameTarget.querySelectorAll("audio")).some(audio => !audio.paused && !audio.ended)) return
         const log = this.frameTarget.querySelector("[role=log]")
         if (log) {
           this.scrollToLatest = log.scrollHeight - log.scrollTop - log.clientHeight < 60

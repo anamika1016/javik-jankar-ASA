@@ -30,7 +30,7 @@ class FarmerChatroomsController < ApplicationController
   end
 
   def load_messages
-    messages = @room.messages.reorder(id: :desc)
+    messages = @room.messages.with_attached_attachments.reorder(id: :desc)
     messages = messages.where("id < ?", params[:before_id].to_i) if params[:before_id].present?
     @messages = messages.limit(100).to_a.reverse
   end
@@ -44,11 +44,20 @@ class FarmerChatroomsController < ApplicationController
       end
       room.messages.create!(sender_type: "staff",
         sender_name: current_app_user["name"].presence || current_app_user["username"].presence || "Support",
-        body: params[:body].to_s.strip)
+        body: params[:body].to_s.strip, uploads: params.permit(attachments: [])[:attachments])
     end
     redirect_to farmer_chatroom_path(room), notice: "Reply sent."
   rescue ActiveRecord::RecordInvalid => error
     redirect_to farmer_chatroom_path(room), alert: error.record.errors.full_messages.to_sentence
+  end
+
+  def attachment
+    room = FarmerChatroom.find(params[:id])
+    message = room.messages.find(params[:message_id])
+    file = message.attachments.find(params[:attachment_id])
+    response.headers["Cache-Control"] = "private, no-store"
+    response.headers["X-Content-Type-Options"] = "nosniff"
+    send_data file.download, type: file.content_type, filename: file.filename.to_s, disposition: "inline"
   end
 
   def update

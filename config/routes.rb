@@ -7,6 +7,7 @@ Rails.application.routes.draw do
   resources :farmer_chatrooms, path: "farmer-chatrooms", only: [:index, :show, :update] do
     post :reply, on: :member
     get :messages, on: :member
+    get "messages/:message_id/attachments/:attachment_id", on: :member, action: :attachment, as: :attachment
   end
   get "farmer-app-logins", to: "farmer_app_logins#index", as: :farmer_app_logins
   get "farmer-app-logins/export", to: "farmer_app_logins#export", as: :export_farmer_app_logins
@@ -74,6 +75,7 @@ Rails.application.routes.draw do
       post "farmer/chatrooms", to: "farmer_support#create"
       get "farmer/chatrooms/:id", to: "farmer_support#show"
       post "farmer/chatrooms/:id/messages", to: "farmer_support#reply"
+      get "farmer/chatrooms/:id/messages/:message_id/attachments/:attachment_id", to: "farmer_support#attachment", as: :farmer_chat_attachment
       # Push registration for the farmer app.
       post "farmer/devices", to: "farmer_devices#create"
       delete "farmer/devices", to: "farmer_devices#destroy"

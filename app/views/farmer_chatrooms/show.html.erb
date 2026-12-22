@@ -9,9 +9,12 @@
     <div class="support-inbox-heading"><h2>Conversation</h2><small>New messages update every 5 seconds. Your reply draft stays here.</small></div>
     <%= render "messages", room: @room, messages: @messages %>
     <% if @room.status == "Open" %>
-      <%= form_with url: reply_farmer_chatroom_path(@room), local: true, data: { turbo: false }, html: { class: "support-composer" } do |form| %>
+      <%= form_with url: reply_farmer_chatroom_path(@room), local: true, data: { turbo: false }, html: { class: "support-composer", multipart: true } do |form| %>
         <%= form.label :body, "Your reply to the farmer" %>
-        <%= form.text_area :body, required: true, rows: 4, maxlength: 5000, placeholder: "Type your answer here…" %>
+        <%= form.text_area :body, rows: 4, maxlength: 5000, placeholder: "Type your answer here…" %>
+        <%= form.label :attachments, "Attach photos or voice/audio files" %>
+        <%= form.file_field :attachments, multiple: true, accept: "image/jpeg,image/png,image/webp,image/gif,audio/*,.webm" %>
+        <small>Text, photos, voice/audio, or a combination. Up to 5 files, 10 MB each.</small>
         <p>The farmer can read this answer in the same conversation in the app.</p>
         <%= form.submit "Send Reply →", class: "support-button" %>
       <% end %>

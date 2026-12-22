@@ -309,4 +309,55 @@ class FarmerSupportTest < ActionDispatch::IntegrationTest
     assert_equal "video", response.parsed_body.dig("chatroom", "source_type")
     assert_equal "Lesson", response.parsed_body.dig("chatroom", "source_title")
   end
+
+  test "production app payload opens video conversation before sending question" do
+    @farmer.update!(state_id: nil)
+    video = FarmerVideo.create!(title: "Women", video_url: "https://youtu.be/abc123")
+    assert_no_difference "FarmerChatMessage.count" do
+      post "/api/v1/farmer/chatrooms", params: {
+        title: "Women", video_id: video.id.to_s,
+        farmer_support: { title: "Women", video_id: video.id.to_s }
+      }, headers: @headers, as: :json
+      assert_response :created
+    end
+    room_id = response.parsed_body.dig("chatroom", "id")
+    assert_equal "Women", response.parsed_body.dig("chatroom", "subject")
+    assert_equal false, response.parsed_body.dig("chatroom", "reply_pending")
+    post "/api/v1/farmer/chatrooms/#{room_id}/messages", params: { message: "Hii" }, headers: @headers, as: :json
+    assert_response :created
+    assert_equal "Hii", response.parsed_body.dig("message", "body")
+    assert FarmerChatroom.find(room_id).reply_pending?
+  end
+
+  test "FAQ conversation can open without initial message and accept nested question" do
+    @farmer.update!(state_id: nil)
+    faq = FarmerFaq.create!(title: "FAQ topic", answer: "Answer")
+    post "/api/v1/farmer/faqs/#{faq.id}/questions", params: { title: "FAQ topic" }, headers: @headers, as: :json
+    assert_response :created
+    room_id = response.parsed_body.dig("chatroom", "id")
+    assert_equal 0, FarmerChatroom.find(room_id).messages.count
+    post "/api/v1/farmer/chatrooms/#{room_id}/messages", params: { farmer_support: { question: "Please help" } }, headers: @headers, as: :json
+    assert_response :created
+    get "/api/v1/farmer/chatrooms/#{room_id}", headers: @headers
+    assert_equal ["Please help"], response.parsed_body["messages"].map { |message| message["body"] }
+  end
+
+  test "generic chat accepts title and question aliases in nested or top-level payloads" do
+    [{ title: "Help", question: "My question" }, { farmer_support: { title: "Help", message: "My question" } }].each do |payload|
+      post "/api/v1/farmer/chatrooms", params: payload, headers: @headers, as: :json
+      assert_response :created
+      room = FarmerChatroom.find(response.parsed_body.dig("chatroom", "id"))
+      assert_equal "Help", room.subject
+      assert_equal "My question", room.messages.first.body
+    end
+  end
+
+  test "explicitly empty question still returns useful validation error without saving" do
+    assert_no_difference ["FarmerChatroom.count", "FarmerChatMessage.count"] do
+      post "/api/v1/farmer/chatrooms", params: { title: "Help", message: " " }, headers: @headers, as: :json
+      assert_response :unprocessable_entity
+      assert_includes response.parsed_body["errors"], "Body can't be blank"
+      assert_match(/Body can't be blank/, response.parsed_body["message"])
+    end
+  end
 end

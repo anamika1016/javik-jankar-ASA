@@ -14747,3 +14747,5 @@ html[data-dashboard-switching] .turbo-progress-bar { display: none !important; }
 .support-composer .support-button { justify-self: end; }
 .support-thread-actions, .support-pagination { margin-top: 20px; }
 @media (max-width: 640px) { .support-message { max-width: 95%; } .support-conversation { padding: 10px; } }
+.support-photo { display: block; max-width: min(100%, 340px); max-height: 320px; object-fit: contain; border-radius: 10px; margin: 12px 0 7px; }
+.support-audio { display: block; max-width: 100%; margin: 12px 0 7px; }
