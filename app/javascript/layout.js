@@ -1749,6 +1749,32 @@ function initDeferredLayoutPage() {
   // Crop masters: type a name in English and pick its Hindi form.
   document.querySelectorAll(HINDI_TYPING_INPUTS).forEach(initHindiTyping);
 
+  // Training Form: the Training Date can only be a day of the chosen Month.
+  document.querySelectorAll("[data-training-target-form]").forEach((formShell) => {
+    const monthSelect = formShell.querySelector("[data-training-target-month]");
+    const dateInput = formShell.querySelector('input[type="date"][name="module_record[training_date]"]');
+    const nextDateInput = formShell.querySelector('input[type="date"][name="module_record[next_farmer_training_date]"]');
+    if (!monthSelect || !dateInput) return;
+    initTrainingDateMonthLimit(monthSelect, dateInput, nextDateInput);
+  });
+
+  // Other Target and Other Target with Farmer: the Completion Date can only be
+  // a day of the chosen Month (the other target forms are left as they are).
+  if (/\/modules\/other-target(-with-farmer)?(\/|$)/.test(window.location.pathname)) {
+    document.querySelectorAll("[data-seed-target-form]").forEach((formShell) => {
+      const monthSelect = formShell.querySelector("[data-seed-target-month]");
+      const dateInput = formShell.querySelector('input[type="date"][name="module_record[completion_date]"]');
+      if (monthSelect && dateInput) initTrainingDateMonthLimit(monthSelect, dateInput);
+    });
+  }
+
+  // Target Mapping: the Completion Date can only be a day of the chosen Month;
+  // targets are planned ahead, so the nearest such month, future days allowed.
+  document.querySelectorAll('select[name="target_mapping[month_name]"]').forEach((monthSelect) => {
+    const dateInput = monthSelect.closest("form")?.querySelector('input[type="date"][name="target_mapping[completion_date]"]');
+    if (dateInput) initTrainingDateMonthLimit(monthSelect, dateInput, null, "nearest");
+  });
+
   // Seed Product form: the Seed Variety list only shows varieties of the chosen seed crop.
   document.querySelectorAll("[data-seed-product-form]").forEach((formShell) => {
     const cropSelect = formShell.querySelector("[data-seed-product-crop-select]");
@@ -8105,6 +8131,83 @@ function initDeferredLayoutPage() {
   };
 
   initializeLanguageSwitcher();
+}
+
+// ---------------------------------------------------------------------------
+// Training Date limited to the selected Month. The year is the latest one in
+// which that month is not in the future (December 2026 -> December 2026,
+// January -> January 2026), or the saved date's year when editing a record
+// whose date is already in that month. No date after today can be picked.
+const TRAINING_MONTH_NAMES = ["january", "february", "march", "april", "may", "june", "july",
+  "august", "september", "october", "november", "december"];
+
+function isoDate(date) {
+  const pad = (value) => String(value).padStart(2, "0");
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
+}
+
+// mode "past" (work already done): the latest such month that is not in the
+// future, and no day after today. mode "nearest" (targets planned ahead, e.g.
+// Target Mapping): the such month closest to today, future days allowed.
+function trainingDateRange(monthName, savedValue, today = new Date(), mode = "past") {
+  const month = TRAINING_MONTH_NAMES.indexOf(`${monthName || ""}`.trim().split(/\s+/)[0].toLowerCase());
+  if (month < 0) return null;
+
+  const saved = /^\d{4}-\d{2}-\d{2}$/.test(savedValue || "") ? new Date(`${savedValue}T00:00:00`) : null;
+  const monthsFromNow = (year) => Math.abs((year - today.getFullYear()) * 12 + month - today.getMonth());
+  let year = mode === "nearest"
+    ? [today.getFullYear() - 1, today.getFullYear(), today.getFullYear() + 1].reduce((best, candidate) => (monthsFromNow(candidate) < monthsFromNow(best) ? candidate : best))
+    : today.getFullYear() - (month > today.getMonth() ? 1 : 0);
+  if (saved && saved.getMonth() === month && (mode === "nearest" || saved <= today)) year = saved.getFullYear();
+
+  const first = new Date(year, month, 1);
+  const last = new Date(year, month + 1, 0);
+  if (mode === "nearest") return { min: isoDate(first), max: isoDate(last) };
+
+  const todayOnly = new Date(today.getFullYear(), today.getMonth(), today.getDate());
+  return { min: isoDate(first), max: isoDate(last < todayOnly ? last : todayOnly) };
+}
+
+// The Next Farmer Training Date has to be after the Training Date: not an
+// earlier day and not the same day.
+function applyNextTrainingDateLimit(dateInput, nextDateInput) {
+  if (!nextDateInput) return;
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(dateInput.value || "")) {
+    nextDateInput.removeAttribute("min");
+    return;
+  }
+  const dayAfter = new Date(`${dateInput.value}T00:00:00`);
+  dayAfter.setDate(dayAfter.getDate() + 1);
+  nextDateInput.min = isoDate(dayAfter);
+  if (nextDateInput.value && nextDateInput.value < nextDateInput.min) nextDateInput.value = "";
+}
+
+function initTrainingDateMonthLimit(monthSelect, dateInput, nextDateInput = null, mode = "past") {
+  if (dateInput.dataset.trainingMonthLimit) return;
+  dateInput.dataset.trainingMonthLimit = "true";
+
+  const apply = () => {
+    const range = trainingDateRange(monthSelect.value, dateInput.value, new Date(), mode);
+    if (!range) {
+      dateInput.removeAttribute("min");
+      dateInput.removeAttribute("max");
+    } else {
+      dateInput.min = range.min;
+      dateInput.max = range.max;
+      // A date from another month cannot stay once the month is chosen.
+      if (dateInput.value && (dateInput.value < range.min || dateInput.value > range.max)) dateInput.value = "";
+    }
+    applyNextTrainingDateLimit(dateInput, nextDateInput);
+  };
+
+  monthSelect.addEventListener("change", apply);
+  // The month list is refilled by other scripts without a change event.
+  dateInput.addEventListener("focus", apply);
+  dateInput.addEventListener("click", apply);
+  dateInput.addEventListener("change", () => applyNextTrainingDateLimit(dateInput, nextDateInput));
+  nextDateInput?.addEventListener("focus", () => applyNextTrainingDateLimit(dateInput, nextDateInput));
+  nextDateInput?.addEventListener("click", () => applyNextTrainingDateLimit(dateInput, nextDateInput));
+  apply();
 }
 
 // ---------------------------------------------------------------------------
