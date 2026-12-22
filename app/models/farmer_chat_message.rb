@@ -4,6 +4,7 @@ class FarmerChatMessage < ApplicationRecord
   AUDIO_TYPES = %w[audio/mpeg audio/mp4 audio/aac audio/ogg audio/wav audio/x-wav audio/webm audio/amr audio/3gpp video/webm].freeze
 
   has_many_attached :attachments
+  has_many :push_messages, class_name: "FarmerPushMessage", as: :notifiable, dependent: :destroy
   belongs_to :farmer_chatroom, inverse_of: :messages, touch: true
   validates :sender_type, inclusion: { in: %w[farmer staff] }
   validates :sender_name, presence: true
@@ -11,6 +12,13 @@ class FarmerChatMessage < ApplicationRecord
   validates :body, length: { maximum: 5000 }
   validate :validate_attachments
   after_create :update_inbox
+  after_create_commit :notify_farmer, if: -> { sender_type == "staff" }
+  attr_accessor :expected_attachment_kind
+  validate do
+    if %w[image audio voice].include?(expected_attachment_kind) && !attachments.attached?
+      errors.add(:attachments, "are required for image/voice messages. Send the actual file using multipart/form-data.")
+    end
+  end
 
   # Accept actual multipart uploads only, never client-supplied blob ids or URLs.
   def uploads=(files)
@@ -25,6 +33,17 @@ class FarmerChatMessage < ApplicationRecord
 
   private
 
+  def notify_farmer
+    notification = push_messages.create!(title: "Support replied to your question",
+      body: "Open your farmer app conversation to read the reply.")
+    FarmerChatReplyPushJob.perform_later(notification.id)
+  rescue StandardError => error
+    # The answer is already committed; notification configuration must not
+    # make the staff member retry and accidentally send the same reply twice.
+    notification&.update_columns(status: "Failed", error: "Notification could not be queued.")
+    Rails.logger.error("Farmer chat reply notification failed: #{error.class}")
+  end
+
   def validate_attachments
     errors.add(:attachments, "must be uploaded files") if @invalid_upload
     errors.add(:attachments, "cannot exceed 5 files per message") if attachments.size > 5
@@ -37,6 +56,17 @@ class FarmerChatMessage < ApplicationRecord
 
   def update_inbox
     preview = body.to_s.presence || (attachments.any? { |file| IMAGE_TYPES.include?(file.content_type) } ? "Photo message" : "Voice message")
-    farmer_chatroom.update_columns(last_sender_type: sender_type, last_message_preview: preview.first(180))
+    farmer_chatroom.with_lock do
+      values = { last_sender_type: sender_type, last_message_preview: preview.first(180), updated_at: Time.current }
+      if sender_type == "farmer"
+        values[:pending_messages_count] = farmer_chatroom.pending_messages_count + 1
+      else
+        values[:pending_messages_count] = 0
+        values[:unread_replies_count] = farmer_chatroom.unread_replies_count + 1
+      end
+      values.merge!(source_type: source_type, source_id: source_id, source_title: source_title) if source_type.present?
+      values[:subject] = topic if topic.present?
+      farmer_chatroom.update_columns(values)
+    end
   end
 end

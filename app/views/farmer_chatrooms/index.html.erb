@@ -1,19 +1,2 @@
 <% content_for :title, "Farmer Chatroom" %>
-<section class="module-page farmer-login-page" data-controller="farmer-chat" data-farmer-chat-inbox-url-value="<%= inbox_farmer_chatrooms_path(state: @state_filter, status: @status_filter, page: @page) %>">
-  <div class="module-hero"><div><p class="vrp-eyebrow">Farmer 360 · Support inbox</p><h1>Farmer Chatroom</h1><p>Farmer asks in the app → open the query below → send your reply here.</p></div></div>
-  <section class="module-card support-help">
-    <strong>How to answer</strong>
-    <p>Missing state never blocks a question. Use State unavailable to find those queries.</p>
-  </section>
-  <section class="module-card">
-    <%= form_with url: farmer_chatrooms_path, method: :get, local: true, html: { class: "support-filters" } do |form| %>
-      <label>State <%= form.select :state, options_for_select([["All States", ""], ["State unavailable", "unassigned"]] + @states, @state_filter) %></label>
-      <label>Conversation <%= form.select :status, options_for_select([["All conversations", ""], ["Reply pending", "pending"], ["Open", "Open"], ["Closed", "Closed"]], @status_filter) %></label>
-      <%= form.submit "Apply filters", class: "support-button" %>
-    <% end %>
-    <div id="farmer-support-inbox" data-farmer-chat-target="inbox">
-      <%= render "inbox" %>
-    </div>
-    <p data-farmer-chat-target="refreshStatus" role="status" class="support-refresh-status"></p>
-  </section>
-</section>
+<%= render "workspace" %>

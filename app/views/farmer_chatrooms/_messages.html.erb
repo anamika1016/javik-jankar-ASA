@@ -4,6 +4,7 @@
     <% messages.each do |message| %>
       <article class="support-message <%= message.sender_type %>">
         <div class="support-message-meta"><strong><%= message.sender_type == "staff" ? "Support · #{message.sender_name}" : message.sender_name %></strong><time><%= farmer_login_time(message.created_at) %></time></div>
+        <% if message.topic.present? || message.source_title.present? %><div class="messenger-message-topic"><%= message.source_type&.upcase || "Question" %> · <%= message.source_title.presence || message.topic %></div><% end %>
         <%= simple_format(message.body) %>
         <% message.attachments.each do |file| %>
           <% file_url = attachment_farmer_chatroom_path(room, message_id: message.id, attachment_id: file.id) %>
@@ -16,6 +17,7 @@
           <% end %>
           <%= link_to file.filename.to_s, file_url, target: "_blank", rel: "noopener", data: { turbo: false } %>
         <% end %>
+        <% if message.sender_type == "staff" %><span class="messenger-sent">✓ Saved in farmer's chat</span><% end %>
       </article>
     <% end %>
     <% if messages.empty? %><p>No messages in this part of the conversation.</p><% end %>

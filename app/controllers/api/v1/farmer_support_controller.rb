@@ -2,6 +2,7 @@ module Api
   module V1
     class FarmerSupportController < FarmerFeedController
       before_action :load_farmer
+      after_action :disable_chat_caching
       rescue_from ActiveRecord::RecordNotFound do
         render json: { success: false, message: "Conversation or content not found." }, status: :not_found
       end
@@ -28,47 +29,76 @@ module Api
         rooms = own_rooms.order(id: :desc)
         rooms = rooms.where("id < ?", params[:before_id].to_i) if params[:before_id].present?
         rooms = rooms.limit(50).to_a
-        render json: { success: true, chatrooms: rooms.map { |room| room_payload(room) }, next_before_id: rooms.last&.id }
+        render json: { success: true, chatrooms: rooms.map { |room| room_payload(room) },
+          unread_replies_count: rooms.sum(&:unread_replies_count), next_before_id: rooms.last&.id }
       end
 
       def create
         source = query_source
-        room = FarmerChatroom.new(farmer_app_login: @login, state_id: @login.state_id.presence,
-          state_name: @login.state_name, subject: support_input[:subject].to_s.strip.presence || support_input[:title].to_s.strip.presence || source&.title,
-          source_type: source.is_a?(FarmerFaq) ? "faq" : (source ? "video" : nil),
-          source_id: source&.id, source_title: source&.title)
-        # The app opens a conversation first (title/content only), then posts
-        # its question to /messages. Never invent an initial farmer message.
-        if message_supplied?
-          room.messages.build(sender_type: "farmer", sender_name: @login.full_name.presence || "Farmer", body: message_body, uploads: message_uploads)
+        room = nil
+        saved_message = nil
+        # Serialize opening a chat on the farmer row, including simultaneous
+        # app requests. The unique database index is the final safeguard.
+        @login.with_lock do
+          room = own_rooms.first || FarmerChatroom.new(farmer_app_login: @login,
+            state_id: @login.state_id.presence, state_name: @login.state_name,
+            subject: support_input[:subject].to_s.strip.presence || support_input[:title].to_s.strip.presence || source&.title,
+            source_type: source.is_a?(FarmerFaq) ? "faq" : (source ? "video" : nil),
+            source_id: source&.id, source_title: source&.title)
+          room.status = "Open"
+          room.save!
+          if message_supplied?
+            saved_message = room.messages.create!(message_attributes(source))
+          end
         end
-        room.save!
-        render json: { success: true, chatroom: room_payload(room) }, status: :created
+        render json: { success: true, chatroom: room_payload(room.reload),
+          message: saved_message && message_payload(saved_message) }, status: :created
+      end
+
+      def current
+        room = own_rooms.first
+        return render json: { success: true, chatroom: nil, messages: [] } unless room
+
+        render_timeline(room)
       end
 
       def show
-        room = own_rooms.find(params[:id])
-        messages = room.messages.with_attached_attachments
-        messages = messages.where("id > ?", params[:after_id].to_i) if params[:after_id].present?
-        messages = messages.limit(100).to_a
-        render json: { success: true, chatroom: room_payload(room), messages: messages.map { |message|
-          message_payload(message)
-        }, next_after_id: messages.last&.id }
+        render_timeline(find_own_room)
       end
 
+      def render_timeline(room)
+        messages = room.messages.with_attached_attachments
+        if params[:after_id].present?
+          messages = messages.where("id > ?", params[:after_id].to_i).limit(100).to_a
+        else
+          messages = messages.where("id < ?", params[:before_id].to_i) if params[:before_id].present?
+          messages = messages.reorder(id: :desc).limit(100).to_a.reverse
+        end
+        if messages.any?
+          room.with_lock do
+            unread = room.messages.where(sender_type: "staff").where("id > ?", messages.last.id).count
+            room.update_columns(unread_replies_count: unread) if unread < room.unread_replies_count
+          end
+        end
+        render json: { success: true, chatroom: room_payload(room),
+          messages: messages.map { |message| message_payload(message) },
+          next_after_id: messages.last&.id || params[:after_id]&.to_i, next_before_id: messages.first&.id }
+      end
+      private :render_timeline
+
       def reply
-        room = own_rooms.find(params[:id])
+        room = find_own_room
         room.with_lock do
           if room.status == "Closed"
             return render json: { success: false, message: "This conversation is closed." }, status: :unprocessable_entity
           end
-          message = room.messages.create!(sender_type: "farmer", sender_name: @login.full_name.presence || "Farmer", body: message_body, uploads: message_uploads)
+          message = room.messages.create!(message_attributes(query_source))
           render json: { success: true, message: message_payload(message) }, status: :created
         end
       end
 
       def attachment
-        room = own_rooms.find(params[:id])
+        room = find_own_room
         message = room.messages.find(params[:message_id])
         file = message.attachments.find(params[:attachment_id])
         response.headers["Cache-Control"] = "private, no-store"
@@ -78,33 +108,56 @@ module Api
 
       private
 
+      def disable_chat_caching
+        response.headers["Cache-Control"] = "private, no-store"
+      end
+
       def support_input
         @support_input ||= begin
-          keys = %i[subject title body message question faq_id video_id image audio voice attachment]
-          nested = params[:farmer_support]
-          values = nested.is_a?(ActionController::Parameters) ? nested.permit(*keys, attachments: []) : ActionController::Parameters.new.permit!
-          values.merge(params.permit(*keys, attachments: []))
+          keys = %i[subject title body text message question faq_id video_id image image_file audio audio_file voice voice_note voice_file attachment file media_url image_url audio_url message_type type]
+          array_keys = { attachments: [], files: [], images: [] }
+          values = ActionController::Parameters.new.permit!
+          %i[farmer_support chat_message message].each do |key|
+            nested = params[key]
+            values = values.merge(nested.permit(*keys, **array_keys)) if nested.is_a?(ActionController::Parameters)
+          end
+          root = params.permit(*keys, **array_keys)
+          root.delete(:message) if params[:message].is_a?(ActionController::Parameters)
+          values.merge(root)
         end
       end
 
+      def message_attributes(source = nil)
+        { sender_type: "farmer", sender_name: @login.full_name.presence || "Farmer",
+          body: message_body, uploads: message_uploads,
+          expected_attachment_kind: support_input[:message_type].presence || support_input[:type],
+          topic: support_input[:subject].to_s.strip.presence || support_input[:title].to_s.strip.presence || source&.title,
+          source_type: source.is_a?(FarmerFaq) ? "faq" : (source ? "video" : nil),
+          source_id: source&.id, source_title: source&.title }
+      end
+
       def message_supplied?
-        %i[body message question image audio voice attachment attachments].any? { |key| support_input.key?(key) }
+        (support_input.keys.map(&:to_sym) & %i[body text message question image image_file audio audio_file voice voice_note voice_file attachment file attachments files images media_url image_url audio_url message_type type]).any?
       end
 
       def message_uploads
-        Array(support_input[:attachments]) + %i[image audio voice attachment].filter_map { |key| support_input[key].presence }
+        %i[attachments files images].flat_map { |key| Array(support_input[key]) } +
+          %i[image image_file audio audio_file voice voice_note voice_file attachment file media_url image_url audio_url].filter_map { |key| support_input[key].presence }
       end
 
       def message_payload(message)
-        message.slice(:id, :sender_type, :sender_name, :body, :created_at).merge("attachments" => message.attachments.map { |file|
+        files = message.attachments.map { |file|
           { id: file.id, kind: message.attachment_kind(file), filename: file.filename.to_s,
             content_type: file.content_type, byte_size: file.byte_size,
             url: api_v1_farmer_chat_attachment_url(id: message.farmer_chatroom_id, message_id: message.id, attachment_id: file.id) }
-        })
+        }
+        message.slice(:id, :sender_type, :sender_name, :body, :topic, :source_type, :source_id, :source_title, :created_at).merge(
+          "attachments" => files, "image_url" => files.find { |file| file[:kind] == "image" }&.dig(:url),
+          "audio_url" => files.find { |file| file[:kind] == "audio" }&.dig(:url))
       end
 
       def message_body
-        %i[body message question].filter_map { |key| support_input[key].to_s.strip.presence }.first.to_s
+        %i[body text message question].filter_map { |key| support_input[key].to_s.strip.presence }.first.to_s
       end
 
       def query_source
@@ -119,13 +172,17 @@ module Api
         @login = authenticate_farmer!
       end
 
+      def find_own_room
+        FarmerChatroom.resolve(params[:id], scope: own_rooms)
+      end
+
       def own_rooms
         FarmerChatroom.where(farmer_app_login_id: @login.id)
       end
 
       def room_payload(room)
         room.slice(:id, :subject, :state_id, :state_name, :status, :source_type, :source_id,
-          :source_title, :last_sender_type, :last_message_preview, :created_at, :updated_at)
+          :source_title, :last_sender_type, :last_message_preview, :pending_messages_count, :unread_replies_count, :created_at, :updated_at)
           .merge("reply_pending" => room.reply_pending?)
       end
     end

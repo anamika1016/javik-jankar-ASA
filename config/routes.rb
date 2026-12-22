@@ -73,9 +73,11 @@ Rails.application.routes.draw do
       post "farmer/faqs/:faq_id/questions", to: "farmer_support#create"
       post "farmer/videos/:video_id/questions", to: "farmer_support#create"
       get "farmer/chatrooms", to: "farmer_support#index"
+      get "farmer/chat", to: "farmer_support#current"
       post "farmer/chatrooms", to: "farmer_support#create"
       get "farmer/chatrooms/:id", to: "farmer_support#show"
       post "farmer/chatrooms/:id/messages", to: "farmer_support#reply"
+      get "farmer/chatrooms/:id/messages", to: "farmer_support#show"
       get "farmer/chatrooms/:id/messages/:message_id/attachments/:attachment_id", to: "farmer_support#attachment", as: :farmer_chat_attachment
       # Push registration for the farmer app.
       post "farmer/devices", to: "farmer_devices#create"

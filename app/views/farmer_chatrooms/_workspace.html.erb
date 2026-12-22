@@ -1,0 +1,26 @@
+<section class="farmer-messenger" data-controller="farmer-chat"
+         data-farmer-chat-inbox-url-value="<%= inbox_farmer_chatrooms_path(state: @state_filter, status: @status_filter, page: @page, selected_id: @selected_room_id) %>">
+  <header class="messenger-titlebar">
+    <div><p>FARMER 360 · SUPPORT</p><h1>Farmer Chatroom</h1></div>
+    <span class="messenger-live"><span></span> Updates automatically</span>
+  </header>
+  <%= form_with url: farmer_chatrooms_path, method: :get, local: true, html: { class: "messenger-filters messenger-toolbar" } do |form| %>
+    <label><span>State</span><%= form.select :state, options_for_select([["All States", ""], ["State unavailable", "unassigned"]] + @states, @state_filter) %></label>
+    <label><span>Conversation</span><%= form.select :status, options_for_select([["All conversations", ""], ["Reply pending", "pending"], ["Open", "Open"], ["Closed", "Closed"]], @status_filter) %></label>
+    <%= form.submit "Apply filters", class: "support-button" %>
+  <% end %>
+  <div class="messenger-layout">
+    <aside class="messenger-sidebar" aria-label="Farmer conversations">
+      <div class="messenger-sidebar-top"><h2>Chats</h2><span class="support-badge pending" data-farmer-chat-target="pendingCount"><%= @pending_count %> awaiting reply</span></div>
+      <div id="farmer-support-inbox" class="messenger-chat-list" data-farmer-chat-target="inbox"><%= render "inbox" %></div>
+      <p data-farmer-chat-target="refreshStatus" role="status" class="support-refresh-status"></p>
+    </aside>
+    <main class="messenger-main" aria-label="Selected conversation">
+      <% if @room %>
+        <%= render "thread", room: @room %>
+      <% else %>
+        <div class="messenger-welcome"><h2>Select a farmer conversation</h2><p>Farmer questions appear in Chats. Select a farmer on the left to view the complete message history, photos and voice notes, and send your answer.</p><span>Only the farmer who owns the conversation can read your answer.</span></div>
+      <% end %>
+    </main>
+  </div>
+</section>

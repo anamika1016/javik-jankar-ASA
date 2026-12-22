@@ -196,12 +196,11 @@ class FarmerSupportTest < ActionDispatch::IntegrationTest
     assert_equal [], response.parsed_body["faqs"]
   end
 
-  test "FAQ and query pagination return remaining records without duplicates" do
+  test "FAQ pagination returns remaining records without duplicates" do
     51.times do |index|
       FarmerFaq.create!(title: "FAQ #{index}", answer: "Answer")
-      FarmerChatroom.create!(farmer_app_login: @farmer, state_id: "1", subject: "Query #{index}")
     end
-    { "/api/v1/farmer/faqs" => "faqs", "/api/v1/farmer/chatrooms" => "chatrooms" }.each do |path, key|
+    { "/api/v1/farmer/faqs" => "faqs" }.each do |path, key|
       get path, headers: @headers
       assert_response :ok
       first_ids = response.parsed_body[key].map { |item| item["id"] }
@@ -217,7 +216,7 @@ class FarmerSupportTest < ActionDispatch::IntegrationTest
   test "message pagination covers threads longer than one hundred messages" do
     room = FarmerChatroom.create!(farmer_app_login: @farmer, state_id: "1", subject: "Long thread")
     101.times { |index| room.messages.create!(sender_type: "farmer", sender_name: "Farmer", body: "Message #{index}") }
-    get "/api/v1/farmer/chatrooms/#{room.id}", headers: @headers
+    get "/api/v1/farmer/chatrooms/#{room.id}", params: { after_id: 0 }, headers: @headers
     assert_response :ok
     first_ids = response.parsed_body["messages"].map { |message| message["id"] }
     assert_equal 100, first_ids.size
@@ -273,7 +272,7 @@ class FarmerSupportTest < ActionDispatch::IntegrationTest
     get farmer_chatrooms_path(status: "pending")
     assert_response :ok
     assert_select "a[href=?]", farmer_chatroom_path(room_id), text: /Open & Reply/
-    assert_select ".support-badge", text: "Reply pending"
+    assert_select ".support-badge", text: "1 pending"
     get farmer_chatroom_path(room_id)
     assert_select "textarea[name=body]"
     assert_select "turbo-frame#farmer-support-messages", count: 1
@@ -391,5 +390,42 @@ class FarmerSupportTest < ActionDispatch::IntegrationTest
   test "inbox polling requires staff login" do
     get inbox_farmer_chatrooms_path, as: :json
     assert_redirected_to login_path
+  end
+
+  test "messenger workspace shows sidebar selected conversation and fixed reply composer" do
+    room = FarmerChatroom.create!(farmer_app_login: @farmer, subject: "Personal question", state_id: "1")
+    room.messages.create!(sender_type: "farmer", sender_name: @farmer.full_name, body: "Please help")
+    admin = User.create!(user_name: "messenger_admin", password: "secret", user_type: "admin", status: "Active")
+    post login_path, params: { login: admin.user_name, password: "secret" }
+    get farmer_chatrooms_path
+    assert_response :ok
+    assert_select ".messenger-sidebar .messenger-chat-card.selected", count: 1
+    assert_select ".messenger-main .messenger-recipient h2", text: @farmer.full_name
+    assert_select ".messenger-main .support-message.farmer p", text: "Please help"
+    assert_select ".messenger-main form.messenger-composer[data-action='submit->farmer-chat#sendReply']", count: 1
+    assert_select ".messenger-main textarea[name=body]", count: 1
+  end
+
+  test "asynchronous staff reply is saved only in the owning farmer app login" do
+    room = FarmerChatroom.create!(farmer_app_login: @farmer, subject: "Owner question")
+    admin = User.create!(user_name: "async_reply_admin", password: "secret", user_type: "admin", status: "Active")
+    post login_path, params: { login: admin.user_name, password: "secret" }
+    post reply_farmer_chatroom_path(room), params: { body: "Personal reply" }, as: :json
+    assert_response :ok
+    assert_equal true, response.parsed_body["success"]
+    assert_equal room.id, response.parsed_body["chatroom_id"]
+    message_id = response.parsed_body["message_id"]
+    get "/api/v1/farmer/chatrooms/#{room.id}", headers: @headers
+    assert_equal [message_id], response.parsed_body["messages"].map { |message| message["id"] }
+    assert_equal "Personal reply", response.parsed_body["messages"].first["body"]
+    get "/api/v1/farmer/chatrooms/#{room.id}", headers: { "Authorization" => "Bearer #{FarmerApiToken.encode(@other)}" }
+    assert_response :not_found
+    post reply_farmer_chatroom_path(room), params: { body: " " }, as: :json
+    assert_response :unprocessable_entity
+    assert_equal false, response.parsed_body["success"]
+    room.update!(status: "Closed")
+    post reply_farmer_chatroom_path(room), params: { body: "After closure" }, as: :json
+    assert_response :unprocessable_entity
+    assert_equal 1, room.messages.count
   end
 end

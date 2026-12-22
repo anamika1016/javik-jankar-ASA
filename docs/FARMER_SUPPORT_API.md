@@ -1,124 +1,108 @@
-# Farmer 360 FAQ and state-wise support chat
+# Farmer support: one continuous chat per farmer
 
-Web screens under Farmer 360:
-- `/farmer-faqs`: publish question/answer for a state or All States, deactivate and delete.
-- `/farmer-chatrooms`: filter farmer queries by state, open a thread, reply, close or reopen.
+The web support desk is `/farmer-chatrooms`. Each authenticated farmer has one conversation. Reopening chat, asking about a different FAQ/video, or sending another question continues the same history. The inbox contains one row per farmer, the latest message and the number of unanswered farmer messages. A staff reply resets that pending count. Identity comes from the farmer token; matching is never by display name.
 
-The chat is a private farmer/support conversation, grouped by the farmer's state. Farmers cannot view or post in another farmer's conversation. State and farmer identity come from the authenticated profile, never the request body. A missing state does not block a query: it is saved with a null state_id and remains visible to support under All States or the State unavailable filter. Existing farmer sessions can submit without logging in again. The web screens require the existing staff session. Sidebar permissions use `farmer-faq` and `farmer-chatroom`.
+## Deployment
 
-## App authentication
+Run `RAILS_ENV=production bundle exec rails db:migrate` and restart the web app and job worker after deploying. Migration `20261222150000` consolidates old duplicate conversations, preserves message IDs and attached files, records per-message FAQ/video context and adds a unique farmer index. Old room IDs continue working through aliases, including message and attachment endpoints. This data merge cannot automatically be rolled back into separate conversations. Back up the database using the normal release procedure before deployment. Media remains in Active Storage; retain the existing `storage/` directory across releases.
 
-Use the farmer token returned by `POST /api/v1/farmer/login/otp/verify`:
+## Farmer authentication
+
+Every app request requires the farmer token returned by `/api/v1/farmer/login/otp/verify`:
 
 ```http
 Authorization: Bearer <farmer_token>
-Content-Type: application/json
 ```
 
-## Endpoints
+Staff use their existing web session; the staff reply form includes its CSRF token. Farmer tokens cannot access the staff reply endpoint.
 
-| Method | Path | Purpose / body |
+## App endpoints
+
+| Method | Endpoint | Behavior |
 |---|---|---|
-| GET | `/api/v1/farmer/faqs` | Active published FAQs for own state + All States |
-| GET | `/api/v1/farmer/chatrooms` | Own queries, newest first |
-| POST | `/api/v1/farmer/chatrooms` | Create query: `{"subject":"Seed query","body":"When should I sow?"}` |
-| GET | `/api/v1/farmer/chatrooms/:id` | Thread details and messages, oldest first |
-| POST | `/api/v1/farmer/chatrooms/:id/messages` | Send message: `{"body":"Please explain further"}` |
+| GET | `/api/v1/farmer/faqs` | Published active FAQs for the farmer's state and All States |
+| POST | `/api/v1/farmer/chatrooms` | Open/reuse the farmer's conversation; optionally send a message |
+| GET | `/api/v1/farmer/chatrooms` | List contains at most one room; includes `unread_replies_count` |
+| GET | `/api/v1/farmer/chat` | Read the current farmer's conversation without remembering its ID |
+| GET | `/api/v1/farmer/chatrooms/:id` | Conversation and text/media messages |
+| GET | `/api/v1/farmer/chatrooms/:id/messages` | Same timeline response, for clients using a messages URL |
+| POST | `/api/v1/farmer/chatrooms/:id/messages` | Send text, photo, voice, or a combination |
+| POST | `/api/v1/farmer/faqs/:faq_id/questions` | Continue the same conversation, with FAQ context |
+| POST | `/api/v1/farmer/videos/:video_id/questions` | Continue the same conversation, with lesson context |
 
-FAQ and query lists return up to 50 items. Pass `before_id` using `next_before_id` to load the next page; stop when an empty array is returned. Messages return up to 100 items; pass `after_id` using `next_after_id` to load subsequent messages. Keep the last received cursor when a poll returns no messages. Poll the thread endpoint while the chat screen is open (for example every 5 seconds); WebSocket delivery and push notifications are not part of this feature.
+Content-specific requests must reference active, published content visible to that farmer. All States questions and generic chats work even when the farmer has no state. A new valid question reopens a closed chat when sent through the open/reuse endpoint. A message posted directly to a closed room returns 422 until it is reopened.
 
-FAQ response:
+Initial timeline requests return the newest 100 messages in chronological order, including the latest staff reply. Poll with `after_id=<next_after_id>` for new messages. Load older history with `before_id=<next_before_id>`. To traverse from the very beginning, explicitly send `after_id=0`. Continue until an empty messages array is returned. Empty polling responses retain the supplied after cursor. FAQ lists use `before_id` and are limited to 50 records.
 
-```json
-{"success":true,"state_id":"1","faqs":[{"id":12,"question":"How do I contact support?","answer":"Open Chatroom and submit your query.","state_id":null,"state":"All States","for_all_states":true}],"next_before_id":12}
-```
+Unread reply counts are exposed on the room and room-list responses. Fetching a page containing the latest staff replies clears the corresponding unread count. It is a fetch acknowledgement, not a visual read receipt. All private API responses disable caching.
 
-Create-query response (201):
-
-```json
-{"success":true,"chatroom":{"id":7,"subject":"Seed query","state_id":"1","state_name":"Madhya Pradesh","status":"Open","created_at":"...","updated_at":"..."}}
-```
-
-Thread response (200):
+## Open or continue a conversation
 
 ```json
-{"success":true,"chatroom":{"id":7,"subject":"Seed query","state_id":"1","state_name":"Madhya Pradesh","status":"Open","created_at":"...","updated_at":"..."},"messages":[{"id":20,"sender_type":"staff","sender_name":"Support","body":"Please share the crop name.","created_at":"..."}],"next_after_id":20}
+{"title":"Women","video_id":3}
 ```
 
-Send-message response (201) includes `success` and `message` with `id`, `sender_type`, `sender_name`, `body`, `created_at`.
+This opens/reuses a room without inventing a blank message. To send the question in the same request:
 
-Errors: 401 for missing/invalid farmer token; 404 for a missing or inaccessible thread; 422 for blank/oversized content or a closed thread. Limits: question/subject 300 characters, FAQ answer 10,000, message 5,000. An empty initial message never creates a conversation.
-
-## Setup
-
-Run `bin/rails db:migrate` in the target environment before using these screens/endpoints. Run `bin/rails test test/integration/farmer_support_test.rb test/integration/farmer_feed_test.rb` to verify support and existing farmer feeds. This repository change supplies the backend and web support screens; the separate mobile application must integrate the endpoints above.
-
-## FAQ/video questions and the support inbox
-
-Questions about an FAQ or lesson use the same private chatroom and reply APIs:
-
-- `POST /api/v1/farmer/faqs/:faq_id/questions` with `{"body":"Please explain this answer"}`.
-- `POST /api/v1/farmer/videos/:video_id/questions` with `{"body":"Question about this lesson"}`.
-- Alternatively, `POST /api/v1/farmer/chatrooms` accepts `faq_id` or `video_id` alongside `body`. `subject` is optional when content is supplied; it defaults to the content title.
-
-Only active, published content visible to the signed-in farmer can be referenced. All States FAQ/video questions work even when the farmer has no state. A query without content uses the existing required `subject` and `body`.
-
-The response contains the conversation `id`, `source_type`, `source_id`, `source_title`, `last_sender_type`, `last_message_preview`, and `reply_pending`. Save that conversation id in the app; read answers through `GET /api/v1/farmer/chatrooms/:id` and send follow-ups through `POST /api/v1/farmer/chatrooms/:id/messages`.
-
-Staff workflow: Farmer FAQ → Open farmer questions, or Farmer Chatroom → Reply pending → Open & Reply → type an answer → Send Reply. The farmer reads that reply in the same app conversation. A follow-up marks the thread Reply pending again. Inbox and conversation messages refresh every five seconds in the web UI without replacing the reply form. Published FAQ answers are shared reference content; individual farmer questions and replies are private conversations.
-
-The mobile client must call these backend endpoints; a question saved only on the phone cannot appear in the support inbox. These changes do not add notification delivery for replies.
-
-## App payload compatibility: opening a chat before sending a message
-
-`POST /api/v1/farmer/chatrooms` also accepts the app's `title` field as the subject. Message text can use `body`, `message`, or `question`, either at the top level or inside `farmer_support`. The same message aliases work on `/chatrooms/:id/messages`.
-
-A request such as `{"title":"Women","video_id":"3"}` now opens a conversation and returns 201 with `chatroom.id`, without creating a fake/blank farmer message. The app must then send the actual question:
-
-```http
-POST /api/v1/farmer/chatrooms/<chatroom.id>/messages
-Authorization: Bearer <farmer_token>
-Content-Type: application/json
-
-{"message":"Hii, please explain this lesson"}
+```json
+{"title":"Women","video_id":3,"message":"Please explain this lesson"}
 ```
 
-FAQ questions follow the same two-step flow using `faq_id`, or can include the question in the initial request. For example, `{"faq_id":12,"question":"Please explain this answer"}` creates both the conversation and first message in one request.
+Use `body`, `text`, `message`, or `question` for text, and `subject` or `title` for a new generic conversation's topic. Fields may be top-level, under `farmer_support`, `chat_message`, or a nested `message` object. A new generic room requires a subject/title. Existing rooms are reused even if the app opens them repeatedly. Text is limited to 5,000 characters, topics to 300.
 
-If a message field is explicitly supplied but blank and no valid attachment is supplied, the API returns 422 with a readable `message` and `errors` array. Omitting all message fields opens an empty conversation; it is marked Awaiting farmer question in the web inbox and becomes Reply pending once the app sends the question. Existing content visibility and farmer ownership restrictions continue to apply.
+Success (201):
 
-## Photos and voice/audio messages
+```json
+{"success":true,"chatroom":{"id":7,"subject":"Women","pending_messages_count":1,"unread_replies_count":0,"reply_pending":true},"message":{"id":20,"sender_type":"farmer","body":"Please explain this lesson","attachments":[]}}
+```
 
-Farmer and staff messages support text, photos, audio, or a combination. Text is optional when a valid file is attached. Files use the existing Active Storage tables and private disk storage; this addition needs no new migration. The server must retain its `storage/` directory across releases.
+The room object also includes state, last-message preview, source context and timestamps. Each message retains its own topic and FAQ/video context, even when different topics share a room.
 
-For mobile uploads send `multipart/form-data` to the existing create-query or send-message endpoint. Let the HTTP client generate the multipart boundary; do not send JSON or set `Content-Type: application/json` for files.
+## Photo and voice uploads
 
-Accepted file fields are `attachments[]` (multiple), or `image`, `audio`, `voice`, `attachment` (single). They also work inside `farmer_support`. These must be actual uploaded files, not base64 strings, filenames, public URLs or signed blob ids. Existing `body`, `message`, `question` aliases provide an optional text/caption.
+Use `multipart/form-data` for files. Let the HTTP client generate its boundary; do not force `application/json`. Supported fields:
 
-Example with a photo and voice note:
+- Multiple files: `attachments[]`, `files[]`, `images[]`.
+- Single photo: `image` or `image_file`.
+- Single voice/audio: `audio`, `audio_file`, `voice`, `voice_note`, `voice_file`.
+- Generic single file: `attachment` or `file`.
+
+These must contain actual file bytes. A local phone URI, base64 text, public URL or filename is not an upload. Remote `media_url`/`image_url`/`audio_url` strings are rejected rather than silently creating a message without its file. An explicitly declared image/voice message with no attachment returns a clear 422 error.
 
 ```bash
 curl -X POST "$BASE_URL/api/v1/farmer/chatrooms/7/messages" \
   -H "Authorization: Bearer $FARMER_TOKEN" \
-  -F 'body=Please check the crop' \
-  -F 'attachments[]=@crop.jpg;type=image/jpeg' \
-  -F 'attachments[]=@voice.m4a;type=audio/mp4'
+  -F 'message=Please check my crop' \
+  -F 'image_file=@crop.jpg;type=image/jpeg' \
+  -F 'voice_note=@voice.m4a;type=audio/mp4'
 ```
 
-For voice-only use `-F 'voice=@voice.m4a;type=audio/mp4'`. For an initial FAQ photo question use `/api/v1/farmer/faqs/12/questions` with `image` plus an optional caption. Generic initial questions still need a title/subject.
+Photo-only and voice-only messages are valid. Maximum 5 files per message, 10 MB per file. Allowed images: JPEG, PNG, WebP, GIF. Audio: MP3, M4A/MP4, AAC, Ogg, WAV, WebM, AMR, 3GP. Native browser playback depends on codec; prefer M4A/MP3/WAV/WebM. The reverse proxy must allow the intended total upload size (about 51 MB for five maximum-size files).
 
-Each message in a send-message response and thread GET includes:
+Message responses contain `body`, sender, topic/source context and:
 
 ```json
-{"id":20,"sender_type":"farmer","sender_name":"Farmer","body":"Please check the crop","attachments":[{"id":4,"kind":"image","filename":"crop.jpg","content_type":"image/jpeg","byte_size":12345,"url":"https://your-host/api/v1/farmer/chatrooms/7/messages/20/attachments/4"}]}
+{"attachments":[{"id":4,"kind":"image","filename":"crop.jpg","content_type":"image/jpeg","byte_size":12345,"url":"https://your-host/api/v1/farmer/chatrooms/7/messages/20/attachments/4"}],"image_url":"https://your-host/api/v1/farmer/chatrooms/7/messages/20/attachments/4","audio_url":null}
 ```
 
-Attachment URLs require the same farmer Bearer token on every request. Supply the header in the mobile image loader; for voice playback, download with the header to an app-private file and play it locally. Do not put the token in a public URL or share the media URL. Downloads return the original bytes and MIME type. Another farmer receives 404, even if they know the IDs. Staff use authenticated web attachment URLs; no farmer token needs to be exposed in the web page.
+`image_url` and `audio_url` provide the first respective attachment as a convenience. All download URLs require the farmer Bearer header. Configure the mobile image loader to send it. For audio, download with authentication to an app-private file and play that local file if the player cannot send headers. Another farmer receives 404 even with the room/message/file IDs. Staff see photos and audio controls directly through their web session.
 
-Limits: up to 5 files/message, 10 MB/file. Images: JPEG, PNG, WebP, GIF. Voice/audio: MP3, M4A/MP4, AAC, Ogg, WAV, WebM, AMR, 3GP. Native browser playback depends on format; M4A, MP3, WAV or WebM are preferable for recording. Unsupported, empty, oversized or excessive files return 422 without creating the message. The reverse proxy must allow the intended multipart upload size (up to approximately 51 MB for 5 maximum-size files).
+## Staff reply and mobile receipt
 
-Staff workflow: Open & Reply → view the photo or play the voice note → type a reply and/or choose photo/audio files → Send Reply. The web form supports audio file upload; microphone recording is handled by the mobile app. Web auto-refresh pauses during voice playback so it does not restart the audio. The mobile app must implement its file picker/recorder and multipart upload using this contract.
+Select a farmer on the left, inspect the full conversation, type text and/or choose photo/audio files, then Send Reply. Staff POST `/farmer-chatrooms/:id/reply` uses multipart data and `Accept: application/json`; success returns `success`, `message_id` and canonical `chatroom_id`. Draft text/files are retained on errors. Reply content is immediately available to the owning farmer through either timeline GET endpoint, including through old aliased room IDs.
 
-## Stable web inbox refresh
+The mobile client must fetch the chat while it is open (for example every five seconds), on app resume and after a reply notification. Polling only `/farmer/news` and `/farmer/videos` cannot display chat replies. The backend cannot make a mobile screen refresh if the client never requests its chat.
 
-The support inbox is rendered directly in the first page response, with no auto-loading Turbo frame. Every five seconds the web controller polls authenticated `GET /farmer-chatrooms/inbox` with the applied `state`, `status`, and `page`. A successful response returns the rendered list in JSON `html`. The current list stays visible while loading and during network errors, malformed responses or session redirects. Applying filters is only needed to change which conversations are displayed. This web-only endpoint is separate from the mobile app APIs.
+Committed staff replies queue `FarmerChatReplyPushJob`, targeted only at the conversation owner's currently registered devices. Configure Firebase, run the job worker, and register the device through the existing `/api/v1/farmer/devices` endpoint after login. Handle notification data:
+
+```json
+{"type":"chat_reply","id":"7","chatroom_id":"7","message_id":"20","deep_link":"farmer://chatrooms/7"}
+```
+
+Notifications contain no private answer text. Delivery attempts are recorded in `farmer_push_messages`. Missing device registration or push failure never removes a saved reply. The web label Saved in farmer's chat confirms storage, not that the phone fetched or read it.
+
+## Errors and verification
+
+401: invalid/missing farmer token. 404: inaccessible room/content/file. 422: invalid/oversized/empty message or unsupported/missing file. Errors include `success:false`, a readable `message`, and validation `errors` where applicable. The supplied production-log excerpt shows successful text submission and one immediate chat GET; it does not show a chat media upload or later chat polling, so it cannot establish successful photo/voice transmission or automatic mobile refresh.
+
+Local automated checks cover duplicate merge with media preservation, old room links, repeated opens, pending counts, initial/latest history, private media downloads, FAQ/video context, staff replies and targeted notifications. Actual phone behavior still depends on the client following this contract.

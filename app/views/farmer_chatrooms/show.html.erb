@@ -1,24 +1,2 @@
 <% content_for :title, @room.subject %>
-<section class="module-page farmer-login-page" data-controller="farmer-chat">
-  <div class="module-hero"><div><p class="vrp-eyebrow">Farmer 360 · Conversation #<%= @room.id %></p><h1><%= @room.subject %></h1>
-    <p><%= @room.farmer_app_login.full_name %> · <%= @room.state_label %> · <%= @room.status %></p>
-    <%= link_to "← Back to farmer questions", farmer_chatrooms_path, class: "support-button secondary" %>
-  </div></div>
-  <% if @room.source_type.present? %><section class="module-card support-help"><strong>Question about <%= @room.source_type.upcase %></strong><p><%= @room.source_title %></p></section><% end %>
-  <section class="module-card">
-    <div class="support-inbox-heading"><h2>Conversation</h2><small>New messages update every 5 seconds. Your reply draft stays here.</small></div>
-    <%= render "messages", room: @room, messages: @messages %>
-    <% if @room.status == "Open" %>
-      <%= form_with url: reply_farmer_chatroom_path(@room), local: true, data: { turbo: false }, html: { class: "support-composer", multipart: true } do |form| %>
-        <%= form.label :body, "Your reply to the farmer" %>
-        <%= form.text_area :body, rows: 4, maxlength: 5000, placeholder: "Type your answer here…" %>
-        <%= form.label :attachments, "Attach photos or voice/audio files" %>
-        <%= form.file_field :attachments, multiple: true, accept: "image/jpeg,image/png,image/webp,image/gif,audio/*,.webm" %>
-        <small>Text, photos, voice/audio, or a combination. Up to 5 files, 10 MB each.</small>
-        <p>The farmer can read this answer in the same conversation in the app.</p>
-        <%= form.submit "Send Reply →", class: "support-button" %>
-      <% end %>
-    <% else %><div class="support-help"><p>This conversation is closed. Reopen it below to send another answer.</p></div><% end %>
-    <div class="support-thread-actions"><%= button_to(@room.status == "Open" ? "Close conversation" : "Reopen conversation", farmer_chatroom_path(@room), method: :patch, params: { status: @room.status == "Open" ? "Closed" : "Open" }, class: "support-button secondary") %></div>
-  </section>
-</section>
+<%= render "workspace" %>

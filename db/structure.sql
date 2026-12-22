@@ -861,7 +861,11 @@ CREATE TABLE public.farmer_chat_messages (
     sender_name character varying NOT NULL,
     body text NOT NULL,
     created_at timestamp(6) without time zone NOT NULL,
-    updated_at timestamp(6) without time zone NOT NULL
+    updated_at timestamp(6) without time zone NOT NULL,
+    topic character varying,
+    source_type character varying,
+    source_id bigint,
+    source_title character varying
 );
 
 
@@ -885,6 +889,36 @@ ALTER SEQUENCE public.farmer_chat_messages_id_seq OWNED BY public.farmer_chat_me
 
 
 --
+-- Name: farmer_chatroom_aliases; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.farmer_chatroom_aliases (
+    id bigint NOT NULL,
+    original_room_id bigint NOT NULL,
+    farmer_chatroom_id bigint NOT NULL
+);
+
+
+--
+-- Name: farmer_chatroom_aliases_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.farmer_chatroom_aliases_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
+-- Name: farmer_chatroom_aliases_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+--
+
+ALTER SEQUENCE public.farmer_chatroom_aliases_id_seq OWNED BY public.farmer_chatroom_aliases.id;
+
+
+--
 -- Name: farmer_chatrooms; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -901,7 +935,9 @@ CREATE TABLE public.farmer_chatrooms (
     source_id bigint,
     source_title character varying,
     last_sender_type character varying,
-    last_message_preview character varying
+    last_message_preview character varying,
+    pending_messages_count integer DEFAULT 0 NOT NULL,
+    unread_replies_count integer DEFAULT 0 NOT NULL
 );
 
 
@@ -4731,6 +4767,13 @@ ALTER TABLE ONLY public.farmer_chat_messages ALTER COLUMN id SET DEFAULT nextval
 
 
 --
+-- Name: farmer_chatroom_aliases id; Type: DEFAULT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.farmer_chatroom_aliases ALTER COLUMN id SET DEFAULT nextval('public.farmer_chatroom_aliases_id_seq'::regclass);
+
+
+--
 -- Name: farmer_chatrooms id; Type: DEFAULT; Schema: public; Owner: -
 --
 
@@ -4948,6 +4991,14 @@ ALTER TABLE ONLY public.farmer_app_logins
 
 ALTER TABLE ONLY public.farmer_chat_messages
     ADD CONSTRAINT farmer_chat_messages_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: farmer_chatroom_aliases farmer_chatroom_aliases_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.farmer_chatroom_aliases
+    ADD CONSTRAINT farmer_chatroom_aliases_pkey PRIMARY KEY (id);
 
 
 --
@@ -6133,6 +6184,27 @@ CREATE INDEX index_farmer_chat_messages_on_farmer_chatroom_id ON public.farmer_c
 
 
 --
+-- Name: index_farmer_chat_messages_on_timeline; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX index_farmer_chat_messages_on_timeline ON public.farmer_chat_messages USING btree (farmer_chatroom_id, id);
+
+
+--
+-- Name: index_farmer_chatroom_aliases_on_farmer_chatroom_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX index_farmer_chatroom_aliases_on_farmer_chatroom_id ON public.farmer_chatroom_aliases USING btree (farmer_chatroom_id);
+
+
+--
+-- Name: index_farmer_chatroom_aliases_on_original_room_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX index_farmer_chatroom_aliases_on_original_room_id ON public.farmer_chatroom_aliases USING btree (original_room_id);
+
+
+--
 -- Name: index_farmer_chatrooms_on_farmer_app_login_id; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -6151,6 +6223,13 @@ CREATE INDEX index_farmer_chatrooms_on_reply_queue ON public.farmer_chatrooms US
 --
 
 CREATE INDEX index_farmer_chatrooms_on_state_id_and_id ON public.farmer_chatrooms USING btree (state_id, id);
+
+
+--
+-- Name: index_farmer_chatrooms_on_unique_farmer; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX index_farmer_chatrooms_on_unique_farmer ON public.farmer_chatrooms USING btree (farmer_app_login_id);
 
 
 --
@@ -11624,6 +11703,14 @@ ALTER TABLE ONLY public.jj_quiz_answers
 
 
 --
+-- Name: farmer_chatroom_aliases fk_rails_437be11afa; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.farmer_chatroom_aliases
+    ADD CONSTRAINT fk_rails_437be11afa FOREIGN KEY (farmer_chatroom_id) REFERENCES public.farmer_chatrooms(id);
+
+
+--
 -- Name: target_mappings fk_rails_443541e4cc; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -11734,6 +11821,7 @@ ALTER TABLE ONLY public.jj_quiz_answers
 SET search_path TO "$user", public;
 
 INSERT INTO "schema_migrations" (version) VALUES
+('20261222150000'),
 ('20261222140000'),
 ('20261222130000'),
 ('20261222120000'),
