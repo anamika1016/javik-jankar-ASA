@@ -1,4 +1,7 @@
 <section class="farmer-messenger" data-controller="farmer-chat"
+         data-farmer-chat-messages-url-value="<%= @room ? messages_farmer_chatroom_path(@room) : "" %>"
+         data-farmer-chat-room-id-value="<%= @room&.id || 0 %>"
+         data-farmer-chat-last-message-id-value="<%= @messages&.last&.id || 0 %>"
          data-farmer-chat-inbox-url-value="<%= inbox_farmer_chatrooms_path(state: @state_filter, status: @status_filter, page: @page, selected_id: @selected_room_id) %>">
   <header class="messenger-titlebar">
     <div><p>FARMER 360 · SUPPORT</p><h1>Farmer Chatroom</h1></div>

@@ -14806,7 +14806,7 @@ html[data-dashboard-switching] .turbo-progress-bar { display: none !important; }
 .messenger-context > strong { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .messenger-context > small { margin-left: auto; color: var(--chat-muted); white-space: nowrap; }
 .messenger-thread-body { flex: 1; min-height: 0; overflow: hidden; background-image: radial-gradient(#9d94841c .8px, transparent .8px); background-size: 14px 14px; }
-.messenger-thread-body turbo-frame { display: flex; flex-direction: column; height: 100%; min-height: 0; }
+.messenger-thread-body #farmer-support-messages { display: flex; flex-direction: column; height: 100%; min-height: 0; }
 .messenger-thread-body .support-conversation { flex: 1; border-radius: 0; padding: 24px clamp(14px, 4vw, 48px); max-height: none; min-height: 0; background: transparent; }
 .messenger-thread-body .support-message { max-width: 80%; border: 0; box-shadow: 0 1px 2px #22312a1c; border-radius: 0 9px 9px; padding: 10px 13px; }
 .messenger-thread-body .support-message.staff { background: var(--chat-outgoing); border-radius: 9px 0 9px 9px; }

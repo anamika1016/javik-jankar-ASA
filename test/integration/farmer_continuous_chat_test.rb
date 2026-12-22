@@ -128,6 +128,35 @@ class FarmerContinuousChatTest < ActionDispatch::IntegrationTest
     assert_response :not_found
   end
 
+  test "two pending messages remain server rendered and polling returns only later bubbles" do
+    room = FarmerChatroom.create!(farmer_app_login: @farmer, subject: "Visible history")
+    first = room.messages.create!(sender_type: "farmer", sender_name: "Farmer", body: "First visible message")
+    second = room.messages.create!(sender_type: "farmer", sender_name: "Farmer", body: "Second visible message")
+    admin = User.create!(user_name: "visible_messages_admin", password: "secret", user_type: "admin", status: "Active")
+    post login_path, params: { login: admin.user_name, password: "secret" }
+    get farmer_chatroom_path(room)
+    assert_response :ok
+    assert_select "#farmer-support-messages .support-message", count: 2
+    assert_select "#farmer-support-messages [data-message-id='#{first.id}'] p", text: "First visible message"
+    assert_select "#farmer-support-messages [data-message-id='#{second.id}'] p", text: "Second visible message"
+    assert_select "turbo-frame#farmer-support-messages", count: 0
+    2.times do
+      get messages_farmer_chatroom_path(room), params: { after_id: second.id }, as: :json
+      assert_response :ok
+      assert_equal [], response.parsed_body["messages"]
+      assert_equal second.id, response.parsed_body["next_after_id"]
+    end
+    third = room.messages.create!(sender_type: "farmer", sender_name: "Farmer", body: "Third message")
+    get messages_farmer_chatroom_path(room), params: { after_id: second.id }, as: :json
+    assert_equal [third.id], response.parsed_body["messages"].map { |message| message["id"] }
+    assert_includes response.parsed_body["messages"].first["html"], "Third message"
+    post reply_farmer_chatroom_path(room), params: { body: "Immediate reply" }, as: :json
+    assert_response :ok
+    assert_includes response.parsed_body["message_html"], "Immediate reply"
+    get farmer_chatroom_path(room)
+    assert_select "#farmer-support-messages .support-message", count: 4
+  end
+
   private
 
   def upload(name, type, data)

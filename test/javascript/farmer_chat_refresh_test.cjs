@@ -3,8 +3,36 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const vm = require("node:vm");
 
+function messageNode(id) {
+  return { dataset: { messageId: String(id) }, matches: selector => selector === "article.support-message[data-message-id]" };
+}
+class MessageParser {
+  parseFromString(html) {
+    const match = html.match(/<article[^>]*class="support-message[^"]*"[^>]*data-message-id="(\d+)"/);
+    return { body: { firstElementChild: match ? messageNode(Number(match[1])) : null } };
+  }
+}
+function messageLog(ids = [1]) {
+  const log = { nodes: ids.map(messageNode), scrollTop: 0, clientHeight: 100,
+    get scrollHeight() { return this.nodes.length * 100; },
+    querySelector(selector) {
+      const match = selector.match(/data-message-id="(\d+)"/);
+      return match ? this.nodes.find(node => node.dataset.messageId === match[1]) : null;
+    },
+    querySelectorAll() { return this.nodes; },
+    insertBefore(node, next) {
+      const index = next ? this.nodes.indexOf(next) : this.nodes.length;
+      this.nodes.splice(index, 0, node);
+    }
+  };
+  Object.defineProperty(log, "innerHTML", { set() { throw new Error("Existing history must never be replaced"); } });
+  return log;
+}
+const renderedMessage = id => ({ id, html: `<article class="support-message farmer" data-message-id="${id}">Message ${id}</article>` });
+
+
 function setup(fetch) {
-  const context = { Controller: class {}, AbortController, FormData: class { constructor(form) { this.form = form; } }, fetch, document: { hidden: false }, setInterval: () => 1, clearInterval() {} };
+  const context = { Controller: class {}, AbortController, DOMParser: MessageParser, FormData: class { constructor(form) { this.form = form; } }, fetch, document: { hidden: false }, setInterval: () => 1, clearInterval() {} };
   const source = fs.readFileSync("app/javascript/controllers/farmer_chat_controller.js", "utf8")
     .replace(/^import .*\n/, "")
     .replace("export default class", "globalThis.ChatController = class");
@@ -99,7 +127,7 @@ test("sending a reply resets draft only after server success and reloads the con
     assert.equal(options.headers.Accept, "application/json");
     return { ok: true, json: async () => ({ success: true, message_id: 10, chatroom_id: 7 }) };
   });
-  Object.assign(controller, { hasInboxTarget: false, hasFrameTarget: true, frameTarget: { reload: () => refreshed++ }, hasSendStatusTarget: true, sendStatusTarget: { textContent: "" } });
+  Object.assign(controller, { hasInboxTarget: false, hasLogTarget: true, refreshMessages: () => refreshed++, hasSendStatusTarget: true, sendStatusTarget: { textContent: "" } });
   const { form, button } = replyForm();
   await controller.sendReply({ preventDefault() {}, currentTarget: form });
   assert.equal(form.resetCalled, true);
@@ -122,4 +150,74 @@ test("failed or expired staff reply keeps the draft and attachments for retry", 
     assert.equal(button.disabled, false);
     assert.notEqual(controller.sendStatusTarget.textContent, "Sending…");
   }
+});
+
+function enableMessagePolling(controller, ids = [1]) {
+  const log = messageLog(ids);
+  Object.assign(controller, { hasLogTarget: true, logTarget: log, hasMessagesUrlValue: true,
+    messagesUrlValue: "/farmer-chatrooms/7/messages", roomIdValue: 7, lastMessageIdValue: ids.at(-1) || 0 });
+  return log;
+}
+
+test("message polls append only new bubbles and keep existing voice player nodes", async () => {
+  const controller = setup(async (url) => {
+    assert.equal(url, "/farmer-chatrooms/7/messages?after_id=1");
+    return { ok: true, json: async () => ({ chatroom_id: 7, messages: [renderedMessage(2), renderedMessage(3)] }) };
+  });
+  const log = enableMessagePolling(controller);
+  const originalMessage = log.nodes[0];
+  originalMessage.audio = { playing: true, currentTime: 42 };
+  await controller.refreshMessages();
+  assert.deepEqual(log.nodes.map(node => Number(node.dataset.messageId)), [1, 2, 3]);
+  assert.equal(log.nodes[0], originalMessage);
+  assert.equal(log.nodes[0].audio.currentTime, 42);
+  assert.equal(controller.lastMessageIdValue, 3);
+});
+
+test("empty failed redirected or malformed message polls never erase visible replies", async () => {
+  for (const response of [
+    { ok: true, json: async () => ({ chatroom_id: 7, messages: [] }) },
+    { ok: false },
+    { ok: true, redirected: true },
+    { ok: true, json: async () => ({ chatroom_id: 8, messages: [renderedMessage(3)] }) },
+    { ok: true, json: async () => ({ chatroom_id: 7, messages: [{ id: 3, html: "<div>Login</div>" }] }) },
+    { ok: true, json: async () => { throw new Error("Connection dropped"); } }
+  ]) {
+    const controller = setup(async () => response);
+    const log = enableMessagePolling(controller, [1, 2]);
+    const originalNodes = [...log.nodes];
+    await controller.refreshMessages();
+    assert.deepEqual(log.nodes, originalNodes);
+    assert.equal(controller.lastMessageIdValue, 2);
+  }
+});
+
+test("slow message polling preserves history and cannot overlap", async () => {
+  let resolve, calls = 0;
+  const controller = setup(() => { calls++; return new Promise(done => resolve = done); });
+  const log = enableMessagePolling(controller, [1, 2]);
+  const pending = controller.refreshMessages();
+  await controller.refreshMessages();
+  assert.equal(calls, 1);
+  assert.equal(log.nodes.length, 2);
+  resolve({ ok: true, json: async () => ({ chatroom_id: 7, messages: [renderedMessage(3)] }) });
+  await pending;
+  assert.equal(log.nodes.length, 3);
+});
+
+test("an immediately rendered staff reply is deduplicated and late farmer messages keep chronological order", () => {
+  const controller = setup(async () => {});
+  const log = enableMessagePolling(controller);
+  controller.appendMessages([renderedMessage(10)]);
+  assert.equal(controller.lastMessageIdValue, 1, "Immediate render must not skip unseen earlier messages");
+  controller.appendMessages([renderedMessage(5), renderedMessage(10)]);
+  assert.deepEqual(log.nodes.map(node => Number(node.dataset.messageId)), [1, 5, 10]);
+});
+
+test("viewing older messages preserves scroll position when new messages arrive", () => {
+  const controller = setup(async () => {});
+  const log = enableMessagePolling(controller, [1, 2, 3, 4, 5]);
+  log.scrollTop = 50;
+  controller.appendMessages([renderedMessage(6)]);
+  assert.equal(log.scrollTop, 50);
 });

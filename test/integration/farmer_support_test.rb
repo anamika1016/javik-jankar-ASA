@@ -275,7 +275,8 @@ class FarmerSupportTest < ActionDispatch::IntegrationTest
     assert_select ".support-badge", text: "1 pending"
     get farmer_chatroom_path(room_id)
     assert_select "textarea[name=body]"
-    assert_select "turbo-frame#farmer-support-messages", count: 1
+    assert_select "div#farmer-support-messages", count: 1
+    assert_select "turbo-frame#farmer-support-messages", count: 0
     post reply_farmer_chatroom_path(room_id), params: { body: "Here is your FAQ answer" }
     assert_redirected_to farmer_chatroom_path(room_id)
     assert_not FarmerChatroom.find(room_id).reply_pending?
@@ -414,6 +415,7 @@ class FarmerSupportTest < ActionDispatch::IntegrationTest
     assert_response :ok
     assert_equal true, response.parsed_body["success"]
     assert_equal room.id, response.parsed_body["chatroom_id"]
+    assert_includes response.parsed_body["message_html"], "Personal reply"
     message_id = response.parsed_body["message_id"]
     get "/api/v1/farmer/chatrooms/#{room.id}", headers: @headers
     assert_equal [message_id], response.parsed_body["messages"].map { |message| message["id"] }

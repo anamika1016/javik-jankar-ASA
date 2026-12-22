@@ -45,13 +45,24 @@ class FarmerChatroomsController < ApplicationController
     @room = FarmerChatroom.resolve(params[:id])
     load_messages
     response.headers["Cache-Control"] = "private, no-store"
-    render partial: "messages", locals: { room: @room, messages: @messages }
+    if request.format.json?
+      render json: { chatroom_id: @room.id,
+        messages: @messages.map { |message| { id: message.id,
+          html: render_to_string(partial: "message", formats: [:html], locals: { room: @room, message: message }) } },
+        next_after_id: @messages.last&.id || params[:after_id].to_i }
+    else
+      render partial: "messages", locals: { room: @room, messages: @messages }
+    end
   end
 
   def load_messages
-    messages = @room.messages.with_attached_attachments.reorder(id: :desc)
-    messages = messages.where("id < ?", params[:before_id].to_i) if params[:before_id].present?
-    @messages = messages.limit(100).to_a.reverse
+    messages = @room.messages.with_attached_attachments
+    if params[:after_id].present?
+      @messages = messages.where("id > ?", params[:after_id].to_i).limit(100).to_a
+    else
+      messages = messages.where("id < ?", params[:before_id].to_i) if params[:before_id].present?
+      @messages = messages.reorder(id: :desc).limit(100).to_a.reverse
+    end
   end
   private :load_messages
 
@@ -69,7 +80,8 @@ class FarmerChatroomsController < ApplicationController
         body: params[:body].to_s.strip, uploads: params.permit(attachments: [])[:attachments])
     end
     if request.format.json?
-      render json: { success: true, message_id: @reply.id, chatroom_id: room.id }
+      render json: { success: true, message_id: @reply.id, chatroom_id: room.id,
+        message_html: render_to_string(partial: "message", formats: [:html], locals: { room: room, message: @reply }) }
     else
       redirect_to farmer_chatroom_path(room), notice: "Reply saved in the farmer's app conversation."
     end

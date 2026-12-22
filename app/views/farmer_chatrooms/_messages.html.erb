@@ -1,25 +1,9 @@
-<%= turbo_frame_tag "farmer-support-messages", src: messages_farmer_chatroom_path(room, before_id: params[:before_id]), data: { farmer_chat_target: "frame", action: "turbo:frame-load->farmer-chat#restoreScroll" } do %>
+<div id="farmer-support-messages">
   <% if messages.size == 100 %><%= link_to "Older messages", farmer_chatroom_path(room, before_id: messages.first.id), data: { turbo_frame: "_top" } %><% end %>
-  <div class="support-conversation" role="log" aria-label="Farmer conversation">
+  <div class="support-conversation" role="log" aria-label="Farmer conversation" data-farmer-chat-target="log">
     <% messages.each do |message| %>
-      <article class="support-message <%= message.sender_type %>">
-        <div class="support-message-meta"><strong><%= message.sender_type == "staff" ? "Support · #{message.sender_name}" : message.sender_name %></strong><time><%= farmer_login_time(message.created_at) %></time></div>
-        <% if message.topic.present? || message.source_title.present? %><div class="messenger-message-topic"><%= message.source_type&.upcase || "Question" %> · <%= message.source_title.presence || message.topic %></div><% end %>
-        <%= simple_format(message.body) %>
-        <% message.attachments.each do |file| %>
-          <% file_url = attachment_farmer_chatroom_path(room, message_id: message.id, attachment_id: file.id) %>
-          <% if message.attachment_kind(file) == "image" %>
-            <%= link_to file_url, target: "_blank", rel: "noopener", data: { turbo: false } do %>
-              <%= image_tag file_url, alt: file.filename.to_s, class: "support-photo", loading: "lazy" %>
-            <% end %>
-          <% else %>
-            <audio controls preload="none" class="support-audio"><source src="<%= file_url %>" type="<%= file.content_type %>">Your browser cannot play this audio.</audio>
-          <% end %>
-          <%= link_to file.filename.to_s, file_url, target: "_blank", rel: "noopener", data: { turbo: false } %>
-        <% end %>
-        <% if message.sender_type == "staff" %><span class="messenger-sent">✓ Saved in farmer's chat</span><% end %>
-      </article>
+      <%= render "message", room: room, message: message %>
     <% end %>
-    <% if messages.empty? %><p>No messages in this part of the conversation.</p><% end %>
+    <% if messages.empty? %><p data-empty-chat>No messages in this part of the conversation.</p><% end %>
   </div>
-<% end %>
+</div>

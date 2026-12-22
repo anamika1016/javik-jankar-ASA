@@ -1,29 +1,23 @@
 import { Controller } from "@hotwired/stimulus"
 
 export default class extends Controller {
-  static targets = ["frame", "inbox", "refreshStatus", "sendStatus", "fileNames", "pendingCount"]
-  static values = { inboxUrl: String }
+  static targets = ["log", "inbox", "refreshStatus", "sendStatus", "fileNames", "pendingCount"]
+  static values = { inboxUrl: String, messagesUrl: String, roomId: Number, lastMessageId: Number }
 
   connect() {
     this.scrollToLatest = true
+    this.restoreScroll()
+    this.scrollToLatest = false
     this.timer = setInterval(() => {
       if (!document.hidden && this.hasInboxTarget) this.refreshInbox()
-      if (!document.hidden && this.hasFrameTarget && !this.frameTarget.hasAttribute("busy")) {
-        // Replacing the message frame would interrupt a voice note in progress.
-        if (Array.from(this.frameTarget.querySelectorAll("audio")).some(audio => !audio.paused && !audio.ended)) return
-        const log = this.frameTarget.querySelector("[role=log]")
-        if (log) {
-          this.scrollToLatest = log.scrollHeight - log.scrollTop - log.clientHeight < 60
-          this.scrollPosition = log.scrollTop
-        }
-        this.frameTarget.reload()
-      }
+      if (!document.hidden && this.hasLogTarget) this.refreshMessages()
     }, 5000)
   }
 
   disconnect() {
     clearInterval(this.timer)
     this.inboxRequest?.abort()
+    this.messagesRequest?.abort()
   }
 
   selectedFiles(event) {
@@ -52,7 +46,12 @@ export default class extends Controller {
       if (this.hasFileNamesTarget) this.fileNamesTarget.textContent = "Photos & voice notes · up to 5 files, 10 MB each"
       if (this.hasSendStatusTarget) this.sendStatusTarget.textContent = "✓ Saved in the farmer's chat"
       this.scrollToLatest = true
-      if (this.hasFrameTarget) this.frameTarget.reload()
+      if (payload.message_html && this.hasLogTarget) {
+        // The reply is already saved: render it immediately without clearing
+        // the current history or waiting for the background poll to finish.
+        try { this.appendMessages([{ id: payload.message_id, html: payload.message_html }]) } catch (_) { /* The next poll can recover the saved reply. */ }
+      }
+      if (this.hasLogTarget) this.refreshMessages(true)
       if (this.hasInboxTarget) this.refreshInbox()
     } catch (error) {
       if (this.hasSendStatusTarget) this.sendStatusTarget.textContent = error.message || "Connection problem. Your draft is still here."
@@ -92,8 +91,65 @@ export default class extends Controller {
     }
   }
 
+  async refreshMessages(force = false) {
+    if (!this.hasMessagesUrlValue || !this.messagesUrlValue || !this.hasLogTarget) return
+    if (this.messagesRequest) {
+      if (force) this.messagesRefreshQueued = true
+      return
+    }
+    const request = new AbortController()
+    this.messagesRequest = request
+    const cursor = this.lastMessageIdValue || 0
+    try {
+      const separator = this.messagesUrlValue.includes("?") ? "&" : "?"
+      const response = await fetch(`${this.messagesUrlValue}${separator}after_id=${cursor}`, {
+        headers: { Accept: "application/json" }, credentials: "same-origin",
+        cache: "no-store", signal: request.signal
+      })
+      if (!response.ok || response.redirected) throw new Error("Refresh unavailable")
+      const payload = await response.json()
+      if (payload.chatroom_id !== this.roomIdValue || !Array.isArray(payload.messages)) throw new Error("Invalid chat response")
+      if (request.signal.aborted) return
+      this.appendMessages(payload.messages)
+      if (payload.messages.length) this.lastMessageIdValue = Math.max(cursor, ...payload.messages.map(message => message.id))
+    } catch (error) {
+      // Do not clear existing messages on empty/error/login responses.
+      if (error.name !== "AbortError" && this.hasRefreshStatusTarget) {
+        this.refreshStatusTarget.textContent = "Messages could not refresh. Your conversation is still shown; retrying automatically."
+      }
+    } finally {
+      if (this.messagesRequest === request) this.messagesRequest = null
+      if (this.messagesRefreshQueued && !request.signal.aborted) {
+        this.messagesRefreshQueued = false
+        this.refreshMessages()
+      }
+    }
+  }
+
+  appendMessages(messages) {
+    const log = this.logTarget
+    // Validate the whole batch before modifying the current conversation.
+    const nodes = messages.map(message => {
+      if (!Number.isSafeInteger(message.id) || typeof message.html !== "string") throw new Error("Invalid message")
+      const parsed = new DOMParser().parseFromString(message.html, "text/html")
+      const node = parsed.body.firstElementChild
+      if (!node?.matches("article.support-message[data-message-id]") || Number(node.dataset.messageId) !== message.id) {
+        throw new Error("Invalid message content")
+      }
+      return node
+    })
+    const follow = this.scrollToLatest || log.scrollHeight - log.scrollTop - log.clientHeight < 60
+    for (const node of nodes) {
+      if (log.querySelector(`[data-message-id="${node.dataset.messageId}"]`)) continue
+      const next = Array.from(log.querySelectorAll("[data-message-id]")).find(existing => Number(existing.dataset.messageId) > Number(node.dataset.messageId))
+      log.insertBefore(node, next || null)
+      log.querySelector("[data-empty-chat]")?.remove()
+    }
+    if (nodes.length && follow) log.scrollTop = log.scrollHeight
+    this.scrollToLatest = false
+  }
+
   restoreScroll() {
-    const log = this.hasFrameTarget && this.frameTarget.querySelector("[role=log]")
-    if (log) log.scrollTop = this.scrollToLatest ? log.scrollHeight : (this.scrollPosition || 0)
+    if (this.hasLogTarget && this.scrollToLatest) this.logTarget.scrollTop = this.logTarget.scrollHeight
   }
 }
