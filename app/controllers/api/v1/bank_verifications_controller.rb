@@ -71,11 +71,11 @@ module Api
 
         farmer = @farmer_login
         BankVerification.create!(
-          asa360_id: param_value(:asa360_id, :asa_360_id, :asa360Id, :farmer_id).presence || farmer&.farmer_external_id,
+          asa360_id: asa360_unique_id(farmer),
           farmer_app_login_id: farmer&.id,
           farmer_name: param_value(:farmer_name, :farmerName).presence || farmer&.full_name,
           mobile_no: param_value(:mobile_no, :mobile).presence || farmer&.mobile_no,
-          bank_name: param_value(:bank_name, :bankName),
+          bank_name: param_value(:bank_name, :bankName, :bank, :selected_bank, :selectedBank).presence || BankVerification.bank_name_for_ifsc(ifsc),
           account_number: account_number,
           ifsc: ifsc,
           account_holder_name: result.name,
@@ -93,6 +93,25 @@ module Api
         )
       rescue StandardError => e
         Rails.logger.error("[Bank verify] could not save verification: #{e.class}: #{e.message}")
+        nil
+      end
+
+      # The farmer's ASA 360 unique id (farmer_unique_id in the ASA register),
+      # as sent by the app, else read from the register by the farmer's mobile.
+      # The register's internal row id is not it.
+      def asa360_unique_id(farmer)
+        sent = param_value(:farmer_unique_id, :farmerUniqueId, :asa360_id, :asa_360_id, :asa360Id)
+        return sent if sent.present?
+        return if farmer.nil? || farmer.mobile_no.blank?
+
+        lookup = FarmerRegisterLookup.by_mobile(farmer.mobile_no)
+        return unless lookup.found?
+
+        record = lookup.farmer.to_h.with_indifferent_access
+        same_farmer = farmer.farmer_external_id.blank? || record[:id].blank? || record[:id].to_s == farmer.farmer_external_id.to_s
+        record[:farmer_unique_id].to_s.strip.presence if same_farmer
+      rescue StandardError => e
+        Rails.logger.warn("[Bank verify] ASA 360 id lookup failed: #{e.class}: #{e.message}")
         nil
       end
 

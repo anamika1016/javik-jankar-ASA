@@ -29,9 +29,13 @@ Content-Type: application/json
 Optional, saved with the check and shown on the web's Bank Verifications
 page (not sent to Zoop):
 
-- `asa360_id`: the farmer's ASA 360 id. With a farmer token it defaults to
-  the logged-in farmer's id; send it when a Jeevika Jankar verifies for a farmer
-- `bank_name`, `relation` (account holder's relation to the farmer)
+- `farmer_unique_id`: the farmer's ASA 360 unique id (`farmer_unique_id` in
+  `/api/v1/farmer/me` -> `detail`). With a farmer token the server reads it
+  from the ASA register if not sent; send it when a Jeevika Jankar verifies
+  for a farmer. `asa360_id` is accepted as the same field.
+- `bank_name`: the bank picked in the app. If not sent, well-known banks
+  are filled from the IFSC.
+- `relation`: account holder's relation to the farmer
 - `farmer_name`, `mobile_no`: defaults to the logged-in farmer's
 
 ## Responses
@@ -49,7 +53,7 @@ Verified (HTTP 200):
   "ifsc": "SBIN0001234",
   "message": "Bank account verified.",
   "task_id": "f26eb21e-...",
-  "asa360_id": "12345",
+  "asa360_id": "MPU-0042",
   "verification_id": 17
 }
 ```

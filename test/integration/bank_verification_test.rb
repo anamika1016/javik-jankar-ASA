@@ -5,6 +5,13 @@ class BankVerificationTest < ActionDispatch::IntegrationTest
     @farmer = FarmerAppLogin.create!(full_name: "Farmer One", state_id: "1", state_name: "MP", farmer_external_id: "ASA-777", mobile_no: "9876543210")
     @headers = { "Authorization" => "Bearer #{FarmerApiToken.encode(@farmer)}", "Content-Type" => "application/json" }
     @body = { account_number: "123456789012", ifsc: "sbin0001234", consent: true }
+    # Tests never reach the real ASA register.
+    @original_lookup = FarmerRegisterLookup.method(:by_mobile)
+    FarmerRegisterLookup.define_singleton_method(:by_mobile) { |*_args, **_opts| FarmerRegisterLookup::Result.new(error: "not found") }
+  end
+
+  teardown do
+    FarmerRegisterLookup.define_singleton_method(:by_mobile, @original_lookup)
   end
 
   def with_zoop(status:, body:)
@@ -81,16 +88,36 @@ class BankVerificationTest < ActionDispatch::IntegrationTest
     assert_equal "not_configured", JSON.parse(response.body)["error"]
   end
 
+  def with_register(farmer)
+    original = FarmerRegisterLookup.method(:by_mobile)
+    FarmerRegisterLookup.define_singleton_method(:by_mobile) { |*_args, **_opts| FarmerRegisterLookup::Result.new(farmer: farmer) }
+    yield
+  ensure
+    FarmerRegisterLookup.define_singleton_method(:by_mobile, original)
+  end
+
   test "each check Zoop answers is saved with the farmer's ASA 360 id" do
     zoop = { success: true, result: { beneficiary_name: "RAM KUMAR", verification_status: "VERIFIED", bank_ref_no: "065123" } }
-    with_zoop(status: 200, body: zoop) do
-      post "/api/v1/farmer/bank/verify", params: @body.merge(bank_name: "State Bank of India", relation: "Self").to_json, headers: @headers
+    with_register({ "id" => "ASA-777", "farmer_unique_id" => "MPU-0042" }) do
+      with_zoop(status: 200, body: zoop) do
+        post "/api/v1/farmer/bank/verify", params: @body.merge(bank_name: "State Bank of India", relation: "Self").to_json, headers: @headers
+      end
     end
     json = JSON.parse(response.body)
     saved = BankVerification.find(json["verification_id"])
-    assert_equal "ASA-777", json["asa360_id"]
-    assert_equal ["ASA-777", "Farmer One", "9876543210", "State Bank of India", "123456789012", "SBIN0001234", "RAM KUMAR", "Self", true, "Farmer"],
+    assert_equal "MPU-0042", json["asa360_id"]
+    assert_equal ["MPU-0042", "Farmer One", "9876543210", "State Bank of India", "123456789012", "SBIN0001234", "RAM KUMAR", "Self", true, "Farmer"],
       saved.values_at(:asa360_id, :farmer_name, :mobile_no, :bank_name, :account_number, :ifsc, :account_holder_name, :relation, :verified, :verified_by_type)
+  end
+
+  test "the register's internal id is never saved as the ASA 360 id" do
+    with_register({ "id" => "OTHER-1", "farmer_unique_id" => "MPU-9999" }) do
+      with_zoop(status: 200, body: { success: true, result: { verification_status: "VERIFIED" } }) do
+        post "/api/v1/farmer/bank/verify", params: @body.to_json, headers: @headers
+      end
+    end
+    assert_nil BankVerification.last.asa360_id, "a register row for another farmer must not be used"
+    assert_equal "State Bank of India", BankVerification.last.bank_name, "bank name comes from the IFSC when the app sends none"
   end
 
   test "an ASA 360 id sent by the app is saved instead of the login's" do
