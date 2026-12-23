@@ -975,7 +975,8 @@
       data-saved-items="<%= json_escape(@jeevika_jankar_saved_items.to_json) %>"
       data-existing-bills="<%= json_escape(@jeevika_jankar_existing_bills.to_json) %>"
       data-achievement-keys="<%= json_escape((@jeevika_jankar_achievement_keys || []).to_json) %>"
-      data-achievement-keys-loaded="<%= @jeevika_jankar_achievement_keys_loaded ? "true" : "false" %>">
+      data-achievement-keys-loaded="<%= @jeevika_jankar_achievement_keys_loaded ? "true" : "false" %>"
+      <% if @record.blank? %>data-bill-deadline-day="<%= bill_process_deadline_day %>" data-bill-today="<%= Date.current.iso8601 %>" data-bill-rebill-months="<%= json_escape(jeevika_bill_rebill_months.to_json) %>"<% end %>>
       <%= form_with url: form_url, method: form_method, html: { class: "module-entry-form" } do %>
         <div class="module-form-grid user-registration-grid">
           <label>
@@ -2731,6 +2732,14 @@
                   </label>
                 </div>
               </div>
+              <% next %>
+            <% end %>
+            <% if @slug == "bill-process-deadline" && field == "Deadline Day" %>
+              <label>
+                <span><%= field_label %> <em>*</em></span>
+                <input name="module_record[<%= field_key %>]" type="number" min="1" max="28" step="1" placeholder="Jaise 3" value="<%= field_value.presence || (@record.blank? ? bill_process_deadline_day : nil) %>" required>
+                <small class="field-hint">Kisi mahine ka bill agle mahine ki is tarikh tak hi ban sakega. Jaise 3 = December ka bill 3 January tak.</small>
+              </label>
               <% next %>
             <% end %>
             <%# Status (Active / Inactive) is a small switch beside Save, not a full-width field. %>

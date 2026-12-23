@@ -41,6 +41,7 @@ class ModulesController < ApplicationController
   DASHBOARD_READ_MEMORY_CACHE = ActiveSupport::Cache::MemoryStore.new(size: 32.megabytes)
   before_action :authorize_farmer_target_access
   before_action :authorize_jeevika_payment_module_access
+  before_action :authorize_bill_process_deadline_access
 
   helper_method :module_field_options, :module_field_reference_options, :module_select_field?, :static_field_options, :role_management_mappings,
                 :access_control_role_mappings, :access_control_field_options,
@@ -53,7 +54,7 @@ class ModulesController < ApplicationController
                 :jeevika_bill_approval_history, :jeevika_bill_current_approval_history, :jeevika_bill_step_history, :jeevika_bill_final_approval_recorded?, :jeevika_bill_current_approver?,
                 :jeevika_bill_approval_steps, :jeevika_bill_summary,
                 :jeevika_bill_attachment_rows, :jeevika_bill_other_activity_uploads, :jeevika_bill_training_uploads, :jeevika_jankar_display_name,
-                :jeevika_jankar_vrp_label, :jeevika_bill_time_slot_rows, :jeevika_bill_item_working_period, :jeevika_bill_working_period,
+                :jeevika_jankar_vrp_label, :jeevika_bill_time_slot_rows, :bill_process_deadline_day, :jeevika_bill_rebill_months, :jeevika_bill_item_working_period, :jeevika_bill_working_period,
                 :jeevika_bill_block_name,
                 :jeevika_bill_description_rows, :jeevika_bill_bank_rows,
                 :jeevika_bill_prepared_by, :jeevika_bill_approved_by_rows,
@@ -83,6 +84,10 @@ class ModulesController < ApplicationController
   APPROVAL_REGISTRATION_MODULES = ["Farmer Registration", "VRP Registration", "Jeevika Jankar Registration"].freeze
   OTHER_TARGET_MODULE_SLUGS = ["seed-distribution-target", "papl360-target", "other-target", "other-target-with-farmer"].freeze
   # Which saved list a bill's daily worksheet lines are read from, first match wins.
+  BILL_PROCESS_DEADLINE_SLUG = "bill-process-deadline".freeze
+  # A month's bill can be made until this day of the next month unless the
+  # Bill Process Deadline master says otherwise.
+  DEFAULT_BILL_PROCESS_DEADLINE_DAY = 3
   OTHER_TARGET_DAILY_SOURCE_ORDER = ["other-target", "other-target-with-farmer", "seed-distribution-target", "papl360-target"].freeze
   TARGET_RECORD_MODULE_SLUGS = (["training-form", "add-farmer-form"] + OTHER_TARGET_MODULE_SLUGS).freeze
   OTHER_TARGET_PROGRESS_DATA_KEYS = %w[
@@ -580,6 +585,12 @@ class ModulesController < ApplicationController
       group: "Jeevika Jankar Bill",
       purpose: "Approved VRP ke target, achievement, farmer training aur invoice wise timesheet generate karne ke liye.",
       fields: ["Bill Month", "Jeevika Jankar Name", "Total Target", "Total Achievement"]
+    },
+    "bill-process-deadline" => {
+      title: "Bill Process Deadline",
+      group: "Jeevika Jankar Bill",
+      purpose: "Kisi mahine ka bill agle mahine ki kis tarikh tak ban sakta hai, wo din set karne ke liye.",
+      fields: ["Deadline Day", "Status"]
     },
     "jeevika-jankar-bill-list" => {
       title: "Jeevika Jankar Bill List",
@@ -2165,6 +2176,15 @@ class ModulesController < ApplicationController
   end
 
   private
+
+  # Only an admin, or a user given the Bill Process Deadline menu in Access
+  # Control, may open or change the deadline.
+  def authorize_bill_process_deadline_access
+    return unless current_slug.to_s == BILL_PROCESS_DEADLINE_SLUG
+    return if jeevika_jankar_payment_module_access?(BILL_PROCESS_DEADLINE_SLUG)
+
+    redirect_to dashboard_path, alert: "You are not allowed to access this menu."
+  end
 
   def authorize_jeevika_payment_module_access
     payment_slugs = %w[
@@ -15732,7 +15752,12 @@ class ModulesController < ApplicationController
     when "add-farmer-form"
       add_farmer_form_error_messages(data)
     when "jeevika-jankar-bill-process"
-      jeevika_jankar_bill_error_messages(data)
+      # Only a new bill is held to the deadline; a saved bill can still be
+      # edited and sent again after it is returned.
+      deadline_errors = @record.present? ? [] : jeevika_bill_deadline_error_messages(data)
+      deadline_errors.presence || jeevika_jankar_bill_error_messages(data)
+    when BILL_PROCESS_DEADLINE_SLUG
+      bill_process_deadline_error_messages(data)
     when *OTHER_TARGET_MODULE_SLUGS
       seed_distribution_target_error_messages(data)
     when *CROP_MASTER_KEYS.keys
@@ -15920,6 +15945,96 @@ class ModulesController < ApplicationController
     end
 
     errors
+  end
+
+  # The day of the next month until which a month's bill can be made: the
+  # latest active Bill Process Deadline entry, else 3.
+  def bill_process_deadline_day
+    return @bill_process_deadline_day if defined?(@bill_process_deadline_day)
+
+    entry = bill_process_deadline_entries
+      .find { |record| record.data["status"].blank? || record.data["status"].to_s.strip.casecmp("active").zero? }
+    day = entry&.data&.[]("deadline_day").to_s.strip
+    @bill_process_deadline_day = day.match?(/\A\d+\z/) && day.to_i.between?(1, 28) ? day.to_i : DEFAULT_BILL_PROCESS_DEADLINE_DAY
+  rescue StandardError => e
+    Rails.logger.warn("Bill process deadline read failed: #{e.class}: #{e.message}")
+    @bill_process_deadline_day = DEFAULT_BILL_PROCESS_DEADLINE_DAY
+  end
+
+  # Bill Process Deadline entries, newest first.
+  def bill_process_deadline_entries
+    return [] unless model_ready?(:ModuleEntry)
+
+    ModuleMirror.read_scope(BILL_PROCESS_DEADLINE_SLUG).order(updated_at: :desc, id: :desc).to_a
+  end
+
+  # Last date a bill for this month can be made: the deadline day of the
+  # following month. December 2026 -> 3 January 2027.
+  def jeevika_bill_deadline_date(month_name, financial_year)
+    month = month_number_value(month_name)
+    return unless month
+
+    start_year = financial_year.to_s[/\b\d{4}\b/]&.to_i
+    year = if start_year
+      start_year + (month < 4 ? 1 : 0)
+    else
+      # No year chosen: the month's latest occurrence up to today.
+      month <= Date.current.month ? Date.current.year : Date.current.year - 1
+    end
+    Date.new(year, month, 1).next_month.change(day: bill_process_deadline_day)
+  end
+
+  def jeevika_bill_deadline_error_messages(data)
+    deadline = jeevika_bill_deadline_date(data["bill_month"], data["financial_year"])
+    return [] if deadline.nil? || Date.current <= deadline
+    # A returned or rejected bill is billed again as a new bill. That re-bill
+    # is not held to the deadline, or a bill sent back after it could never
+    # be made again.
+    return [] if jeevika_bill_previously_made?(data)
+
+    month_label = Date.new(deadline.prev_month.year, deadline.prev_month.month, 1).strftime("%B %Y")
+    ["#{month_label} ka bill #{deadline.strftime("%d/%m/%Y")} tak hi ban sakta tha. Ab ye bill nahi ban sakta."]
+  end
+
+  # "Month|Financial Year" of returned or rejected bills, so the Bill Process
+  # form still offers those months for the re-bill after their deadline.
+  def jeevika_bill_rebill_months
+    return [] unless model_ready?(:ModuleEntry)
+
+    payload = jsonb_object_or_empty("module_entries.data")
+    ModuleMirror.read_scope("jeevika-jankar-bill-process")
+      .where("#{payload} ->> 'status' ~* ?", "returned|rejected")
+      .pluck(Arel.sql("#{payload} ->> 'bill_month'"), Arel.sql("#{payload} ->> 'financial_year'"))
+      .map { |month, year| "#{month.to_s.strip.downcase}|#{year.to_s.strip}" }
+      .uniq
+  rescue StandardError => e
+    Rails.logger.warn("Bill re-bill months read failed: #{e.class}: #{e.message}")
+    []
+  end
+
+  # Whether this Jeevika Jankar already had a bill for this month and year.
+  def jeevika_bill_previously_made?(data)
+    vrp_id = data["select_vrp"].to_s.strip
+    month = data["bill_month"].to_s.strip
+    return false if vrp_id.blank? || month.blank? || !model_ready?(:ModuleEntry)
+
+    payload = jsonb_object_or_empty("module_entries.data")
+    ModuleMirror.read_scope("jeevika-jankar-bill-process")
+      .where("BTRIM(#{payload} ->> 'select_vrp') = ?", vrp_id)
+      .where("LOWER(BTRIM(#{payload} ->> 'bill_month')) = ?", month.downcase)
+      .to_a
+      .any? do |record|
+        year = record.data["financial_year"].to_s.strip
+        data["financial_year"].blank? || year.blank? || year == data["financial_year"].to_s.strip
+      end
+  end
+
+  def bill_process_deadline_error_messages(data)
+    day = data["deadline_day"].to_s.strip
+    return ["Deadline Day required hai."] if day.blank?
+    return ["Deadline Day 1 se 28 ke beech hona chahiye."] unless day.match?(/\A\d+\z/) && day.to_i.between?(1, 28)
+
+    []
   end
 
   def jeevika_jankar_bill_error_messages(data)

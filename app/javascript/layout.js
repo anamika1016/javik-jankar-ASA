@@ -6566,6 +6566,7 @@ function initDeferredLayoutPage() {
     const vrpSelect = billForm.querySelector("[data-jeevika-vrp-select]");
     const monthSelect = billForm.querySelector("[data-jeevika-month-select]");
     const rowsBody = billForm.querySelector("[data-jeevika-bill-rows]");
+    initBillMonthDeadline(billForm, monthSelect);
     const totalTargetInput = billForm.querySelector("[data-jeevika-total-target]");
     const totalAchievementInput = billForm.querySelector("[data-jeevika-total-achievement]");
     const grandTotalInput = billForm.querySelector("[data-jeevika-grand-total]");
@@ -8180,6 +8181,56 @@ function applyNextTrainingDateLimit(dateInput, nextDateInput) {
   dayAfter.setDate(dayAfter.getDate() + 1);
   nextDateInput.min = isoDate(dayAfter);
   if (nextDateInput.value && nextDateInput.value < nextDateInput.min) nextDateInput.value = "";
+}
+
+// New bill only: a month whose bill deadline has passed cannot be picked.
+function initBillMonthDeadline(billForm, monthSelect) {
+  const deadlineDay = billForm.dataset.billDeadlineDay;
+  if (!monthSelect || !deadlineDay) return;
+
+  const yearSelect = billForm.querySelector('select[name="module_record[financial_year]"]');
+  let rebillMonths = [];
+  try {
+    rebillMonths = JSON.parse(billForm.dataset.billRebillMonths || "[]");
+  } catch (_error) {
+    rebillMonths = [];
+  }
+  // A returned or rejected bill of that month is made again after the deadline.
+  const rebill = (month) => rebillMonths.some((key) => {
+    const [savedMonth, savedYear] = `${key}`.split("|");
+    return savedMonth === `${month}`.trim().toLowerCase() && (!savedYear || !yearSelect?.value || savedYear === yearSelect.value);
+  });
+  const apply = () => {
+    Array.from(monthSelect.options).forEach((option) => {
+      if (!option.value) return;
+      option.dataset.billMonthLabel ??= option.textContent;
+      const expired = billMonthExpired(option.value, yearSelect?.value, deadlineDay, billForm.dataset.billToday) && !rebill(option.value);
+      option.disabled = expired;
+      option.textContent = expired ? `${option.dataset.billMonthLabel} (bill ki tarikh nikal gayi)` : option.dataset.billMonthLabel;
+    });
+    if (monthSelect.selectedOptions[0]?.disabled) {
+      monthSelect.value = "";
+      monthSelect.dispatchEvent(new Event("change", { bubbles: true }));
+    }
+  };
+  yearSelect?.addEventListener("change", apply);
+  apply();
+}
+
+// A month's bill can be made until the deadline day of the next month
+// (December -> 3 January). financialYear "2026-2027": April-December are
+// 2026, January-March 2027; without a year, the month's latest occurrence.
+function billMonthExpired(monthName, financialYear, deadlineDay, todayIso) {
+  const month = TRAINING_MONTH_NAMES.indexOf(`${monthName || ""}`.trim().split(/\s+/)[0].toLowerCase());
+  const day = Number.parseInt(deadlineDay, 10);
+  if (month < 0 || !day || !/^\d{4}-\d{2}-\d{2}$/.test(todayIso || "")) return false;
+
+  const today = new Date(`${todayIso}T00:00:00`);
+  const startYear = Number.parseInt((`${financialYear || ""}`.match(/\b\d{4}\b/) || [])[0], 10);
+  const year = startYear
+    ? startYear + (month < 3 ? 1 : 0)
+    : today.getFullYear() - (month > today.getMonth() ? 1 : 0);
+  return today > new Date(year, month + 1, day);
 }
 
 function initTrainingDateMonthLimit(monthSelect, dateInput, nextDateInput = null, mode = "past") {
