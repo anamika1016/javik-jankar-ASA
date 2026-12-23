@@ -13025,7 +13025,7 @@ class ModulesController < ApplicationController
                             'discarded', 'record_state', 'status'))::text AS data
       SQL
       .order(created_at: :desc)
-      .select { |record| jeevika_jankar_bill_blocks_duplicate?(record) }
+      .select { |record| jeevika_jankar_bill_holds_month?(record) }
       .map do |record|
         {
           id: record.id.to_s,
@@ -13047,6 +13047,26 @@ class ModulesController < ApplicationController
     # again. jeevika_bill_status_label keeps these words in the stored status,
     # which avoids an approval-history lookup per bill here.
     !record.data["status"].to_s.downcase.match?(/reject|return/)
+  end
+
+  # Whether a bill still owns its month, which is a narrower question than the
+  # one above: the dashboards use that to decide which bills to count, this
+  # decides whether a second bill may be raised.
+  #
+  # A rejected bill is finished - the month starts again as a new bill under a
+  # new invoice number. A returned bill is not finished: it goes back to be
+  # corrected and re-sent under its own invoice number, so it keeps its month.
+  # Counting "returned" as finished is what let a second November bill be
+  # raised while the first was waiting to be corrected; the first was then
+  # re-sent and approved, and four Jeevika Jankars ended up with two bills.
+  def jeevika_jankar_bill_holds_month?(record)
+    return false if record.id.to_s == params[:id].to_s
+    return false if truthy_module_flag?(record.data["deleted"]) ||
+      truthy_module_flag?(record.data["is_deleted"]) ||
+      truthy_module_flag?(record.data["discarded"])
+    return false if record.data["record_state"].to_s.casecmp("Inactive").zero?
+
+    !record.data["status"].to_s.downcase.match?(/reject/)
   end
 
   def other_target_records_for_calculation(order)
@@ -15954,7 +15974,7 @@ class ModulesController < ApplicationController
 
     duplicate = ModuleMirror.read_scope("jeevika-jankar-bill-process")
       .detect do |record|
-        jeevika_jankar_bill_blocks_duplicate?(record) &&
+        jeevika_jankar_bill_holds_month?(record) &&
           normalize_dashboard_text(record.data["select_vrp"]) == normalize_dashboard_text(data["select_vrp"]) &&
           normalize_dashboard_text(record.data["bill_month"]) == normalize_dashboard_text(data["bill_month"])
       end

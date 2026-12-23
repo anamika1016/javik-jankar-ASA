@@ -185,13 +185,17 @@ class BillListReadScalingTest < ActiveSupport::TestCase
         "deleted" => index == 3, "bill_items" => [{ "farmer_details" => [{ "name" => "x" * 100_000 }] }]
       })
     end
+    # The keys ask which bills still own their month: a rejected one does not,
+    # a returned one does because it goes back to be corrected and re-sent.
     expected = ModuleRecord.where(module_slug: "jeevika-jankar-bill-process").order(created_at: :desc)
-      .select { |bill| controller.send(:jeevika_jankar_bill_blocks_duplicate?, bill) }
+      .select { |bill| controller.send(:jeevika_jankar_bill_holds_month?, bill) }
       .map { |bill| { id: bill.id.to_s, vrp_id: bill.data["select_vrp"].to_s, month: bill.data["bill_month"].to_s } }
       .reject { |row| row[:vrp_id].blank? || row[:month].blank? }
+    assert_equal %w[3 1], expected.map { |row| row[:vrp_id] },
+      "Returned (vrp 3) keeps its month, Rejected (vrp 2) does not, deleted (vrp 4) is out"
     checked = []
-    original_check = controller.method(:jeevika_jankar_bill_blocks_duplicate?)
-    controller.define_singleton_method(:jeevika_jankar_bill_blocks_duplicate?) do |bill|
+    original_check = controller.method(:jeevika_jankar_bill_holds_month?)
+    controller.define_singleton_method(:jeevika_jankar_bill_holds_month?) do |bill|
       checked << bill.data
       original_check.call(bill)
     end
