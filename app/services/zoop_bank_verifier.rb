@@ -11,7 +11,7 @@ class ZoopBankVerifier
   TIMEOUT_SECONDS = 30
   CONSENT_TEXT = "I hereby declare my consent agreement for fetching my information via ZOOP API".freeze
 
-  Result = Struct.new(:status, :verified, :name, :verification_status, :bank_ref_no, :message, :task_id, keyword_init: true)
+  Result = Struct.new(:status, :verified, :name, :verification_status, :bank_ref_no, :message, :task_id, :response, keyword_init: true)
 
   def self.configured?
     ENV["ZOOP_APP_ID"].to_s.strip.present? && ENV["ZOOP_API_KEY"].to_s.strip.present?
@@ -36,7 +36,7 @@ class ZoopBankVerifier
       # Zoop answers a bad account with a 4xx and a reason; that is a result for
       # the farmer, not a server fault.
       status = response.code.to_i.between?(400, 499) && reason.present? && response.code.to_i != 401 && response.code.to_i != 403 ? :not_verified : :error
-      return Result.new(status: status, verified: false, message: reason || "Bank verification failed. Please try again.", task_id: task_id)
+      return Result.new(status: status, verified: false, message: reason || "Bank verification failed. Please try again.", task_id: task_id, response: body)
     end
 
     verified = result["verification_status"].to_s.casecmp("VERIFIED").zero?
@@ -47,7 +47,8 @@ class ZoopBankVerifier
       verification_status: result["verification_status"],
       bank_ref_no: result["bank_ref_no"],
       message: result["transaction_remark"].presence || reason,
-      task_id: task_id
+      task_id: task_id,
+      response: body
     )
   rescue StandardError => e
     Rails.logger.error("[Zoop BAV] #{masked_account} error: #{e.class} #{e.message}")

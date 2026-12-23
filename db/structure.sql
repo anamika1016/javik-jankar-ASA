@@ -791,6 +791,55 @@ ALTER SEQUENCE public.asa360_master_id_seq OWNED BY public.asa360_master.id;
 
 
 --
+-- Name: bank_verifications; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.bank_verifications (
+    id bigint NOT NULL,
+    asa360_id character varying,
+    farmer_app_login_id bigint,
+    farmer_name character varying,
+    mobile_no character varying,
+    bank_name character varying,
+    account_number character varying,
+    ifsc character varying,
+    account_holder_name character varying,
+    relation character varying,
+    verified boolean DEFAULT false NOT NULL,
+    verification_status character varying,
+    bank_ref_no character varying,
+    message character varying,
+    task_id character varying,
+    verified_by_type character varying,
+    verified_by_id character varying,
+    verified_by_name character varying,
+    ip character varying,
+    zoop_response jsonb DEFAULT '{}'::jsonb NOT NULL,
+    created_at timestamp(6) without time zone NOT NULL,
+    updated_at timestamp(6) without time zone NOT NULL
+);
+
+
+--
+-- Name: bank_verifications_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.bank_verifications_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
+-- Name: bank_verifications_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+--
+
+ALTER SEQUENCE public.bank_verifications_id_seq OWNED BY public.bank_verifications.id;
+
+
+--
 -- Name: farmer_app_login_events; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -4786,6 +4835,13 @@ ALTER TABLE ONLY public.asa360_master ALTER COLUMN id SET DEFAULT nextval('publi
 
 
 --
+-- Name: bank_verifications id; Type: DEFAULT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.bank_verifications ALTER COLUMN id SET DEFAULT nextval('public.bank_verifications_id_seq'::regclass);
+
+
+--
 -- Name: farmer_app_login_events id; Type: DEFAULT; Schema: public; Owner: -
 --
 
@@ -5015,6 +5071,14 @@ ALTER TABLE ONLY public.ar_internal_metadata
 
 ALTER TABLE ONLY public.asa360_master
     ADD CONSTRAINT asa360_master_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: bank_verifications bank_verifications_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.bank_verifications
+    ADD CONSTRAINT bank_verifications_pkey PRIMARY KEY (id);
 
 
 --
@@ -6110,6 +6174,27 @@ CREATE INDEX index_app_user_logins_on_logged_in_at ON public.app_user_logins USI
 --
 
 CREATE INDEX index_app_user_logins_on_user_and_time ON public.app_user_logins USING btree (record_type, record_id, logged_in_at);
+
+
+--
+-- Name: index_bank_verifications_on_asa360_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX index_bank_verifications_on_asa360_id ON public.bank_verifications USING btree (asa360_id);
+
+
+--
+-- Name: index_bank_verifications_on_created_at; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX index_bank_verifications_on_created_at ON public.bank_verifications USING btree (created_at);
+
+
+--
+-- Name: index_bank_verifications_on_farmer_app_login_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX index_bank_verifications_on_farmer_app_login_id ON public.bank_verifications USING btree (farmer_app_login_id);
 
 
 --
@@ -11876,6 +11961,7 @@ ALTER TABLE ONLY public.jj_quiz_answers
 SET search_path TO "$user", public;
 
 INSERT INTO "schema_migrations" (version) VALUES
+('20261223130000'),
 ('20261223120000'),
 ('20261222150000'),
 ('20261222140000'),

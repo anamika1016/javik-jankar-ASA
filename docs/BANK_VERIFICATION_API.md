@@ -26,7 +26,13 @@ Content-Type: application/json
 - `ifsc`: 11 characters, e.g. `SBIN0001234` (lower case is accepted)
 - `consent`: `true`, `"Y"` or `"yes"` once the account holder ticks consent
 
-Bank name and relation are not sent to Zoop; keep them in the app.
+Optional, saved with the check and shown on the web's Bank Verifications
+page (not sent to Zoop):
+
+- `asa360_id`: the farmer's ASA 360 id. With a farmer token it defaults to
+  the logged-in farmer's id; send it when a Jeevika Jankar verifies for a farmer
+- `bank_name`, `relation` (account holder's relation to the farmer)
+- `farmer_name`, `mobile_no`: defaults to the logged-in farmer's
 
 ## Responses
 
@@ -42,7 +48,9 @@ Verified (HTTP 200):
   "account_number": "123456789012",
   "ifsc": "SBIN0001234",
   "message": "Bank account verified.",
-  "task_id": "f26eb21e-..."
+  "task_id": "f26eb21e-...",
+  "asa360_id": "12345",
+  "verification_id": 17
 }
 ```
 
@@ -62,6 +70,14 @@ Errors (`success: false`, `error` code, `message` to show):
 
 Each call to Zoop is billed, so verify once when the user taps
 **Verify bank account**, not on every keystroke.
+
+## Where it is saved
+
+Every check Zoop answers (verified or not) is saved in the
+`bank_verifications` table and listed on the web under
+**Farmer 360 → Bank Verifications** (admin, or users given that menu in
+Access Control), with Excel export. Checks refused before Zoop (no login,
+no consent, bad format, daily limit) are not saved.
 
 ## Server setup
 

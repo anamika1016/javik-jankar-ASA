@@ -2,7 +2,7 @@ require "test_helper"
 
 class BankVerificationTest < ActionDispatch::IntegrationTest
   setup do
-    @farmer = FarmerAppLogin.create!(full_name: "Farmer One", state_id: "1", state_name: "MP")
+    @farmer = FarmerAppLogin.create!(full_name: "Farmer One", state_id: "1", state_name: "MP", farmer_external_id: "ASA-777", mobile_no: "9876543210")
     @headers = { "Authorization" => "Bearer #{FarmerApiToken.encode(@farmer)}", "Content-Type" => "application/json" }
     @body = { account_number: "123456789012", ifsc: "sbin0001234", consent: true }
   end
@@ -79,5 +79,53 @@ class BankVerificationTest < ActionDispatch::IntegrationTest
     post "/api/v1/farmer/bank/verify", params: @body.to_json, headers: @headers
     assert_response :service_unavailable
     assert_equal "not_configured", JSON.parse(response.body)["error"]
+  end
+
+  test "each check Zoop answers is saved with the farmer's ASA 360 id" do
+    zoop = { success: true, result: { beneficiary_name: "RAM KUMAR", verification_status: "VERIFIED", bank_ref_no: "065123" } }
+    with_zoop(status: 200, body: zoop) do
+      post "/api/v1/farmer/bank/verify", params: @body.merge(bank_name: "State Bank of India", relation: "Self").to_json, headers: @headers
+    end
+    json = JSON.parse(response.body)
+    saved = BankVerification.find(json["verification_id"])
+    assert_equal "ASA-777", json["asa360_id"]
+    assert_equal ["ASA-777", "Farmer One", "9876543210", "State Bank of India", "123456789012", "SBIN0001234", "RAM KUMAR", "Self", true, "Farmer"],
+      saved.values_at(:asa360_id, :farmer_name, :mobile_no, :bank_name, :account_number, :ifsc, :account_holder_name, :relation, :verified, :verified_by_type)
+  end
+
+  test "an ASA 360 id sent by the app is saved instead of the login's" do
+    with_zoop(status: 422, body: { success: false, metadata: { reason_message: "Invalid account number" } }) do
+      post "/api/v1/farmer/bank/verify", params: @body.merge(asa360_id: "ASA-900").to_json, headers: @headers
+    end
+    saved = BankVerification.last
+    assert_equal "ASA-900", saved.asa360_id
+    assert_equal false, saved.verified
+    assert_equal "Invalid account number", saved.message
+  end
+
+  test "checks that never reach Zoop are not saved" do
+    post "/api/v1/farmer/bank/verify", params: @body.merge(consent: false).to_json, headers: @headers
+    post "/api/v1/farmer/bank/verify", params: @body.to_json, headers: @headers
+    assert_equal 0, BankVerification.count
+  end
+
+  test "only an admin opens the Bank Verifications page" do
+    BankVerification.create!(asa360_id: "ASA-777", farmer_name: "Farmer One", account_number: "123456789012", ifsc: "SBIN0001234", verified: true)
+    user = User.create!(user_name: "bank_user", password: "secret", first_name: "Plain", user_type: "user", status: "Active")
+    post login_path, params: { login: user.user_name, password: "secret" }
+    get bank_verifications_path
+    assert_redirected_to dashboard_path
+    get export_bank_verifications_path
+    assert_redirected_to dashboard_path
+
+    admin = User.create!(user_name: "bank_admin", password: "secret", first_name: "Admin", user_type: "admin", status: "Active")
+    post login_path, params: { login: admin.user_name, password: "secret" }
+    get bank_verifications_path
+    assert_response :ok
+    assert_select "td", text: "ASA-777"
+    get bank_verifications_path(q: "ASA-777", status: "verified")
+    assert_response :ok
+    get export_bank_verifications_path
+    assert_response :ok
   end
 end

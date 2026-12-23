@@ -23,6 +23,7 @@ module Api
         return render_error("daily_limit_reached", "Aaj ke liye bank verification ki limit poori ho gayi. Kal phir try karein.", status: :too_many_requests) unless within_daily_limit?(caller_key)
 
         result = ZoopBankVerifier.new(account_number: account_number, ifsc: ifsc).verify
+        saved = record_verification(result, account_number: account_number, ifsc: ifsc) unless result.status == :not_configured
         case result.status
         when :not_configured
           render_error("not_configured", result.message, status: :service_unavailable)
@@ -38,7 +39,9 @@ module Api
             account_number: account_number,
             ifsc: ifsc,
             message: result.verified ? "Bank account verified." : (result.message.presence || "Bank account verify nahi hua."),
-            task_id: result.task_id
+            task_id: result.task_id,
+            asa360_id: saved&.asa360_id,
+            verification_id: saved&.id
           }, status: :ok
         end
       end
@@ -52,13 +55,55 @@ module Api
           return render_error("missing_token", "Authorization header is missing. Send 'Authorization: Bearer <token>'.", status: :unauthorized)
         end
 
-        farmer = FarmerApiToken.find_login(token)
-        return "farmer:#{farmer.id}" if farmer
+        @farmer_login = FarmerApiToken.find_login(token)
+        return "farmer:#{@farmer_login.id}" if @farmer_login
 
-        user = ApiAuthToken.find_user(token)
-        return "#{user.class.name}:#{user.id}" if user
+        @api_user = ApiAuthToken.find_user(token)
+        return "#{@api_user.class.name}:#{@api_user.id}" if @api_user
 
         render_error("invalid_token", "Session expired. Please login again.", status: :unauthorized)
+      end
+
+      # Keeps every check Zoop answered, for the Bank Verifications page. A
+      # failure to save is logged and never changes what the app is told.
+      def record_verification(result, account_number:, ifsc:)
+        return unless BankVerification.ready?
+
+        farmer = @farmer_login
+        BankVerification.create!(
+          asa360_id: param_value(:asa360_id, :asa_360_id, :asa360Id, :farmer_id).presence || farmer&.farmer_external_id,
+          farmer_app_login_id: farmer&.id,
+          farmer_name: param_value(:farmer_name, :farmerName).presence || farmer&.full_name,
+          mobile_no: param_value(:mobile_no, :mobile).presence || farmer&.mobile_no,
+          bank_name: param_value(:bank_name, :bankName),
+          account_number: account_number,
+          ifsc: ifsc,
+          account_holder_name: result.name,
+          relation: param_value(:relation, :account_holder_relation, :relationToFarmer),
+          verified: result.verified == true,
+          verification_status: result.verification_status.presence || result.status.to_s,
+          bank_ref_no: result.bank_ref_no,
+          message: result.message.to_s.truncate(250),
+          task_id: result.task_id,
+          verified_by_type: farmer ? "Farmer" : @api_user&.class&.name,
+          verified_by_id: (farmer || @api_user)&.id&.to_s,
+          verified_by_name: farmer&.full_name || verifier_name(@api_user),
+          ip: request.remote_ip,
+          zoop_response: result.response.is_a?(Hash) ? result.response : {}
+        )
+      rescue StandardError => e
+        Rails.logger.error("[Bank verify] could not save verification: #{e.class}: #{e.message}")
+        nil
+      end
+
+      def verifier_name(user)
+        return if user.nil?
+
+        %i[name full_name first_name user_name username].each do |attribute|
+          value = user.try(attribute).to_s.strip
+          return value if value.present?
+        end
+        nil
       end
 
       def within_daily_limit?(caller_key)

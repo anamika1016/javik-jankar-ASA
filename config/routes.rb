@@ -12,6 +12,8 @@ Rails.application.routes.draw do
   end
   get "farmer-app-logins", to: "farmer_app_logins#index", as: :farmer_app_logins
   get "farmer-app-logins/export", to: "farmer_app_logins#export", as: :export_farmer_app_logins
+  get "bank-verifications", to: "bank_verifications#index", as: :bank_verifications
+  get "bank-verifications/export", to: "bank_verifications#export", as: :export_bank_verifications
 
   # Login Detail by App -- who signed in from the Jeevika Jankar mobile app.
   get "app-login-detail", to: "app_user_logins#index", as: :app_user_logins
