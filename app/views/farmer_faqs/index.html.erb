@@ -8,15 +8,21 @@
   </section>
   <%= render "shared/farmer_feed_filter", state_filter: @state_filter, path: farmer_faqs_path %>
   <section class="module-card">
-    <h2>Publish FAQ</h2>
-    <%= form_with model: @record, url: farmer_faqs_path, local: true, html: { class: "farmer-form" } do |form| %>
+    <h2><%= @record.persisted? ? "Edit FAQ" : "Publish FAQ" %></h2>
+    <% if @record.persisted? %>
+      <p><%= link_to "Cancel edit", farmer_faqs_path, class: "list-btn" %></p>
+    <% end %>
+    <%= form_with model: @record,
+                  url: @record.persisted? ? farmer_faq_path(@record) : farmer_faqs_path,
+                  method: @record.persisted? ? :patch : :post,
+                  local: true, html: { class: "farmer-form" } do |form| %>
       <%= render "shared/farmer_feed_errors", record: @record %>
       <div class="farmer-form-grid">
         <label class="farmer-field span-12"><span>Question *</span><%= form.text_field :title, required: true, maxlength: 300 %></label>
         <label class="farmer-field span-12"><span>Answer *</span><%= form.text_area :answer, required: true, rows: 5, maxlength: 10000 %></label>
         <%= render "shared/farmer_feed_common", form: form, state_options: broadcast_state_options, record: @record %>
       </div>
-      <div class="farmer-form-actions"><%= form.submit "Publish FAQ", class: "list-btn active" %></div>
+      <div class="farmer-form-actions"><%= form.submit @record.persisted? ? "Save Changes" : "Publish FAQ", class: "list-btn active" %></div>
     <% end %>
   </section>
   <section class="module-card">
@@ -26,7 +32,7 @@
       <article class="farmer-form-section">
         <h3><%= item.title %></h3><%= simple_format(item.answer) %>
         <p><%= item.state_label %> · <%= item.status %> · <%= farmer_login_time(item.published_at) %></p>
-        <%= render "shared/farmer_feed_actions", item: item, toggle_path: toggle_status_farmer_faq_path(item), delete_path: farmer_faq_path(item) %>
+        <%= render "shared/farmer_feed_actions", item: item, edit_path: edit_farmer_faq_path(item), toggle_path: toggle_status_farmer_faq_path(item), delete_path: farmer_faq_path(item) %>
       </article>
     <% end %>
     <%= render "shared/farmer_feed_pager", page: @page, total_pages: @total_pages, path: farmer_faqs_path, state_filter: @state_filter %>

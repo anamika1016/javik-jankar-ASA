@@ -1,4 +1,5 @@
 <div class="farmer-feed-actions">
+  <%= link_to "Edit", edit_path, class: "list-btn edit" %>
   <%= button_to item.active? ? "Deactivate" : "Activate", toggle_path, method: :patch,
         form: { data: { turbo: false } }, class: "list-btn #{item.active? ? 'deactive' : 'active'}" %>
   <%= button_to "Delete", delete_path, method: :delete,

@@ -12,15 +12,7 @@ module FarmerBroadcastAdmin
   end
 
   def index
-    @state_filter = params[:state].to_s.strip
-    @page = [params[:page].to_i, 1].max
-
-    scope = broadcast_model.newest_first
-    scope = scope.where(state_id: @state_filter == "all" ? nil : @state_filter) if @state_filter.present?
-
-    @total_count = scope.count
-    @total_pages = [(@total_count / PER_PAGE.to_f).ceil, 1].max
-    @records = scope.offset((@page - 1) * PER_PAGE).limit(PER_PAGE).to_a
+    load_index_page
     @record = broadcast_model.new
   end
 
@@ -34,12 +26,40 @@ module FarmerBroadcastAdmin
     if @upload_errors.empty? && @record.save
       redirect_to broadcast_index_path, notice: "#{broadcast_label} published."
     else
-      @state_filter = ""
-      @page = 1
-      scope = broadcast_model.newest_first
-      @total_count = scope.count
-      @total_pages = [(@total_count / PER_PAGE.to_f).ceil, 1].max
-      @records = scope.limit(PER_PAGE).to_a
+      load_index_page(state_filter: "", page: 1)
+      render :index, status: :unprocessable_entity
+    end
+  end
+
+  # Editing reuses the publish form on the index page: the list is loaded the
+  # same way and the form simply finds a saved record in @record.
+  def edit
+    load_index_page
+    @record = broadcast_model.find(params[:id])
+    render :index
+  end
+
+  def update
+    @upload_errors = []
+    @record = broadcast_model.find(params[:id])
+    attributes = build_attributes
+      # An edit is not a re-publish. It must not reset the Active/Inactive
+      # state the list toggles, nor take authorship from whoever published it.
+      .except(:status, :created_by)
+      # A file field left empty means "keep the file already published".
+      # store_upload returns nil when nothing was chosen, and writing that back
+      # would wipe the video or thumbnail farmers are already watching.
+      .reject { |key, value| value.nil? && upload_attribute_keys.include?(key) }
+    # Same for the date: parse_published_at answers "now" for a blank field,
+    # which on an edit would move an old post to the top of the farmer's feed.
+    attributes = attributes.except(:published_at) if published_at_param.blank?
+
+    @upload_errors.each { |message| @record.errors.add(:base, message) }
+
+    if @upload_errors.empty? && @record.update(attributes)
+      redirect_to broadcast_index_path, notice: "#{broadcast_label} updated."
+    else
+      load_index_page(state_filter: "", page: 1)
       render :index, status: :unprocessable_entity
     end
   end
@@ -56,6 +76,22 @@ module FarmerBroadcastAdmin
   end
 
   private
+
+  def load_index_page(state_filter: nil, page: nil)
+    @state_filter = state_filter || params[:state].to_s.strip
+    @page = page || [params[:page].to_i, 1].max
+
+    scope = broadcast_model.newest_first
+    scope = scope.where(state_id: @state_filter == "all" ? nil : @state_filter) if @state_filter.present?
+
+    @total_count = scope.count
+    @total_pages = [(@total_count / PER_PAGE.to_f).ceil, 1].max
+    @records = scope.offset((@page - 1) * PER_PAGE).limit(PER_PAGE).to_a
+  end
+
+  # Attributes whose value comes from a file upload. On an edit a blank file
+  # field leaves these nil, which means "unchanged", not "remove".
+  def upload_attribute_keys = []
 
   # "all" in the form means every state, which is stored as no state at all.
   def selected_state_id
@@ -75,8 +111,10 @@ module FarmerBroadcastAdmin
     }
   end
 
+  def published_at_param = params.dig(record_param_key, :published_at).to_s.strip
+
   def parse_published_at
-    raw = params.dig(record_param_key, :published_at).to_s.strip
+    raw = published_at_param
     return Time.current if raw.blank?
 
     Time.zone.parse(raw) || Time.current

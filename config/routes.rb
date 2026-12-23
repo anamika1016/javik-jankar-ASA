@@ -1,7 +1,7 @@
 Rails.application.routes.draw do
   resources :training_edit_approvals, only: %i[index show update]
   get "farmer360", to: "farmer360#index", as: :farmer360
-  resources :farmer_faqs, path: "farmer-faqs", only: [:index, :create, :destroy] do
+  resources :farmer_faqs, path: "farmer-faqs", only: [:index, :create, :edit, :update, :destroy] do
     patch :toggle_status, on: :member
   end
   resources :farmer_chatrooms, path: "farmer-chatrooms", only: [:index, :show, :update] do
@@ -18,10 +18,10 @@ Rails.application.routes.draw do
   get "app-login-detail/export", to: "app_user_logins#export", as: :export_app_user_logins
 
   # Farmer feed: published from the web, read by the Android app.
-  resources :farmer_news, path: "farmer-news", only: [:index, :create, :destroy] do
+  resources :farmer_news, path: "farmer-news", only: [:index, :create, :edit, :update, :destroy] do
     patch :toggle_status, on: :member
   end
-  resources :farmer_videos, path: "farmer-videos", only: [:index, :create, :destroy] do
+  resources :farmer_videos, path: "farmer-videos", only: [:index, :create, :edit, :update, :destroy] do
     patch :toggle_status, on: :member
   end
   # Uploaded training evidence is stored under public/uploads/module_records.

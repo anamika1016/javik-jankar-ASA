@@ -18,4 +18,6 @@ class FarmerVideosController < ApplicationController
       duration_label: params.dig(record_param_key, :duration_label).to_s.strip.presence
     )
   end
+
+  def upload_attribute_keys = %i[video_path thumbnail_path]
 end

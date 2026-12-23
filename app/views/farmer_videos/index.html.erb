@@ -12,9 +12,16 @@
   <%= render "shared/farmer_feed_filter", state_filter: @state_filter, path: farmer_videos_path %>
 
   <section class="module-card">
-    <div class="module-card-header"><h2>Publish Video</h2></div>
-    <%= form_with model: @record, url: farmer_videos_path, scope: :farmer_video,
-                  method: :post, local: true, data: { turbo: false },
+    <div class="module-card-header">
+      <h2><%= @record.persisted? ? "Edit Video" : "Publish Video" %></h2>
+      <% if @record.persisted? %>
+        <%= link_to "Cancel edit", farmer_videos_path, class: "list-btn" %>
+      <% end %>
+    </div>
+    <%= form_with model: @record,
+                  url: @record.persisted? ? farmer_video_path(@record) : farmer_videos_path,
+                  scope: :farmer_video,
+                  method: @record.persisted? ? :patch : :post, local: true, data: { turbo: false },
                   html: { class: "farmer-form", multipart: true } do |form| %>
       <%= render "shared/farmer_feed_errors", record: @record %>
 
@@ -56,19 +63,19 @@
             <span>Or Upload Video File</span>
             <%= form.file_field :video, accept: "video/*" %>
             <small class="farmer-field-hint">
-              <%= FarmerBroadcastAdmin::VIDEO_EXTENSIONS.join(", ") %>
+              <%= FarmerBroadcastAdmin::VIDEO_EXTENSIONS.join(", ") %><%= " — leave empty to keep the current file." if @record.persisted? && @record.video_path.present? %>
             </small>
           </label>
           <label class="farmer-field span-6">
             <span>Thumbnail Image</span>
             <%= form.file_field :thumbnail, accept: "image/*" %>
-            <small class="farmer-field-hint">Shown as the tile before the video plays.</small>
+            <small class="farmer-field-hint">Shown as the tile before the video plays.<%= " Leave empty to keep the current one." if @record.persisted? && @record.thumbnail_path.present? %></small>
           </label>
         </div>
       </div>
 
       <div class="farmer-form-actions">
-        <button type="submit" class="list-btn active">Publish Video</button>
+        <button type="submit" class="list-btn active"><%= @record.persisted? ? "Save Changes" : "Publish Video" %></button>
       </div>
     <% end %>
   </section>
@@ -124,7 +131,7 @@
                 <td><%= farmer_login_time(video.published_at) %></td>
                 <td><%= render "shared/farmer_feed_push", item: video %></td>
                 <td><span class="status-pill <%= video.active? ? "active" : "inactive" %>"><%= video.status %></span></td>
-                <td><%= render "shared/farmer_feed_actions", item: video,
+                <td><%= render "shared/farmer_feed_actions", item: video, edit_path: edit_farmer_video_path(video),
                           toggle_path: toggle_status_farmer_video_path(video),
                           delete_path: farmer_video_path(video) %></td>
               </tr>

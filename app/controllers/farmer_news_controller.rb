@@ -16,4 +16,6 @@ class FarmerNewsController < ApplicationController
       image_path: store_upload(params.dig(record_param_key, :image), IMAGE_EXTENSIONS)
     )
   end
+
+  def upload_attribute_keys = %i[image_path]
 end
