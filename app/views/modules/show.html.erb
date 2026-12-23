@@ -963,6 +963,33 @@
       <% end %>
     </section>
 
+  <% elsif @slug == "bill-process-deadline" %>
+    <% deadline_setting = bill_process_deadline_setting %>
+    <section class="module-card">
+      <div class="module-card-header">
+        <h2>Bill Process Deadline</h2>
+      </div>
+      <p>
+        Abhi kisi mahine ka bill agle mahine ki <strong><%= bill_process_deadline_day %> tarikh</strong> tak ban sakta hai
+        (jaise December ka bill <%= bill_process_deadline_day %> January tak).
+      </p>
+      <% if deadline_setting %>
+        <p class="field-hint">Last changed <%= deadline_setting.updated_at.in_time_zone.strftime("%d/%m/%Y %I:%M %p") %><%= " by #{deadline_setting.updated_by}" if deadline_setting.updated_by.present? %>.</p>
+      <% end %>
+      <%= form_with url: records_module_path(@slug), method: :post, html: { class: "module-entry-form" } do %>
+        <div class="module-form-grid user-registration-grid">
+          <label>
+            <span>Deadline Day <em>*</em></span>
+            <input name="module_record[deadline_day]" type="number" min="1" max="28" step="1" value="<%= bill_process_deadline_day %>" required>
+            <small class="field-hint">1 se 28 ke beech. Jaise 3 = December ka bill 3 January tak.</small>
+          </label>
+        </div>
+        <div class="form-actions">
+          <button type="submit" class="btn btn-primary">Save Deadline</button>
+        </div>
+      <% end %>
+    </section>
+
   <% elsif @slug == "jeevika-jankar-bill-process" %>
     <% form_url = @record.present? ? module_record_path(@slug, @record) : records_module_path(@slug) %>
     <% form_method = @record.present? ? :patch : :post %>
@@ -975,7 +1002,8 @@
       data-saved-items="<%= json_escape(@jeevika_jankar_saved_items.to_json) %>"
       data-existing-bills="<%= json_escape(@jeevika_jankar_existing_bills.to_json) %>"
       data-achievement-keys="<%= json_escape((@jeevika_jankar_achievement_keys || []).to_json) %>"
-      data-achievement-keys-loaded="<%= @jeevika_jankar_achievement_keys_loaded ? "true" : "false" %>">
+      data-achievement-keys-loaded="<%= @jeevika_jankar_achievement_keys_loaded ? "true" : "false" %>"
+      <% if @record.blank? %>data-bill-deadline-day="<%= bill_process_deadline_day %>" data-bill-today="<%= Date.current.iso8601 %>" data-bill-rebill-months="<%= json_escape(jeevika_bill_rebill_months.to_json) %>"<% end %>>
       <%= form_with url: form_url, method: form_method, html: { class: "module-entry-form" } do %>
         <div class="module-form-grid user-registration-grid">
           <label>

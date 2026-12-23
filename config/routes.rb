@@ -79,6 +79,9 @@ Rails.application.routes.draw do
       post "farmer/chatrooms/:id/messages", to: "farmer_support#reply"
       get "farmer/chatrooms/:id/messages", to: "farmer_support#show"
       get "farmer/chatrooms/:id/messages/:message_id/attachments/:attachment_id", to: "farmer_support#attachment", as: :farmer_chat_attachment
+      # Bank account verification through Zoop (farmer or staff token).
+      post "farmer/bank/verify", to: "bank_verifications#create"
+      post "bank/verify", to: "bank_verifications#create"
       # Push registration for the farmer app.
       post "farmer/devices", to: "farmer_devices#create"
       delete "farmer/devices", to: "farmer_devices#destroy"

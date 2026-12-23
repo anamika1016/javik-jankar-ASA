@@ -1,0 +1,69 @@
+# Bank Account Verification API (Zoop)
+
+Verifies a bank account and returns the name the bank holds for it. The
+server calls Zoop; the app never sees the Zoop keys.
+
+## Request
+
+```
+POST https://jj.asaindia.org/api/v1/farmer/bank/verify
+Authorization: Bearer <token>
+Content-Type: application/json
+```
+
+`/api/v1/bank/verify` is the same endpoint. The token can be a farmer token
+(from `/api/v1/farmer/login/otp/verify`) or a Jeevika Jankar / staff token.
+
+```json
+{
+  "account_number": "123456789012",
+  "ifsc": "SBIN0001234",
+  "consent": true
+}
+```
+
+- `account_number`: 9-18 digits
+- `ifsc`: 11 characters, e.g. `SBIN0001234` (lower case is accepted)
+- `consent`: `true`, `"Y"` or `"yes"` once the account holder ticks consent
+
+Bank name and relation are not sent to Zoop; keep them in the app.
+
+## Responses
+
+Verified (HTTP 200):
+
+```json
+{
+  "success": true,
+  "verified": true,
+  "account_holder_name": "RAM KUMAR",
+  "verification_status": "VERIFIED",
+  "bank_ref_no": "065XXXXXXXXX",
+  "account_number": "123456789012",
+  "ifsc": "SBIN0001234",
+  "message": "Bank account verified.",
+  "task_id": "f26eb21e-..."
+}
+```
+
+Not verified by the bank (HTTP 200): `"verified": false`,
+`account_holder_name` is null and `message` gives the bank's reason.
+
+Errors (`success: false`, `error` code, `message` to show):
+
+| HTTP | error | When |
+|------|-------|------|
+| 401 | `missing_token` / `invalid_token` | No or expired login |
+| 422 | `consent_required` | Consent not given |
+| 422 | `invalid_account_number` / `invalid_ifsc` | Bad format; Zoop is not called |
+| 429 | `daily_limit_reached` | 10 verifications per login per day used up |
+| 502 | `verification_failed` | Zoop could not be reached or refused the server |
+| 503 | `not_configured` | Zoop keys not set on the server |
+
+Each call to Zoop is billed, so verify once when the user taps
+**Verify bank account**, not on every keystroke.
+
+## Server setup
+
+Set in `.env.production` and restart: `ZOOP_APP_ID`, `ZOOP_API_KEY`
+(optional `ZOOP_BAV_URL`, default `https://live.zoop.one/api/v1/in/financial/bav/lite`).

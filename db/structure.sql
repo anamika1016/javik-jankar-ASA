@@ -672,6 +672,39 @@ ALTER SEQUENCE public.afls_id_seq OWNED BY public.afls.id;
 
 
 --
+-- Name: app_settings; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.app_settings (
+    id bigint NOT NULL,
+    key character varying NOT NULL,
+    value text,
+    updated_by character varying,
+    created_at timestamp(6) without time zone NOT NULL,
+    updated_at timestamp(6) without time zone NOT NULL
+);
+
+
+--
+-- Name: app_settings_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.app_settings_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
+-- Name: app_settings_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+--
+
+ALTER SEQUENCE public.app_settings_id_seq OWNED BY public.app_settings.id;
+
+
+--
 -- Name: app_user_logins; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -4732,6 +4765,13 @@ ALTER TABLE ONLY public.afls ALTER COLUMN id SET DEFAULT nextval('public.afls_id
 
 
 --
+-- Name: app_settings id; Type: DEFAULT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.app_settings ALTER COLUMN id SET DEFAULT nextval('public.app_settings_id_seq'::regclass);
+
+
+--
 -- Name: app_user_logins id; Type: DEFAULT; Schema: public; Owner: -
 --
 
@@ -4943,6 +4983,14 @@ ALTER TABLE ONLY public.active_storage_variant_records
 
 ALTER TABLE ONLY public.afls
     ADD CONSTRAINT afls_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: app_settings app_settings_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.app_settings
+    ADD CONSTRAINT app_settings_pkey PRIMARY KEY (id);
 
 
 --
@@ -6041,6 +6089,13 @@ CREATE INDEX index_afls_on_updated_at ON public.afls USING btree (updated_at DES
 --
 
 CREATE INDEX index_afls_on_village_id ON public.afls USING btree (village_id);
+
+
+--
+-- Name: index_app_settings_on_key; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX index_app_settings_on_key ON public.app_settings USING btree (key);
 
 
 --
@@ -11821,6 +11876,7 @@ ALTER TABLE ONLY public.jj_quiz_answers
 SET search_path TO "$user", public;
 
 INSERT INTO "schema_migrations" (version) VALUES
+('20261223120000'),
 ('20261222150000'),
 ('20261222140000'),
 ('20261222130000'),
