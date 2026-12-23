@@ -9,12 +9,6 @@ class BillProcessDeadlineTest < ActiveSupport::TestCase
     @controller.define_singleton_method(:record_source_slug) { "jeevika-jankar-bill-process" }
   end
 
-  # Newest first, as the master is read.
-  def deadlines(*entries)
-    records = entries.map { |day, status| ModuleRecord.new(data: { "deadline_day" => day.to_s, "status" => status }) }
-    @controller.define_singleton_method(:bill_process_deadline_entries) { records }
-  end
-
   def errors_on(today, data)
     travel_to(today) { @controller.send(:jeevika_bill_deadline_error_messages, data) }
   end
@@ -36,10 +30,15 @@ class BillProcessDeadlineTest < ActiveSupport::TestCase
     refute_empty errors_on(Date.new(2027, 4, 4), march)
   end
 
-  test "the latest active master entry sets the day" do
-    deadlines([5, "Inactive"], [10, "Active"], [20, "Active"])
+  test "the day saved on the Bill Process Deadline page is used" do
+    AppSetting.store!("bill_process_deadline_day", "10")
     assert_empty errors_on(Date.new(2027, 1, 10), december)
     refute_empty errors_on(Date.new(2027, 1, 11), december)
+  end
+
+  test "an unusable saved day falls back to 3" do
+    AppSetting.store!("bill_process_deadline_day", "40")
+    assert_equal 3, @controller.send(:bill_process_deadline_day)
   end
 
   test "a re-bill after a returned bill is not held to the deadline" do

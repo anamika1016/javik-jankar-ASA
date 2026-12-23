@@ -963,6 +963,33 @@
       <% end %>
     </section>
 
+  <% elsif @slug == "bill-process-deadline" %>
+    <% deadline_setting = bill_process_deadline_setting %>
+    <section class="module-card">
+      <div class="module-card-header">
+        <h2>Bill Process Deadline</h2>
+      </div>
+      <p>
+        Abhi kisi mahine ka bill agle mahine ki <strong><%= bill_process_deadline_day %> tarikh</strong> tak ban sakta hai
+        (jaise December ka bill <%= bill_process_deadline_day %> January tak).
+      </p>
+      <% if deadline_setting %>
+        <p class="field-hint">Last changed <%= deadline_setting.updated_at.in_time_zone.strftime("%d/%m/%Y %I:%M %p") %><%= " by #{deadline_setting.updated_by}" if deadline_setting.updated_by.present? %>.</p>
+      <% end %>
+      <%= form_with url: records_module_path(@slug), method: :post, html: { class: "module-entry-form" } do %>
+        <div class="module-form-grid user-registration-grid">
+          <label>
+            <span>Deadline Day <em>*</em></span>
+            <input name="module_record[deadline_day]" type="number" min="1" max="28" step="1" value="<%= bill_process_deadline_day %>" required>
+            <small class="field-hint">1 se 28 ke beech. Jaise 3 = December ka bill 3 January tak.</small>
+          </label>
+        </div>
+        <div class="form-actions">
+          <button type="submit" class="btn btn-primary">Save Deadline</button>
+        </div>
+      <% end %>
+    </section>
+
   <% elsif @slug == "jeevika-jankar-bill-process" %>
     <% form_url = @record.present? ? module_record_path(@slug, @record) : records_module_path(@slug) %>
     <% form_method = @record.present? ? :patch : :post %>
@@ -2732,14 +2759,6 @@
                   </label>
                 </div>
               </div>
-              <% next %>
-            <% end %>
-            <% if @slug == "bill-process-deadline" && field == "Deadline Day" %>
-              <label>
-                <span><%= field_label %> <em>*</em></span>
-                <input name="module_record[<%= field_key %>]" type="number" min="1" max="28" step="1" placeholder="Jaise 3" value="<%= field_value.presence || (@record.blank? ? bill_process_deadline_day : nil) %>" required>
-                <small class="field-hint">Kisi mahine ka bill agle mahine ki is tarikh tak hi ban sakega. Jaise 3 = December ka bill 3 January tak.</small>
-              </label>
               <% next %>
             <% end %>
             <%# Status (Active / Inactive) is a small switch beside Save, not a full-width field. %>

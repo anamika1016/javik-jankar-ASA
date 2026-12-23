@@ -54,7 +54,7 @@ class ModulesController < ApplicationController
                 :jeevika_bill_approval_history, :jeevika_bill_current_approval_history, :jeevika_bill_step_history, :jeevika_bill_final_approval_recorded?, :jeevika_bill_current_approver?,
                 :jeevika_bill_approval_steps, :jeevika_bill_summary,
                 :jeevika_bill_attachment_rows, :jeevika_bill_other_activity_uploads, :jeevika_bill_training_uploads, :jeevika_jankar_display_name,
-                :jeevika_jankar_vrp_label, :jeevika_bill_time_slot_rows, :bill_process_deadline_day, :jeevika_bill_rebill_months, :jeevika_bill_item_working_period, :jeevika_bill_working_period,
+                :jeevika_jankar_vrp_label, :jeevika_bill_time_slot_rows, :bill_process_deadline_day, :jeevika_bill_rebill_months, :bill_process_deadline_setting, :jeevika_bill_item_working_period, :jeevika_bill_working_period,
                 :jeevika_bill_block_name,
                 :jeevika_bill_description_rows, :jeevika_bill_bank_rows,
                 :jeevika_bill_prepared_by, :jeevika_bill_approved_by_rows,
@@ -85,6 +85,7 @@ class ModulesController < ApplicationController
   OTHER_TARGET_MODULE_SLUGS = ["seed-distribution-target", "papl360-target", "other-target", "other-target-with-farmer"].freeze
   # Which saved list a bill's daily worksheet lines are read from, first match wins.
   BILL_PROCESS_DEADLINE_SLUG = "bill-process-deadline".freeze
+  BILL_PROCESS_DEADLINE_SETTING = "bill_process_deadline_day".freeze
   # A month's bill can be made until this day of the next month unless the
   # Bill Process Deadline master says otherwise.
   DEFAULT_BILL_PROCESS_DEADLINE_DAY = 3
@@ -590,7 +591,7 @@ class ModulesController < ApplicationController
       title: "Bill Process Deadline",
       group: "Jeevika Jankar Bill",
       purpose: "Kisi mahine ka bill agle mahine ki kis tarikh tak ban sakta hai, wo din set karne ke liye.",
-      fields: ["Deadline Day", "Status"]
+      fields: ["Deadline Day"]
     },
     "jeevika-jankar-bill-list" => {
       title: "Jeevika Jankar Bill List",
@@ -1535,6 +1536,11 @@ class ModulesController < ApplicationController
 
     if record_source_slug == "approval-master" && approval_channel_params?
       create_approval_channel
+      return
+    end
+
+    if record_source_slug == BILL_PROCESS_DEADLINE_SLUG
+      save_bill_process_deadline
       return
     end
 
@@ -15948,24 +15954,36 @@ class ModulesController < ApplicationController
   end
 
   # The day of the next month until which a month's bill can be made: the
-  # latest active Bill Process Deadline entry, else 3.
+  # day saved on the Bill Process Deadline page, else 3.
   def bill_process_deadline_day
     return @bill_process_deadline_day if defined?(@bill_process_deadline_day)
 
-    entry = bill_process_deadline_entries
-      .find { |record| record.data["status"].blank? || record.data["status"].to_s.strip.casecmp("active").zero? }
-    day = entry&.data&.[]("deadline_day").to_s.strip
+    day = AppSetting.value_for(BILL_PROCESS_DEADLINE_SETTING).to_s.strip
     @bill_process_deadline_day = day.match?(/\A\d+\z/) && day.to_i.between?(1, 28) ? day.to_i : DEFAULT_BILL_PROCESS_DEADLINE_DAY
   rescue StandardError => e
     Rails.logger.warn("Bill process deadline read failed: #{e.class}: #{e.message}")
     @bill_process_deadline_day = DEFAULT_BILL_PROCESS_DEADLINE_DAY
   end
 
-  # Bill Process Deadline entries, newest first.
-  def bill_process_deadline_entries
-    return [] unless model_ready?(:ModuleEntry)
+  # Saves the Bill Process Deadline day. It is kept in app_settings rather
+  # than module storage, which needs every new module registered in the
+  # database first.
+  def save_bill_process_deadline
+    errors = bill_process_deadline_error_messages(normalized_module_data)
+    if errors.any?
+      flash.now[:alert] = errors.to_sentence
+      render :show, status: :unprocessable_entity
+      return
+    end
 
-    ModuleMirror.read_scope(BILL_PROCESS_DEADLINE_SLUG).order(updated_at: :desc, id: :desc).to_a
+    updated_by = [current_app_user&.dig("name"), current_app_user&.dig("username")].map { |value| value.to_s.strip }.find(&:present?)
+    AppSetting.store!(BILL_PROCESS_DEADLINE_SETTING, normalized_module_data["deadline_day"].to_s.strip.to_i, updated_by: updated_by)
+    redirect_to module_path(BILL_PROCESS_DEADLINE_SLUG), notice: "Bill Process Deadline saved successfully."
+  end
+
+  # The saved deadline setting row, for the page's last-changed line.
+  def bill_process_deadline_setting
+    AppSetting.ready? ? AppSetting.find_by(key: BILL_PROCESS_DEADLINE_SETTING) : nil
   end
 
   # Last date a bill for this month can be made: the deadline day of the
