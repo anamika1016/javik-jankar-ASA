@@ -419,8 +419,10 @@ module ApplicationHelper
         ["Bank Verifications", :route, :bank_verifications_path],
         ["Farmer News", :route, :farmer_news_index_path],
         ["Farmer Videos", :route, :farmer_videos_path],
+        ["Video Views", :route, :farmer_video_views_path],
         ["Farmer FAQ", :route, :farmer_faqs_path],
-        ["Farmer Chatroom", :route, :farmer_chatrooms_path]
+        ["Farmer Chatroom", :route, :farmer_chatrooms_path],
+        ["Farmer Comments", :route, :farmer_comments_path]
       ]
     },
   ].freeze

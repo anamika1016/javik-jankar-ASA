@@ -1043,6 +1043,84 @@ ALTER SEQUENCE public.farmer_chatrooms_id_seq OWNED BY public.farmer_chatrooms.i
 
 
 --
+-- Name: farmer_comment_blocks; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.farmer_comment_blocks (
+    id bigint NOT NULL,
+    farmer_app_login_id bigint NOT NULL,
+    blocked_by character varying,
+    reason character varying,
+    created_at timestamp(6) without time zone NOT NULL,
+    updated_at timestamp(6) without time zone NOT NULL
+);
+
+
+--
+-- Name: farmer_comment_blocks_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.farmer_comment_blocks_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
+-- Name: farmer_comment_blocks_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+--
+
+ALTER SEQUENCE public.farmer_comment_blocks_id_seq OWNED BY public.farmer_comment_blocks.id;
+
+
+--
+-- Name: farmer_comments; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.farmer_comments (
+    id bigint NOT NULL,
+    farmer_app_login_id bigint,
+    thread_farmer_app_login_id bigint,
+    parent_id bigint,
+    author_type character varying NOT NULL,
+    author_name character varying NOT NULL,
+    author_user_id character varying,
+    context_type character varying,
+    context_id bigint,
+    context_title character varying,
+    body text DEFAULT ''::text NOT NULL,
+    visibility character varying DEFAULT 'private'::character varying NOT NULL,
+    published_at timestamp(6) without time zone,
+    published_by character varying,
+    deleted_at timestamp(6) without time zone,
+    deleted_by character varying,
+    created_at timestamp(6) without time zone NOT NULL,
+    updated_at timestamp(6) without time zone NOT NULL
+);
+
+
+--
+-- Name: farmer_comments_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.farmer_comments_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
+-- Name: farmer_comments_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+--
+
+ALTER SEQUENCE public.farmer_comments_id_seq OWNED BY public.farmer_comments.id;
+
+
+--
 -- Name: farmer_devices; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -1264,6 +1342,48 @@ CREATE SEQUENCE public.farmer_push_messages_id_seq
 --
 
 ALTER SEQUENCE public.farmer_push_messages_id_seq OWNED BY public.farmer_push_messages.id;
+
+
+--
+-- Name: farmer_video_views; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.farmer_video_views (
+    id bigint NOT NULL,
+    farmer_app_login_id bigint NOT NULL,
+    farmer_video_id bigint NOT NULL,
+    session_id character varying NOT NULL,
+    started_at timestamp(6) without time zone NOT NULL,
+    last_seen_at timestamp(6) without time zone NOT NULL,
+    watched_seconds integer DEFAULT 0 NOT NULL,
+    max_position_seconds integer DEFAULT 0 NOT NULL,
+    duration_seconds integer,
+    completed boolean DEFAULT false NOT NULL,
+    device character varying,
+    app_version character varying,
+    ip character varying,
+    created_at timestamp(6) without time zone NOT NULL,
+    updated_at timestamp(6) without time zone NOT NULL
+);
+
+
+--
+-- Name: farmer_video_views_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.farmer_video_views_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
+-- Name: farmer_video_views_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+--
+
+ALTER SEQUENCE public.farmer_video_views_id_seq OWNED BY public.farmer_video_views.id;
 
 
 --
@@ -4877,6 +4997,20 @@ ALTER TABLE ONLY public.farmer_chatrooms ALTER COLUMN id SET DEFAULT nextval('pu
 
 
 --
+-- Name: farmer_comment_blocks id; Type: DEFAULT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.farmer_comment_blocks ALTER COLUMN id SET DEFAULT nextval('public.farmer_comment_blocks_id_seq'::regclass);
+
+
+--
+-- Name: farmer_comments id; Type: DEFAULT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.farmer_comments ALTER COLUMN id SET DEFAULT nextval('public.farmer_comments_id_seq'::regclass);
+
+
+--
 -- Name: farmer_devices id; Type: DEFAULT; Schema: public; Owner: -
 --
 
@@ -4916,6 +5050,13 @@ ALTER TABLE ONLY public.farmer_news ALTER COLUMN id SET DEFAULT nextval('public.
 --
 
 ALTER TABLE ONLY public.farmer_push_messages ALTER COLUMN id SET DEFAULT nextval('public.farmer_push_messages_id_seq'::regclass);
+
+
+--
+-- Name: farmer_video_views id; Type: DEFAULT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.farmer_video_views ALTER COLUMN id SET DEFAULT nextval('public.farmer_video_views_id_seq'::regclass);
 
 
 --
@@ -5122,6 +5263,22 @@ ALTER TABLE ONLY public.farmer_chatrooms
 
 
 --
+-- Name: farmer_comment_blocks farmer_comment_blocks_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.farmer_comment_blocks
+    ADD CONSTRAINT farmer_comment_blocks_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: farmer_comments farmer_comments_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.farmer_comments
+    ADD CONSTRAINT farmer_comments_pkey PRIMARY KEY (id);
+
+
+--
 -- Name: farmer_devices farmer_devices_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -5167,6 +5324,14 @@ ALTER TABLE ONLY public.farmer_news
 
 ALTER TABLE ONLY public.farmer_push_messages
     ADD CONSTRAINT farmer_push_messages_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: farmer_video_views farmer_video_views_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.farmer_video_views
+    ADD CONSTRAINT farmer_video_views_pkey PRIMARY KEY (id);
 
 
 --
@@ -6373,6 +6538,48 @@ CREATE UNIQUE INDEX index_farmer_chatrooms_on_unique_farmer ON public.farmer_cha
 
 
 --
+-- Name: index_farmer_comment_blocks_on_farmer_app_login_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX index_farmer_comment_blocks_on_farmer_app_login_id ON public.farmer_comment_blocks USING btree (farmer_app_login_id);
+
+
+--
+-- Name: index_farmer_comments_on_context; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX index_farmer_comments_on_context ON public.farmer_comments USING btree (context_type, context_id, visibility);
+
+
+--
+-- Name: index_farmer_comments_on_created_at; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX index_farmer_comments_on_created_at ON public.farmer_comments USING btree (created_at);
+
+
+--
+-- Name: index_farmer_comments_on_farmer_app_login_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX index_farmer_comments_on_farmer_app_login_id ON public.farmer_comments USING btree (farmer_app_login_id);
+
+
+--
+-- Name: index_farmer_comments_on_parent_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX index_farmer_comments_on_parent_id ON public.farmer_comments USING btree (parent_id);
+
+
+--
+-- Name: index_farmer_comments_on_thread_farmer_app_login_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX index_farmer_comments_on_thread_farmer_app_login_id ON public.farmer_comments USING btree (thread_farmer_app_login_id);
+
+
+--
 -- Name: index_farmer_devices_on_login_and_seen; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -6454,6 +6661,27 @@ CREATE INDEX index_farmer_push_messages_on_created_at ON public.farmer_push_mess
 --
 
 CREATE INDEX index_farmer_push_messages_on_notifiable ON public.farmer_push_messages USING btree (notifiable_type, notifiable_id);
+
+
+--
+-- Name: index_farmer_video_views_on_farmer_and_session; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX index_farmer_video_views_on_farmer_and_session ON public.farmer_video_views USING btree (farmer_app_login_id, session_id);
+
+
+--
+-- Name: index_farmer_video_views_on_started_at; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX index_farmer_video_views_on_started_at ON public.farmer_video_views USING btree (started_at);
+
+
+--
+-- Name: index_farmer_video_views_on_video_and_started; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX index_farmer_video_views_on_video_and_started ON public.farmer_video_views USING btree (farmer_video_id, started_at);
 
 
 --
@@ -11961,6 +12189,8 @@ ALTER TABLE ONLY public.jj_quiz_answers
 SET search_path TO "$user", public;
 
 INSERT INTO "schema_migrations" (version) VALUES
+('20261224110000'),
+('20261224100000'),
 ('20261223130000'),
 ('20261223120000'),
 ('20261222150000'),

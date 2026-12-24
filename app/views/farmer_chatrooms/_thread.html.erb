@@ -7,13 +7,14 @@
 <div class="messenger-context"><span><%= room.source_type&.upcase || "QUESTION" %></span><strong><%= room.source_title.presence || room.subject %></strong><small>Conversation #<%= room.id %></small></div>
 <div class="messenger-thread-body"><%= render "messages", room: room, messages: @messages %></div>
 <% if room.status == "Open" %>
-  <%= form_with url: reply_farmer_chatroom_path(room), local: true, data: { turbo: false, action: "submit->farmer-chat#sendReply" }, html: { class: "messenger-composer", multipart: true } do |form| %>
+  <%= form_with url: reply_farmer_chatroom_path(room), local: true, data: { turbo: false, action: "submit->farmer-chat#sendReply", controller: "voice-recorder", voice_recorder_idle_label_value: "🎤", voice_recorder_recording_label_value: "⏹" }, html: { class: "messenger-composer", multipart: true } do |form| %>
     <div class="messenger-reply-to">Replying to <strong><%= name %></strong> · saved directly in their farmer app chat</div>
     <div class="messenger-compose-row">
-      <label class="messenger-attach" title="Attach photos or voice/audio"><span aria-hidden="true">＋</span><span class="messenger-sr-only">Attach photos or voice/audio files</span><%= form.file_field :attachments, multiple: true, accept: "image/jpeg,image/png,image/webp,image/gif,audio/*,.webm", data: { action: "change->farmer-chat#selectedFiles" } %></label>
+      <label class="messenger-attach" title="Attach photos or voice/audio"><span aria-hidden="true">＋</span><span class="messenger-sr-only">Attach photos or voice/audio files</span><%= form.file_field :attachments, multiple: true, accept: "image/jpeg,image/png,image/webp,image/gif,audio/*,.webm", data: { action: "change->farmer-chat#selectedFiles", voice_recorder_target: "input" } %></label>
+      <button type="button" class="messenger-attach" title="Record a voice note" data-voice-recorder-target="button" data-action="voice-recorder#toggle">🎤</button>
       <%= form.text_area :body, rows: 2, maxlength: 5000, placeholder: "Type a reply…", aria: { label: "Your reply to the farmer" } %>
       <button type="submit" class="messenger-send" aria-label="Send Reply"><span aria-hidden="true">➤</span><span>Send Reply</span></button>
     </div>
-    <div class="messenger-composer-footer"><small data-farmer-chat-target="fileNames">Photos &amp; voice notes · up to 5 files, 10 MB each</small><span data-farmer-chat-target="sendStatus" role="status"></span></div>
+    <div class="messenger-composer-footer"><small data-farmer-chat-target="fileNames">Photos &amp; voice notes · up to 5 files, 10 MB each</small><span data-farmer-chat-target="sendStatus" role="status"></span><small data-voice-recorder-target="status" role="status"></small></div>
   <% end %>
 <% else %><div class="messenger-closed"><strong>This conversation is closed.</strong> Reopen the chat above to send another reply.</div><% end %>

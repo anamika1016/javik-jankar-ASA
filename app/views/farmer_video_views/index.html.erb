@@ -1,0 +1,92 @@
+<% content_for :title, "Video Views" %>
+<% filters = { video_id: @video_id, from: @from, to: @to, q: @search } %>
+<% yes_no = ->(value) { tag.span(value ? "Yes" : "No", class: "fc-pill #{value ? 'is-public' : 'is-pending'}") } %>
+
+<section class="module-page fc-page">
+  <div class="module-hero">
+    <div>
+      <p class="vrp-eyebrow">Farmer 360</p>
+      <h1>Video Views</h1>
+      <p>Kis farmer ne kaunsa video kab, kitni baar aur kitne minute dekha.</p>
+    </div>
+    <div class="dashboard-actions">
+      <%= link_to "⬇ Export Excel", export_farmer_video_views_path(**filters, tab: @tab), class: "list-btn export" %>
+    </div>
+  </div>
+
+  <div class="vv-stats">
+    <div class="vv-stat"><span class="vv-stat-icon" aria-hidden="true">▶</span><div><strong><%= number_with_delimiter(@summary[:views]) %></strong><small>Total views</small></div></div>
+    <div class="vv-stat"><span class="vv-stat-icon" aria-hidden="true">👥</span><div><strong><%= number_with_delimiter(@summary[:farmers]) %></strong><small>Farmers</small></div></div>
+    <div class="vv-stat"><span class="vv-stat-icon" aria-hidden="true">⏱</span><div><strong><%= number_with_delimiter(@summary[:minutes]) %></strong><small>Minutes watched</small></div></div>
+    <div class="vv-stat"><span class="vv-stat-icon" aria-hidden="true">✓</span><div><strong><%= number_with_delimiter(@summary[:completed]) %></strong><small>Watched fully</small></div></div>
+  </div>
+
+  <%= form_with url: farmer_video_views_path, method: :get, local: true, data: { turbo: false }, html: { class: "vv-filters" } do %>
+    <%= hidden_field_tag :tab, @tab %>
+    <label><span>Video</span>
+      <select name="video_id"><option value="">All videos</option>
+        <% @videos_for_filter.each do |title, id| %><option value="<%= id %>" <%= "selected" if @video_id == id %>><%= title %></option><% end %>
+      </select>
+    </label>
+    <label><span>From</span><input type="date" name="from" value="<%= @from %>"></label>
+    <label><span>To</span><input type="date" name="to" value="<%= @to %>"></label>
+    <label class="vv-filter-search"><span>Search</span><input type="search" name="q" value="<%= @search %>" placeholder="Farmer, mobile, village, video"></label>
+    <div class="vv-filter-actions">
+      <button type="submit" class="fc-btn fc-btn-send">Apply</button>
+      <%= link_to "Clear", farmer_video_views_path(tab: @tab), class: "fc-btn fc-btn-ghost" %>
+    </div>
+  <% end %>
+
+  <div class="fc-toolbar">
+    <nav class="fc-tabs" aria-label="Report view">
+      <% [["videos", "Videos"], ["farmers", "Farmers"], ["views", "All views"]].each do |tab, label| %>
+        <%= link_to label, farmer_video_views_path(**filters, tab: tab), class: "fc-tab #{'is-active' if @tab == tab}", aria: { current: (@tab == tab ? "page" : nil) } %>
+      <% end %>
+    </nav>
+    <span class="fc-count"><%= pluralize(@total, "row") %></span>
+  </div>
+
+  <% if @page_rows.blank? %>
+    <div class="fc-empty"><span aria-hidden="true">🎬</span><strong>Abhi koi video view nahi</strong><p>App se video dekhe jaane par yahan dikhega.</p></div>
+  <% else %>
+    <div class="vv-card">
+      <div class="table-shell">
+        <table class="module-table compact-table vv-table">
+          <% if @tab == "videos" %>
+            <thead><tr><th>Video</th><th>Duration</th><th class="num">Views</th><th class="num">Farmers</th><th class="num">Total min</th><th class="num">Avg min / view</th><th class="num">Watched fully</th><th>Last watched</th><th></th></tr></thead>
+            <tbody>
+              <% @page_rows.each do |r| %>
+                <tr><td class="vv-strong"><%= r[:title] %></td><td><%= r[:duration].presence || "-" %></td><td class="num"><%= r[:views] %></td><td class="num"><%= r[:farmers] %></td><td class="num"><%= r[:minutes] %></td><td class="num"><%= r[:avg_minutes] %></td><td class="num"><%= r[:completed] %></td><td><%= time_text(r[:last_watched]) %></td>
+                  <td><%= link_to "Who watched →", farmer_video_views_path(**filters, video_id: r[:video_id], tab: "farmers"), class: "fc-btn fc-btn-ghost" %></td></tr>
+              <% end %>
+            </tbody>
+          <% elsif @tab == "farmers" %>
+            <thead><tr><th>Farmer</th><th>Village / State</th><th>Video</th><th class="num">Times watched</th><th class="num">Total min</th><th>Watched fully</th><th>First watched</th><th>Last watched</th></tr></thead>
+            <tbody>
+              <% @page_rows.each do |r| %>
+                <tr><td><span class="vv-strong"><%= r[:farmer].presence || "-" %></span><br><small class="vv-muted"><%= r[:mobile] %></small></td><td><%= [r[:village], r[:state]].compact_blank.join(", ").presence || "-" %></td><td><%= r[:title] %></td><td class="num"><%= r[:times] %></td><td class="num"><%= r[:minutes] %></td><td><%= yes_no.(r[:completed]) %></td><td><%= time_text(r[:first_watched]) %></td><td><%= time_text(r[:last_watched]) %></td></tr>
+              <% end %>
+            </tbody>
+          <% else %>
+            <thead><tr><th>Farmer</th><th>Video</th><th>Started</th><th>Last seen</th><th class="num">Minutes</th><th>Watched</th><th>Fully</th><th>Device</th></tr></thead>
+            <tbody>
+              <% @page_rows.each do |r| %>
+                <tr><td><span class="vv-strong"><%= r[:farmer].presence || "-" %></span><br><small class="vv-muted"><%= [r[:mobile], r[:village]].compact_blank.join(" · ") %></small></td><td><%= r[:title] %></td><td><%= time_text(r[:started_at]) %></td><td><%= time_text(r[:last_seen_at]) %></td><td class="num"><%= r[:minutes] %></td>
+                  <td><% if r[:percent] %><span class="vv-progress" role="img" aria-label="<%= r[:percent] %>% watched"><span style="width: <%= r[:percent] %>%"></span></span><small><%= r[:percent] %>%</small><% else %>-<% end %></td>
+                  <td><%= yes_no.(r[:completed]) %></td><td><small class="vv-muted"><%= r[:device].to_s.truncate(32) %></small></td></tr>
+              <% end %>
+            </tbody>
+          <% end %>
+        </table>
+      </div>
+    </div>
+    <% pages = [(@total / FarmerVideoViewsController::PER_PAGE.to_f).ceil, 1].max %>
+    <% if pages > 1 %>
+      <nav class="fc-pagination" aria-label="Pages">
+        <% if @page > 1 %><%= link_to "‹ Previous", farmer_video_views_path(**filters, tab: @tab, page: @page - 1), class: "fc-btn fc-btn-ghost" %><% end %>
+        <span>Page <%= @page %> of <%= pages %></span>
+        <% if @page < pages %><%= link_to "Next ›", farmer_video_views_path(**filters, tab: @tab, page: @page + 1), class: "fc-btn fc-btn-ghost" %><% end %>
+      </nav>
+    <% end %>
+  <% end %>
+</section>

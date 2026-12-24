@@ -12,6 +12,20 @@ Rails.application.routes.draw do
   end
   get "farmer-app-logins", to: "farmer_app_logins#index", as: :farmer_app_logins
   get "farmer-app-logins/export", to: "farmer_app_logins#export", as: :export_farmer_app_logins
+  resources :farmer_comments, path: "farmer-comments", only: [:index, :destroy] do
+    member do
+      patch :publish
+      patch :unpublish
+      post :reply
+      get :voice
+    end
+    collection do
+      post :block
+      post :unblock
+    end
+  end
+  get "video-views", to: "farmer_video_views#index", as: :farmer_video_views
+  get "video-views/export", to: "farmer_video_views#export", as: :export_farmer_video_views
   get "bank-verifications", to: "bank_verifications#index", as: :bank_verifications
   get "bank-verifications/export", to: "bank_verifications#export", as: :export_bank_verifications
 
@@ -71,6 +85,8 @@ Rails.application.routes.draw do
       get "farmer/me", to: "farmer_sessions#profile"
       get "farmer/news", to: "farmer_feed#news"
       get "farmer/videos", to: "farmer_feed#videos"
+      # Video watching progress (who watched, when, how long, how far).
+      post "farmer/videos/:video_id/views", to: "farmer_video_views#create"
       get "farmer/faqs", to: "farmer_support#faqs"
       post "farmer/faqs/:faq_id/questions", to: "farmer_support#create"
       post "farmer/videos/:video_id/questions", to: "farmer_support#create"
@@ -81,6 +97,11 @@ Rails.application.routes.draw do
       post "farmer/chatrooms/:id/messages", to: "farmer_support#reply"
       get "farmer/chatrooms/:id/messages", to: "farmer_support#show"
       get "farmer/chatrooms/:id/messages/:message_id/attachments/:attachment_id", to: "farmer_support#attachment", as: :farmer_chat_attachment
+      # YouTube-style comment section; farmers' posts stay private until a
+      # moderator makes them public.
+      get "farmer/comments", to: "farmer_comments#index"
+      post "farmer/comments", to: "farmer_comments#create"
+      get "farmer/comments/:id/voice", to: "farmer_comments#voice", as: :farmer_comment_voice
       # Bank account verification through Zoop (farmer or staff token).
       post "farmer/bank/verify", to: "bank_verifications#create"
       post "bank/verify", to: "bank_verifications#create"

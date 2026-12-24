@@ -1,7 +1,7 @@
 <% content_for :title, "Bank Verifications" %>
 <% filter_params = { q: @search, status: @status } %>
 
-<section class="module-page farmer-login-page">
+<section class="module-page fc-page">
   <div class="module-hero">
     <div>
       <p class="vrp-eyebrow">Farmer 360</p>
@@ -9,94 +9,79 @@
       <p>Android app se Zoop dwara verify kiye gaye bank account, ASA 360 ID ke saath.</p>
     </div>
     <div class="dashboard-actions">
-      <%= link_to "Export Excel", export_bank_verifications_path(**filter_params), class: "list-btn export" %>
+      <%= link_to "⬇ Export Excel", export_bank_verifications_path(**filter_params), class: "list-btn export" %>
     </div>
   </div>
 
-  <div class="farmer-stat-row">
-    <%= link_to bank_verifications_path(q: @search), class: "farmer-stat #{'is-selected' unless @status}" do %>
-      <span class="farmer-stat-value"><%= @total_count %></span>
-      <span class="farmer-stat-label">Total Checks</span>
-    <% end %>
-    <%= link_to bank_verifications_path(q: @search, status: "verified"), class: "farmer-stat #{'is-selected' if @status == 'verified'}" do %>
-      <span class="farmer-stat-value"><%= @status == "not_verified" ? "-" : @verified_count %></span>
-      <span class="farmer-stat-label">Verified</span>
-    <% end %>
-    <%= link_to bank_verifications_path(q: @search, status: "not_verified"), class: "farmer-stat #{'is-selected' if @status == 'not_verified'}" do %>
-      <span class="farmer-stat-value"><%= @status == "verified" ? "-" : @total_count - @verified_count %></span>
-      <span class="farmer-stat-label">Not Verified</span>
+  <div class="vv-stats bv-stats">
+    <div class="vv-stat"><span class="vv-stat-icon" aria-hidden="true">🏦</span><div><strong><%= @total_count %></strong><small>Total checks</small></div></div>
+    <div class="vv-stat"><span class="vv-stat-icon" aria-hidden="true">✓</span><div><strong><%= @status == "not_verified" ? "–" : @verified_count %></strong><small>Verified</small></div></div>
+    <div class="vv-stat"><span class="vv-stat-icon bv-icon-warn" aria-hidden="true">!</span><div><strong><%= @status == "verified" ? "–" : @total_count - @verified_count %></strong><small>Not verified</small></div></div>
+  </div>
+
+  <div class="fc-toolbar">
+    <nav class="fc-tabs" aria-label="Verification status">
+      <% [[nil, "All"], ["verified", "Verified"], ["not_verified", "Not verified"]].each do |value, label| %>
+        <%= link_to label, bank_verifications_path(q: @search, status: value), class: "fc-tab #{'is-active' if @status == value}", aria: { current: (@status == value ? "page" : nil) } %>
+      <% end %>
+    </nav>
+    <%= form_with url: bank_verifications_path, method: :get, local: true, data: { turbo: false }, html: { class: "fc-search" } do %>
+      <%= hidden_field_tag :status, @status if @status %>
+      <span aria-hidden="true">⌕</span>
+      <input type="search" name="q" value="<%= @search %>" placeholder="ASA 360 ID, naam, mobile, account, IFSC…" aria-label="Search bank verifications">
+      <% if @search.present? %><%= link_to "✕", bank_verifications_path(status: @status), class: "fc-search-clear", aria: { label: "Clear search" } %><% end %>
     <% end %>
   </div>
 
-  <section class="module-card">
-    <div class="module-card-header farmer-list-header">
-      <h2>Verification Records</h2>
-      <div class="farmer-list-header-right">
-        <span class="record-count"><%= @total_count %> records</span>
-        <%= form_with url: bank_verifications_path, method: :get, local: true, data: { turbo: false },
-                      html: { class: "farmer-inline-search" } do %>
-          <%= hidden_field_tag :status, @status if @status %>
-          <input type="search" name="q" value="<%= @search %>" aria-label="Search bank verifications"
-                 placeholder="ASA 360 ID, naam, mobile, account, IFSC…">
-          <button type="submit" class="list-btn active">Search</button>
-          <% if @search.present? || @status %>
-            <%= link_to "Clear", bank_verifications_path, class: "list-btn" %>
-          <% end %>
-        <% end %>
-      </div>
-    </div>
-
-    <% if @records.blank? %>
-      <p class="farmer-empty"><%= @search.present? || @status ? "Is search se koi record nahi mila." : "Abhi tak koi bank verification nahi hua." %></p>
-    <% else %>
+  <% if @records.blank? %>
+    <div class="fc-empty"><span aria-hidden="true">🏦</span><strong><%= @search.present? || @status ? "Is search se koi record nahi mila" : "Abhi tak koi bank verification nahi hua" %></strong><p>App se verify hone par yahan dikhega.</p></div>
+  <% else %>
+    <p class="fc-count"><%= pluralize(@total_count, "record") %></p>
+    <div class="vv-card">
       <div class="table-shell">
-        <table class="module-table compact-table">
+        <table class="module-table compact-table vv-table">
           <thead>
             <tr>
               <th>#</th>
-              <th>Date &amp; Time</th>
+              <th>Date &amp; time</th>
               <th>ASA 360 ID</th>
               <th>Farmer</th>
-              <th>Bank Name</th>
-              <th>Account Number</th>
-              <th>IFSC</th>
-              <th>Account Holder (Bank)</th>
+              <th>Bank</th>
+              <th>Account / IFSC</th>
+              <th>Account holder (bank)</th>
               <th>Relation</th>
               <th>Status</th>
-              <th>Bank Ref No</th>
-              <th>Message</th>
-              <th>Verified By</th>
+              <th>Bank ref no</th>
+              <th>Verified by</th>
             </tr>
           </thead>
           <tbody>
             <% @records.each_with_index do |record, index| %>
               <tr>
-                <td><%= (@page - 1) * BankVerificationsController::PER_PAGE + index + 1 %></td>
-                <td><%= record.created_at.in_time_zone.strftime("%d/%m/%Y %I:%M %p") %></td>
-                <td><%= record.asa360_id.presence || "-" %></td>
-                <td><%= record.farmer_name.presence || "-" %><% if record.mobile_no.present? %><br><small><%= record.mobile_no %></small><% end %></td>
+                <td class="vv-muted"><%= (@page - 1) * BankVerificationsController::PER_PAGE + index + 1 %></td>
+                <td><%= record.created_at.in_time_zone.strftime("%d/%m/%Y") %><br><small class="vv-muted"><%= record.created_at.in_time_zone.strftime("%I:%M %p") %></small></td>
+                <td><% if record.asa360_id.present? %><code class="bv-id"><%= record.asa360_id %></code><% else %><span class="vv-muted">-</span><% end %></td>
+                <td><span class="vv-strong"><%= record.farmer_name.presence || "-" %></span><% if record.mobile_no.present? %><br><small class="vv-muted"><%= record.mobile_no %></small><% end %></td>
                 <td><%= record.bank_name.presence || "-" %></td>
-                <td><%= record.account_number %></td>
-                <td><%= record.ifsc %></td>
-                <td><%= record.account_holder_name.presence || "-" %></td>
+                <td><span class="bv-mono"><%= record.account_number %></span><br><small class="vv-muted bv-mono"><%= record.ifsc %></small></td>
+                <td class="vv-strong"><%= record.account_holder_name.presence || "-" %></td>
                 <td><%= record.relation.presence || "-" %></td>
-                <td><span class="grid-status <%= record.verified? ? 'approved' : 'rejected' %>"><%= record.status_label %></span></td>
-                <td><%= record.bank_ref_no.presence || "-" %></td>
-                <td><%= record.message.presence || "-" %></td>
-                <td><%= record.verified_by_name.presence || "-" %><% if record.verified_by_type.present? %><br><small><%= record.verified_by_type == "Vrp" ? "Jeevika Jankar" : record.verified_by_type %></small><% end %></td>
+                <td><span class="fc-pill <%= record.verified? ? 'is-public' : 'is-blocked' %>"><%= record.status_label %></span><% if record.message.present? && !record.verified? %><br><small class="vv-muted"><%= record.message.truncate(40) %></small><% end %></td>
+                <td><span class="bv-mono"><%= record.bank_ref_no.presence || "-" %></span></td>
+                <td><%= record.verified_by_name.presence || "-" %><% if record.verified_by_type.present? %><br><small class="vv-muted"><%= record.verified_by_type == "Vrp" ? "Jeevika Jankar" : record.verified_by_type %></small><% end %></td>
               </tr>
             <% end %>
           </tbody>
         </table>
       </div>
+    </div>
 
-      <% if @total_pages > 1 %>
-        <div class="table-pagination">
-          <% if @page > 1 %><%= link_to "‹ Prev", bank_verifications_path(**filter_params, page: @page - 1), class: "list-btn" %><% end %>
-          <span>Page <%= @page %> of <%= @total_pages %></span>
-          <% if @page < @total_pages %><%= link_to "Next ›", bank_verifications_path(**filter_params, page: @page + 1), class: "list-btn" %><% end %>
-        </div>
-      <% end %>
+    <% if @total_pages > 1 %>
+      <nav class="fc-pagination" aria-label="Pages">
+        <% if @page > 1 %><%= link_to "‹ Previous", bank_verifications_path(**filter_params, page: @page - 1), class: "fc-btn fc-btn-ghost" %><% end %>
+        <span>Page <%= @page %> of <%= @total_pages %></span>
+        <% if @page < @total_pages %><%= link_to "Next ›", bank_verifications_path(**filter_params, page: @page + 1), class: "fc-btn fc-btn-ghost" %><% end %>
+      </nav>
     <% end %>
-  </section>
+  <% end %>
 </section>
