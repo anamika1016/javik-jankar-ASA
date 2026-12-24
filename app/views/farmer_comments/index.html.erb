@@ -1,71 +1,45 @@
-<% content_for :title, "Farmer Comments" %>
+<% content_for :title, "Public Posts" %>
 
 <section class="module-page fc-page">
   <div class="module-hero">
     <div>
       <p class="vrp-eyebrow">Farmer 360</p>
-      <h1>Farmer Comments</h1>
-      <p>App ke comment section ke sawaal aur comments. Farmer ki post tab tak private rehti hai jab tak aap use public na karein.</p>
+      <h1>Public Posts</h1>
+      <p>Farmer Chatroom se public kiye gaye sawaal-jawab, jo app ke public section mein sab farmers ko dikhte hain. Naya message public karne ya farmer ko block karne ke liye <%= link_to "Farmer Chatroom", farmer_chatrooms_path %> kholein.</p>
     </div>
   </div>
 
   <div class="fc-toolbar">
-    <nav class="fc-tabs" aria-label="Comment status">
-      <% [["private", "Pending review", @pending_count], ["public", "Public", @public_count], ["all", "All", nil]].each do |value, label, count| %>
-        <%= link_to farmer_comments_path(status: value, q: @search), class: "fc-tab #{'is-active' if @status == value}", aria: { current: (@status == value ? "page" : nil) } do %>
-          <%= label %><% if count %><span class="fc-tab-count"><%= count %></span><% end %>
-        <% end %>
-      <% end %>
-    </nav>
+    <span class="fc-count"><%= pluralize(@total, "public post") %></span>
     <%= form_with url: farmer_comments_path, method: :get, local: true, data: { turbo: false }, html: { class: "fc-search" } do %>
-      <%= hidden_field_tag :status, @status %>
       <span aria-hidden="true">⌕</span>
-      <input type="search" name="q" value="<%= @search %>" placeholder="Naam, comment ya video dhundhein…" aria-label="Search comments">
-      <% if @search.present? %><%= link_to "✕", farmer_comments_path(status: @status), class: "fc-search-clear", aria: { label: "Clear search" } %><% end %>
+      <input type="search" name="q" value="<%= @search %>" placeholder="Naam, sawaal ya video dhundhein…" aria-label="Search public posts">
+      <% if @search.present? %><%= link_to "✕", farmer_comments_path, class: "fc-search-clear", aria: { label: "Clear search" } %><% end %>
     <% end %>
   </div>
 
   <% if @comments.blank? %>
     <div class="fc-empty">
-      <span aria-hidden="true">💬</span>
-      <strong><%= @status == "private" ? "Koi pending comment nahi" : "Koi comment nahi mila" %></strong>
-      <p><%= @status == "private" ? "Farmers ke naye sawaal yahan aayenge." : "Search ya filter badal kar dekhein." %></p>
+      <span aria-hidden="true">🌐</span>
+      <strong>Abhi koi post public nahi hai</strong>
+      <p>Farmer Chatroom mein kisi farmer ke message par "🌐 Make Public" dabayein.</p>
     </div>
   <% else %>
-    <p class="fc-count"><%= pluralize(@total, "thread") %></p>
     <% @comments.each do |comment| %>
       <article class="fc-thread">
         <div class="fc-context">
           <% if comment.context_type.present? %>
             <span class="fc-context-type"><%= { "video" => "🎬 Video", "news" => "📰 News", "faq" => "❓ FAQ" }[comment.context_type] %></span>
-            <span><%= comment.context_title %></span>
           <% else %>
-            <span class="fc-context-type">💬 General</span>
+            <span class="fc-context-type">💬 Chat</span>
           <% end %>
+          <span><%= comment.context_title %></span>
         </div>
-        <%= render "comment", comment: comment, blocked_ids: @blocked_ids, status: @status, search: @search %>
+        <%= render "comment", comment: comment, search: @search %>
         <% replies = @replies.fetch(comment.id, []) %>
         <% if replies.any? %>
           <div class="fc-replies">
-            <% replies.each do |reply| %>
-              <%= render "comment", comment: reply, blocked_ids: @blocked_ids, status: @status, search: @search %>
-            <% end %>
-          </div>
-        <% end %>
-        <%= form_with url: reply_farmer_comment_path(comment), local: true,
-              data: { turbo: false, controller: "voice-recorder", voice_recorder_idle_label_value: "🎤 Record", voice_recorder_recording_label_value: "⏹ Stop" },
-              html: { class: "fc-composer", multipart: true } do %>
-          <%= hidden_field_tag :return_status, @status %>
-          <%= hidden_field_tag :return_q, @search %>
-          <textarea name="body" rows="2" maxlength="5000" placeholder="Reply likhein…" aria-label="Reply to <%= comment.author_name %>"></textarea>
-          <div class="fc-composer-bar">
-            <label class="fc-btn fc-btn-ghost fc-attach">
-              📎 Voice file
-              <input type="file" name="voice" accept="audio/*,.webm" data-voice-recorder-target="input">
-            </label>
-            <button type="button" class="fc-btn fc-btn-ghost fc-record" data-voice-recorder-target="button" data-action="voice-recorder#toggle">🎤 Record</button>
-            <small class="fc-composer-status" data-voice-recorder-target="status" role="status"></small>
-            <button type="submit" class="fc-btn fc-btn-send">Reply ➤</button>
+            <% replies.each do |reply| %><%= render "comment", comment: reply, search: @search %><% end %>
           </div>
         <% end %>
       </article>
@@ -73,10 +47,24 @@
     <% pages = [(@total / FarmerCommentsController::PER_PAGE.to_f).ceil, 1].max %>
     <% if pages > 1 %>
       <nav class="fc-pagination" aria-label="Pages">
-        <% if @page > 1 %><%= link_to "‹ Previous", farmer_comments_path(status: @status, q: @search, page: @page - 1), class: "fc-btn fc-btn-ghost" %><% end %>
+        <% if @page > 1 %><%= link_to "‹ Previous", farmer_comments_path(q: @search, page: @page - 1), class: "fc-btn fc-btn-ghost" %><% end %>
         <span>Page <%= @page %> of <%= pages %></span>
-        <% if @page < pages %><%= link_to "Next ›", farmer_comments_path(status: @status, q: @search, page: @page + 1), class: "fc-btn fc-btn-ghost" %><% end %>
+        <% if @page < pages %><%= link_to "Next ›", farmer_comments_path(q: @search, page: @page + 1), class: "fc-btn fc-btn-ghost" %><% end %>
       </nav>
     <% end %>
   <% end %>
+
+  <section class="fc-thread fc-blocked">
+    <h2>⛔ Blocked farmers (<%= @blocked.size %>)</h2>
+    <% if @blocked.empty? %>
+      <p class="fc-count">Koi farmer blocked nahi hai.</p>
+    <% else %>
+      <% @blocked.each do |block| %>
+        <div class="fc-blocked-row">
+          <span><strong><%= block.farmer_app_login&.full_name.presence || "Farmer" %></strong> <small class="fc-time"><%= block.farmer_app_login&.mobile_no %> · blocked by <%= block.blocked_by.presence || "-" %>, <%= time_ago_in_words(block.created_at) %> ago</small></span>
+          <%= button_to "Unblock", unblock_farmer_comments_path, params: { farmer_app_login_id: block.farmer_app_login_id }, class: "fc-btn fc-btn-ghost", form_class: "fc-inline" %>
+        </div>
+      <% end %>
+    <% end %>
+  </section>
 </section>

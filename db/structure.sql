@@ -1097,7 +1097,8 @@ CREATE TABLE public.farmer_comments (
     deleted_at timestamp(6) without time zone,
     deleted_by character varying,
     created_at timestamp(6) without time zone NOT NULL,
-    updated_at timestamp(6) without time zone NOT NULL
+    updated_at timestamp(6) without time zone NOT NULL,
+    farmer_chat_message_id bigint
 );
 
 
@@ -6556,6 +6557,13 @@ CREATE INDEX index_farmer_comments_on_context ON public.farmer_comments USING bt
 --
 
 CREATE INDEX index_farmer_comments_on_created_at ON public.farmer_comments USING btree (created_at);
+
+
+--
+-- Name: index_farmer_comments_on_farmer_chat_message_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX index_farmer_comments_on_farmer_chat_message_id ON public.farmer_comments USING btree (farmer_chat_message_id);
 
 
 --
@@ -12189,6 +12197,7 @@ ALTER TABLE ONLY public.jj_quiz_answers
 SET search_path TO "$user", public;
 
 INSERT INTO "schema_migrations" (version) VALUES
+('20261224120000'),
 ('20261224110000'),
 ('20261224100000'),
 ('20261223130000'),

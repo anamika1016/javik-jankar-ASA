@@ -11,6 +11,8 @@ class FarmerComment < ApplicationRecord
   belongs_to :parent, class_name: "FarmerComment", optional: true
   has_many :replies, -> { order(:id) }, class_name: "FarmerComment", foreign_key: :parent_id, inverse_of: :parent
   has_one_attached :voice
+  has_many_attached :photos
+  belongs_to :farmer_chat_message, optional: true
 
   validates :author_type, inclusion: { in: %w[farmer staff] }
   validates :author_name, presence: true
@@ -24,7 +26,8 @@ class FarmerComment < ApplicationRecord
   scope :kept, -> { where(deleted_at: nil) }
   scope :top_level, -> { where(parent_id: nil) }
   scope :visible_to_public, -> { where(visibility: "public") }
-  scope :for_context, ->(type, id) { type.present? ? where(context_type: type, context_id: id) : where(context_type: nil) }
+  # No context = every public post; a video/news/FAQ = only its posts.
+  scope :for_context, ->(type, id) { type.present? ? where(context_type: type, context_id: id) : all }
 
   # What a farmer may see: public posts, their own posts, and staff replies in
   # their own conversation.
@@ -57,6 +60,45 @@ class FarmerComment < ApplicationRecord
     end
   end
 
+  # Makes a farmer chat message public. A farmer's message becomes a post; a
+  # staff message becomes a reply under the latest public farmer message
+  # before it in the same chat. Returns the post, or raises with a reason.
+  def self.publish_chat_message!(message, by:)
+    existing = find_by(farmer_chat_message_id: message.id)
+    if existing
+      existing.update!(visibility: "public", published_at: Time.current, published_by: by, deleted_at: nil, deleted_by: nil)
+      return existing
+    end
+
+    room = message.farmer_chatroom
+    parent = nil
+    if message.sender_type == "staff"
+      parent = kept.top_level.where(visibility: "public", farmer_chat_message_id: room.messages.where("id < ?", message.id).select(:id))
+        .order(farmer_chat_message_id: :desc).first
+      raise ArgumentError, "Pehle farmer ka sawaal public karein, phir uska jawab." unless parent
+    end
+
+    comment = new(
+      farmer_chat_message: message, parent: parent,
+      farmer_app_login_id: message.sender_type == "farmer" ? room.farmer_app_login_id : nil,
+      thread_farmer_app_login_id: room.farmer_app_login_id,
+      author_type: message.sender_type, author_name: message.sender_name,
+      context_type: parent ? parent.context_type : message.source_type.presence_in(CONTEXT_TYPES),
+      context_id: parent ? parent.context_id : (message.source_id if message.source_type.presence_in(CONTEXT_TYPES)),
+      context_title: parent ? parent.context_title : (message.source_title.presence || message.topic.presence || room.subject),
+      body: message.body.to_s, visibility: "public", published_at: Time.current, published_by: by
+    )
+    message.attachments.each do |file|
+      if FarmerChatMessage::IMAGE_TYPES.include?(file.content_type)
+        comment.photos.attach(file.blob)
+      elsif !comment.voice.attached?
+        comment.voice.attach(file.blob)
+      end
+    end
+    comment.save!
+    comment
+  end
+
   def unpublish!
     update!(visibility: "private", published_at: nil, published_by: nil)
   end
@@ -68,7 +110,7 @@ class FarmerComment < ApplicationRecord
   private
 
   def body_or_voice
-    errors.add(:base, "Write a comment or record a voice note.") if body.to_s.strip.blank? && !voice.attached?
+    errors.add(:base, "Write a comment or record a voice note.") if body.to_s.strip.blank? && !voice.attached? && !photos.attached?
   end
 
   def voice_is_audio

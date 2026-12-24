@@ -34,6 +34,8 @@ module Api
       end
 
       def create
+        return render_blocked if message_supplied? && blocked?
+
         source = query_source
         room = nil
         saved_message = nil
@@ -80,13 +82,15 @@ module Api
             room.update_columns(unread_replies_count: unread) if unread < room.unread_replies_count
           end
         end
-        render json: { success: true, chatroom: room_payload(room),
+        render json: { success: true, chatroom: room_payload(room), blocked: blocked?,
           messages: messages.map { |message| message_payload(message) },
           next_after_id: messages.last&.id || params[:after_id]&.to_i, next_before_id: messages.first&.id }
       end
       private :render_timeline
 
       def reply
+        return render_blocked if blocked?
+
         room = find_own_room
         room.with_lock do
           if room.status == "Closed"
@@ -107,6 +111,17 @@ module Api
       end
 
       private
+
+      # A moderator can block a farmer from sending messages; they can still
+      # read their chat.
+      def blocked?
+        @blocked = FarmerCommentBlock.blocked?(@login.id) if @blocked.nil?
+        @blocked
+      end
+
+      def render_blocked
+        render json: { success: false, error: "blocked", message: "Aapko message bhejne se rok diya gaya hai." }, status: :forbidden
+      end
 
       def disable_chat_caching
         response.headers["Cache-Control"] = "private, no-store"

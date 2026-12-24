@@ -1,7 +1,15 @@
 <% name = room.farmer_app_login.full_name.presence || "Farmer" %>
 <header class="messenger-thread-header">
   <span class="messenger-avatar" aria-hidden="true"><%= name.split.first(2).map { |part| part.first }.join.upcase %></span>
-  <div class="messenger-recipient"><h2><%= name %></h2><p><%= room.state_label %> · <%= room.status %></p></div>
+  <div class="messenger-recipient"><h2><%= name %><% if farmer_blocked?(room) %> <span class="chat-blocked-pill">⛔ Blocked</span><% end %></h2><p><%= room.state_label %> · <%= room.status %></p></div>
+  <% if chat_moderator? %>
+    <% if farmer_blocked?(room) %>
+      <%= button_to "Unblock User", unblock_farmer_chatroom_path(room), class: "messenger-thread-action", data: { turbo: false } %>
+    <% else %>
+      <%= button_to "⛔ Block User", block_farmer_chatroom_path(room), class: "messenger-thread-action chat-block-btn", data: { turbo: false },
+            form: { onsubmit: "return confirm('Is farmer ko block karein? Wo chat mein message nahi bhej payega.')" } %>
+    <% end %>
+  <% end %>
   <%= button_to(room.status == "Open" ? "Close chat" : "Reopen chat", farmer_chatroom_path(room), method: :patch, params: { status: room.status == "Open" ? "Closed" : "Open" }, class: "messenger-thread-action") %>
 </header>
 <div class="messenger-context"><span><%= room.source_type&.upcase || "QUESTION" %></span><strong><%= room.source_title.presence || room.subject %></strong><small>Conversation #<%= room.id %></small></div>
@@ -9,6 +17,7 @@
 <% if room.status == "Open" %>
   <%= form_with url: reply_farmer_chatroom_path(room), local: true, data: { turbo: false, action: "submit->farmer-chat#sendReply", controller: "voice-recorder", voice_recorder_idle_label_value: "🎤", voice_recorder_recording_label_value: "⏹" }, html: { class: "messenger-composer", multipart: true } do |form| %>
     <div class="messenger-reply-to">Replying to <strong><%= name %></strong> · saved directly in their farmer app chat</div>
+    <div class="voice-panel" data-voice-recorder-target="panel" hidden></div>
     <div class="messenger-compose-row">
       <label class="messenger-attach" title="Attach photos or voice/audio"><span aria-hidden="true">＋</span><span class="messenger-sr-only">Attach photos or voice/audio files</span><%= form.file_field :attachments, multiple: true, accept: "image/jpeg,image/png,image/webp,image/gif,audio/*,.webm", data: { action: "change->farmer-chat#selectedFiles", voice_recorder_target: "input" } %></label>
       <button type="button" class="messenger-attach" title="Record a voice note" data-voice-recorder-target="button" data-action="voice-recorder#toggle">🎤</button>

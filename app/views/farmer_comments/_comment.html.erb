@@ -1,18 +1,21 @@
 <% reply = comment.parent_id.present? %>
 <% staff = comment.author_type == "staff" %>
-<% blocked = comment.farmer_app_login_id.present? && blocked_ids.include?(comment.farmer_app_login_id) %>
-<% back_params = { return_status: status, return_q: search } %>
+<% room = comment.farmer_chat_message&.farmer_chatroom %>
 <div class="fc-comment <%= 'fc-comment-reply' if reply %>">
   <span class="fc-avatar <%= staff ? 'is-staff' : '' %>" aria-hidden="true"><%= comment.author_name.to_s.split.first(2).map { |part| part.first }.join.upcase.presence || "?" %></span>
   <div class="fc-comment-main">
     <div class="fc-comment-head">
       <strong class="fc-name"><%= comment.author_name %></strong>
-      <span class="fc-role <%= staff ? 'is-staff' : '' %>"><%= staff ? "Moderator" : "Farmer" %></span>
+      <span class="fc-role <%= staff ? 'is-staff' : '' %>"><%= staff ? "Support" : "Farmer" %></span>
       <time class="fc-time" datetime="<%= comment.created_at.iso8601 %>" title="<%= comment.created_at.in_time_zone.strftime('%d %b %Y, %I:%M %p') %>"><%= time_ago_in_words(comment.created_at) %> ago</time>
-      <span class="fc-pill <%= comment.public? ? 'is-public' : 'is-pending' %>"><%= comment.public? ? "Public" : "Pending review" %></span>
-      <% if blocked %><span class="fc-pill is-blocked">Blocked</span><% end %>
+      <span class="fc-pill is-public">Public</span>
     </div>
     <% if comment.body.present? %><p class="fc-body"><%= comment.body %></p><% end %>
+    <% comment.photos.each do |photo| %>
+      <%= link_to photo_farmer_comment_path(comment, photo_id: photo.id), target: "_blank", rel: "noopener" do %>
+        <%= image_tag photo_farmer_comment_path(comment, photo_id: photo.id), alt: photo.filename.to_s, class: "fc-photo", loading: "lazy" %>
+      <% end %>
+    <% end %>
     <% if comment.voice.attached? %>
       <div class="fc-voice">
         <span class="fc-voice-icon" aria-hidden="true">🎙️</span>
@@ -20,19 +23,9 @@
       </div>
     <% end %>
     <div class="fc-actions">
-      <% if comment.public? %>
-        <%= button_to "↺ Make private", unpublish_farmer_comment_path(comment), method: :patch, params: back_params, class: "fc-btn fc-btn-ghost", form_class: "fc-inline" %>
-      <% else %>
-        <%= button_to "✓ Make public", publish_farmer_comment_path(comment), method: :patch, params: back_params, class: "fc-btn fc-btn-primary", form_class: "fc-inline" %>
-      <% end %>
-      <% if comment.farmer_app_login_id.present? %>
-        <% if blocked %>
-          <%= button_to "Unblock user", unblock_farmer_comments_path, params: back_params.merge(farmer_app_login_id: comment.farmer_app_login_id), class: "fc-btn fc-btn-ghost", form_class: "fc-inline" %>
-        <% else %>
-          <%= button_to "⛔ Block user", block_farmer_comments_path, params: back_params.merge(farmer_app_login_id: comment.farmer_app_login_id), class: "fc-btn fc-btn-warn", form_class: "fc-inline", form: { onsubmit: "return confirm('Is farmer ko comment karne se block karein?')" } %>
-        <% end %>
-      <% end %>
-      <%= button_to "🗑 Delete", farmer_comment_path(comment), method: :delete, params: back_params, class: "fc-btn fc-btn-danger", form_class: "fc-inline", form: { onsubmit: "return confirm('Ye comment hata dein?')" } %>
+      <%= button_to "🔒 Make private", unpublish_farmer_comment_path(comment), method: :patch, params: { return_q: search }, class: "fc-btn fc-btn-ghost", form_class: "fc-inline" %>
+      <%= button_to "🗑 Delete", farmer_comment_path(comment), method: :delete, params: { return_q: search }, class: "fc-btn fc-btn-danger", form_class: "fc-inline", form: { onsubmit: "return confirm('Ye post hata dein?')" } %>
+      <% if room && !reply %><%= link_to "💬 Open chat", farmer_chatroom_path(room), class: "fc-btn fc-btn-ghost" %><% end %>
     </div>
   </div>
 </div>

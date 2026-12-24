@@ -1,4 +1,10 @@
 class FarmerChatroomsController < ApplicationController
+  # Who may make chat messages public and block farmers: an admin, or a user
+  # given the "Public Posts" menu in Access Control.
+  MODERATOR_KEY = "public-posts".freeze
+
+  helper_method :chat_moderator?, :public_message?, :farmer_blocked?
+  before_action :require_moderator, only: %i[publish_message unpublish_message block unblock]
   def index
     load_inbox
     @states = AsaLocationNames.state_options
@@ -102,11 +108,69 @@ class FarmerChatroomsController < ApplicationController
     send_data file.download, type: file.content_type, filename: file.filename.to_s, disposition: "inline"
   end
 
+  def publish_message
+    room = FarmerChatroom.resolve(params[:id])
+    message = room.messages.find(params[:message_id])
+    FarmerComment.publish_chat_message!(message, by: moderator_name)
+    redirect_to farmer_chatroom_path(room), notice: "Message public kar diya gaya. Ab app ke public section mein sab farmers ko dikhega."
+  rescue ArgumentError, ActiveRecord::RecordInvalid => error
+    redirect_to farmer_chatroom_path(room), alert: error.message
+  end
+
+  def unpublish_message
+    room = FarmerChatroom.resolve(params[:id])
+    message = room.messages.find(params[:message_id])
+    FarmerComment.where(farmer_chat_message_id: message.id).find_each(&:unpublish!)
+    redirect_to farmer_chatroom_path(room), notice: "Message private kar diya gaya."
+  end
+
+  def block
+    room = FarmerChatroom.resolve(params[:id])
+    FarmerCommentBlock.find_or_create_by!(farmer_app_login_id: room.farmer_app_login_id) { |block| block.blocked_by = moderator_name }
+    redirect_to farmer_chatroom_path(room), notice: "Farmer block kar diya gaya. Ab wo message nahi bhej payega."
+  end
+
+  def unblock
+    room = FarmerChatroom.resolve(params[:id])
+    FarmerCommentBlock.where(farmer_app_login_id: room.farmer_app_login_id).delete_all
+    redirect_to farmer_chatroom_path(room), notice: "Farmer unblock kar diya gaya."
+  end
+
   def update
     room = FarmerChatroom.resolve(params[:id])
     room.with_lock { room.update!(status: params[:status].to_s) }
     redirect_to farmer_chatroom_path(room), notice: "Conversation updated."
   rescue ActiveRecord::RecordInvalid => error
     redirect_to farmer_chatroom_path(room), alert: error.record.errors.full_messages.to_sentence
+  end
+
+  private
+
+  def chat_moderator?
+    return @chat_moderator if defined?(@chat_moderator)
+
+    keys = helpers.allowed_sidebar_keys
+    @chat_moderator = keys.nil? || keys.include?(MODERATOR_KEY)
+  end
+
+  def require_moderator
+    redirect_to farmer_chatrooms_path, alert: "Message public karne ya block karne ka right aapke paas nahi hai." unless chat_moderator?
+  end
+
+  def public_message?(message)
+    @public_message_ids ||= {}
+    room_id = message.farmer_chatroom_id
+    @public_message_ids[room_id] ||= FarmerComment.kept.where(visibility: "public",
+      farmer_chat_message_id: FarmerChatMessage.where(farmer_chatroom_id: room_id).select(:id)).pluck(:farmer_chat_message_id).to_set
+    @public_message_ids[room_id].include?(message.id)
+  end
+
+  def farmer_blocked?(room)
+    @blocked_logins ||= {}
+    @blocked_logins.fetch(room.farmer_app_login_id) { @blocked_logins[room.farmer_app_login_id] = FarmerCommentBlock.blocked?(room.farmer_app_login_id) }
+  end
+
+  def moderator_name
+    [current_app_user&.dig("name"), current_app_user&.dig("username")].map { |value| value.to_s.strip }.find(&:present?) || "Moderator"
   end
 end

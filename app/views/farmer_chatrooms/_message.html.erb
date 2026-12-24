@@ -14,4 +14,18 @@
     <%= link_to file.filename.to_s, file_url, target: "_blank", rel: "noopener", data: { turbo: false } %>
   <% end %>
   <% if message.sender_type == "staff" %><span class="messenger-sent">✓ Saved in farmer's chat</span><% end %>
+  <% is_public = public_message?(message) %>
+  <% if is_public || chat_moderator? %>
+    <div class="chat-moderation">
+      <% if is_public %><span class="chat-public-pill" title="App ke public section mein sab farmers ko dikh raha hai">🌐 Public</span><% end %>
+      <% if chat_moderator? %>
+        <% if is_public %>
+          <%= button_to "🔒 Make Private", unpublish_message_farmer_chatroom_path(room, message_id: message.id), class: "chat-mod-btn", form_class: "chat-mod-form", data: { turbo: false } %>
+        <% else %>
+          <%= button_to "🌐 Make Public", publish_message_farmer_chatroom_path(room, message_id: message.id), class: "chat-mod-btn is-primary", form_class: "chat-mod-form", data: { turbo: false },
+                form: { onsubmit: "return confirm('Ye message app ke public section mein sab farmers ko dikhega. Public karein?')" } %>
+        <% end %>
+      <% end %>
+    </div>
+  <% end %>
 </article>

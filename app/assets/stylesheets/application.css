@@ -15491,3 +15491,182 @@ html[data-dashboard-switching] .turbo-progress-bar { display: none !important; }
   font-variant-numeric: tabular-nums;
   letter-spacing: 0.02em;
 }
+
+/* Farmer Chatroom moderation: make a message public/private, block a farmer. */
+.chat-moderation {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-top: 8px;
+}
+
+.chat-mod-form {
+  display: inline;
+  margin: 0;
+}
+
+.chat-mod-btn {
+  padding: 4px 10px;
+  border: 1px solid #cfdcd4;
+  border-radius: 999px;
+  background: #fff;
+  color: #35574a;
+  font: inherit;
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.chat-mod-btn:hover {
+  background: #f1f6f3;
+}
+
+.chat-mod-btn.is-primary {
+  border-color: #b9dcc3;
+  background: #e3f3e6;
+  color: #1f6b3a;
+}
+
+.chat-public-pill,
+.chat-blocked-pill {
+  padding: 2px 9px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.chat-public-pill {
+  background: #e3f3e6;
+  color: #1f6b3a;
+}
+
+.chat-blocked-pill {
+  background: #fde4e1;
+  color: #a3271b;
+  vertical-align: middle;
+}
+
+.chat-block-btn {
+  color: #a3271b;
+}
+
+.fc-photo {
+  display: block;
+  max-width: 220px;
+  max-height: 180px;
+  margin-top: 8px;
+  border-radius: 10px;
+  object-fit: cover;
+}
+
+.fc-blocked h2 {
+  margin: 0 0 10px;
+  font-size: 1rem;
+}
+
+.fc-blocked-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 0;
+  border-top: 1px solid var(--vrp-line);
+}
+
+/* Voice recording panel in the Farmer Chatroom reply box. */
+.voice-panel {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin: 0 0 8px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  font-size: 13px;
+}
+
+.voice-panel[hidden] {
+  display: none;
+}
+
+.voice-panel.is-recording {
+  border: 1px solid #f3b4ac;
+  background: #fff1ef;
+  color: #8f2418;
+}
+
+.voice-panel.is-ready {
+  border: 1px solid #bfe0c7;
+  background: #eef8f0;
+  color: #1f5c34;
+}
+
+.voice-dot {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: #d92d20;
+  animation: voice-blink 1s ease-in-out infinite;
+}
+
+@keyframes voice-blink {
+  50% { opacity: 0.25; transform: scale(0.8); }
+}
+
+.voice-label {
+  font-weight: 800;
+}
+
+.voice-clock {
+  min-width: 48px;
+  font-size: 15px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+
+.voice-hint {
+  flex: 1;
+  min-width: 120px;
+  opacity: 0.8;
+}
+
+.voice-preview {
+  flex: 1 1 220px;
+  min-width: 0;
+  height: 36px;
+}
+
+.voice-btn {
+  padding: 7px 14px;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.voice-btn-stop {
+  background: #d92d20;
+  color: #fff;
+}
+
+.voice-btn-send {
+  background: #1f7a45;
+  color: #fff;
+}
+
+.voice-btn-ghost {
+  border-color: currentColor;
+  background: transparent;
+  color: inherit;
+}
+
+.messenger-attach.is-recording {
+  border-color: #d92d20;
+  background: #fde4e1;
+  color: #a3271b;
+  animation: fc-pulse 1.2s ease-in-out infinite;
+}

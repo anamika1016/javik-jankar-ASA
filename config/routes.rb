@@ -9,20 +9,21 @@ Rails.application.routes.draw do
     post :reply, on: :member
     get :messages, on: :member
     get "messages/:message_id/attachments/:attachment_id", on: :member, action: :attachment, as: :attachment
+    # Moderation: make a message public/private, block or unblock the farmer.
+    post "messages/:message_id/publish", on: :member, action: :publish_message, as: :publish_message
+    post "messages/:message_id/unpublish", on: :member, action: :unpublish_message, as: :unpublish_message
+    post :block, on: :member
+    post :unblock, on: :member
   end
   get "farmer-app-logins", to: "farmer_app_logins#index", as: :farmer_app_logins
   get "farmer-app-logins/export", to: "farmer_app_logins#export", as: :export_farmer_app_logins
-  resources :farmer_comments, path: "farmer-comments", only: [:index, :destroy] do
+  resources :farmer_comments, path: "public-posts", only: [:index, :destroy] do
     member do
-      patch :publish
       patch :unpublish
-      post :reply
       get :voice
+      get "photos/:photo_id", action: :photo, as: :photo
     end
-    collection do
-      post :block
-      post :unblock
-    end
+    post :unblock, on: :collection
   end
   get "video-views", to: "farmer_video_views#index", as: :farmer_video_views
   get "video-views/export", to: "farmer_video_views#export", as: :export_farmer_video_views
@@ -97,11 +98,10 @@ Rails.application.routes.draw do
       post "farmer/chatrooms/:id/messages", to: "farmer_support#reply"
       get "farmer/chatrooms/:id/messages", to: "farmer_support#show"
       get "farmer/chatrooms/:id/messages/:message_id/attachments/:attachment_id", to: "farmer_support#attachment", as: :farmer_chat_attachment
-      # YouTube-style comment section; farmers' posts stay private until a
-      # moderator makes them public.
+      # Public section: chat questions and answers a moderator made public.
       get "farmer/comments", to: "farmer_comments#index"
-      post "farmer/comments", to: "farmer_comments#create"
       get "farmer/comments/:id/voice", to: "farmer_comments#voice", as: :farmer_comment_voice
+      get "farmer/comments/:id/photos/:photo_id", to: "farmer_comments#photo", as: :farmer_comment_photo
       # Bank account verification through Zoop (farmer or staff token).
       post "farmer/bank/verify", to: "bank_verifications#create"
       post "bank/verify", to: "bank_verifications#create"
