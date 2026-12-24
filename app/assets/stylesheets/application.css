@@ -15670,3 +15670,14 @@ html[data-dashboard-switching] .turbo-progress-bar { display: none !important; }
   color: #a3271b;
   animation: fc-pulse 1.2s ease-in-out infinite;
 }
+
+.vv-state {
+  display: inline-block;
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: var(--fc-teal-bg);
+  color: var(--fc-teal-text);
+  font-size: 0.75rem;
+  font-weight: 700;
+  white-space: nowrap;
+}

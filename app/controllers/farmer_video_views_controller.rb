@@ -56,23 +56,27 @@ class FarmerVideoViewsController < ApplicationController
   def rows_for(tab)
     case tab
     when "videos"
-      scope.group("farmer_videos.id", "farmer_videos.title", "farmer_videos.duration_label")
+      scope.group("farmer_videos.id", "farmer_videos.title", "farmer_videos.duration_label", "farmer_videos.state_id", "farmer_videos.state_name")
         .order(Arel.sql("COUNT(*) DESC"))
-        .pluck(Arel.sql("farmer_videos.id, farmer_videos.title, farmer_videos.duration_label, COUNT(*), COUNT(DISTINCT farmer_video_views.farmer_app_login_id), SUM(farmer_video_views.watched_seconds), SUM(CASE WHEN farmer_video_views.completed THEN 1 ELSE 0 END), MAX(farmer_video_views.last_seen_at)"))
-        .map { |id, title, duration, views, farmers, seconds, completed, last| { video_id: id, title: title, duration: duration, views: views, farmers: farmers, minutes: minutes(seconds), avg_minutes: minutes(seconds.to_f / [views, 1].max), completed: completed, last_watched: last } }
+        .pluck(Arel.sql("farmer_videos.id, farmer_videos.title, farmer_videos.duration_label, farmer_videos.state_id, farmer_videos.state_name, COUNT(*), COUNT(DISTINCT farmer_video_views.farmer_app_login_id), SUM(farmer_video_views.watched_seconds), SUM(CASE WHEN farmer_video_views.completed THEN 1 ELSE 0 END), MAX(farmer_video_views.last_seen_at)"))
+        .map { |id, title, duration, state_id, state_name, views, farmers, seconds, completed, last| { video_id: id, title: title, video_state: video_state(state_id, state_name), duration: duration, views: views, farmers: farmers, minutes: minutes(seconds), avg_minutes: minutes(seconds.to_f / [views, 1].max), completed: completed, last_watched: last } }
     when "farmers"
-      scope.group("farmer_app_logins.id", "farmer_app_logins.full_name", "farmer_app_logins.mobile_no", "farmer_app_logins.village_name", "farmer_app_logins.state_name", "farmer_videos.id", "farmer_videos.title")
+      scope.group("farmer_app_logins.id", "farmer_app_logins.full_name", "farmer_app_logins.mobile_no", "farmer_app_logins.village_name", "farmer_app_logins.state_name", "farmer_videos.id", "farmer_videos.title", "farmer_videos.state_id", "farmer_videos.state_name")
         .order(Arel.sql("MAX(farmer_video_views.last_seen_at) DESC"))
-        .pluck(Arel.sql("farmer_app_logins.full_name, farmer_app_logins.mobile_no, farmer_app_logins.village_name, farmer_app_logins.state_name, farmer_videos.title, COUNT(*), SUM(farmer_video_views.watched_seconds), BOOL_OR(farmer_video_views.completed), MIN(farmer_video_views.started_at), MAX(farmer_video_views.last_seen_at)"))
-        .map { |name, mobile, village, state, title, times, seconds, completed, first, last| { farmer: name, mobile: mobile, village: village, state: state, title: title, times: times, minutes: minutes(seconds), completed: completed, first_watched: first, last_watched: last } }
+        .pluck(Arel.sql("farmer_app_logins.full_name, farmer_app_logins.mobile_no, farmer_app_logins.village_name, farmer_app_logins.state_name, farmer_videos.title, farmer_videos.state_id, farmer_videos.state_name, COUNT(*), SUM(farmer_video_views.watched_seconds), BOOL_OR(farmer_video_views.completed), MIN(farmer_video_views.started_at), MAX(farmer_video_views.last_seen_at)"))
+        .map { |name, mobile, village, state, title, video_state_id, video_state_name, times, seconds, completed, first, last| { farmer: name, mobile: mobile, village: village, state: state, title: title, video_state: video_state(video_state_id, video_state_name), times: times, minutes: minutes(seconds), completed: completed, first_watched: first, last_watched: last } }
     else
       scope.includes(:farmer_app_login, :farmer_video).order(started_at: :desc).limit(20_000).map do |view|
         login = view.farmer_app_login
         { farmer: login.full_name, mobile: login.mobile_no, village: login.village_name, state: login.state_name,
-          title: view.farmer_video.title, started_at: view.started_at, last_seen_at: view.last_seen_at,
+          title: view.farmer_video.title, video_state: view.farmer_video.state_label, started_at: view.started_at, last_seen_at: view.last_seen_at,
           minutes: view.watched_minutes, percent: view.percent_watched, completed: view.completed, device: view.device }
       end
     end
+  end
+
+  def video_state(state_id, state_name)
+    state_id.blank? ? FarmerBroadcast::ALL_STATES : state_name.presence || "State ##{state_id}"
   end
 
   def minutes(seconds)
@@ -86,14 +90,14 @@ class FarmerVideoViewsController < ApplicationController
   def export_table(tab, rows)
     case tab
     when "videos"
-      [["Video", "Duration", "Total Views", "Farmers", "Total Minutes", "Avg Minutes / View", "Watched Fully", "Last Watched"],
-       rows.map { |r| [r[:title], r[:duration], r[:views], r[:farmers], r[:minutes], r[:avg_minutes], r[:completed], time_text(r[:last_watched])] }]
+      [["Video", "Video State", "Duration", "Total Views", "Farmers", "Total Minutes", "Avg Minutes / View", "Watched Fully", "Last Watched"],
+       rows.map { |r| [r[:title], r[:video_state], r[:duration], r[:views], r[:farmers], r[:minutes], r[:avg_minutes], r[:completed], time_text(r[:last_watched])] }]
     when "farmers"
-      [["Farmer", "Mobile", "Village", "State", "Video", "Times Watched", "Total Minutes", "Watched Fully", "First Watched", "Last Watched"],
-       rows.map { |r| [r[:farmer], r[:mobile], r[:village], r[:state], r[:title], r[:times], r[:minutes], r[:completed] ? "Yes" : "No", time_text(r[:first_watched]), time_text(r[:last_watched])] }]
+      [["Farmer", "Mobile", "Village", "Farmer State", "Video", "Video State", "Times Watched", "Total Minutes", "Watched Fully", "First Watched", "Last Watched"],
+       rows.map { |r| [r[:farmer], r[:mobile], r[:village], r[:state], r[:title], r[:video_state], r[:times], r[:minutes], r[:completed] ? "Yes" : "No", time_text(r[:first_watched]), time_text(r[:last_watched])] }]
     else
-      [["Farmer", "Mobile", "Village", "State", "Video", "Started", "Last Seen", "Minutes Watched", "% Watched", "Watched Fully", "Device"],
-       rows.map { |r| [r[:farmer], r[:mobile], r[:village], r[:state], r[:title], time_text(r[:started_at]), time_text(r[:last_seen_at]), r[:minutes], r[:percent], r[:completed] ? "Yes" : "No", r[:device]] }]
+      [["Farmer", "Mobile", "Village", "Farmer State", "Video", "Video State", "Started", "Last Seen", "Minutes Watched", "% Watched", "Watched Fully", "Device"],
+       rows.map { |r| [r[:farmer], r[:mobile], r[:village], r[:state], r[:title], r[:video_state], time_text(r[:started_at]), time_text(r[:last_seen_at]), r[:minutes], r[:percent], r[:completed] ? "Yes" : "No", r[:device]] }]
     end
   end
   helper_method :time_text

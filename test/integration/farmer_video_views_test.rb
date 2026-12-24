@@ -73,6 +73,10 @@ class FarmerVideoViewsTest < ActionDispatch::IntegrationTest
     assert_select ".vv-strong", text: "Farmer One"
     assert_select "td", text: "2"
     assert_select "td", text: "3.0"
+    assert_select ".vv-state", text: "All States"
+    @video.update!(state_id: "1", state_name: "Madhya Pradesh")
+    get farmer_video_views_path(tab: "videos")
+    assert_select ".vv-state", text: "Madhya Pradesh"
     get farmer_video_views_path(tab: "views", video_id: @video.id)
     assert_response :ok
     %w[videos farmers views].each do |tab|

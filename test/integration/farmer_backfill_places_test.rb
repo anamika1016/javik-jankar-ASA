@@ -27,6 +27,28 @@ class FarmerBackfillPlacesTest < ActiveSupport::TestCase
     assert_equal "KACHARI", login.village_name
   end
 
+  # The register nests land under family_details for many farmers.
+  NESTED = FARMER.except("land_details").merge("family_details" => { "registration_number" => "MPRAPA1", "land_details" => FARMER["land_details"] }).freeze
+
+  test "land nested under family_details gives the farmer a state on login" do
+    login = AsaLocationNames.stub_names(state: { "1" => "Madhya Pradesh" }, village: { "10143" => "KACHARI" }) do
+      FarmerAppLogin.record_login!(farmer: NESTED, identifier_type: "mobile")
+    end
+    assert_equal "1", login.state_id
+    assert_equal "Madhya Pradesh", login.state_name
+    assert_equal "KACHARI", login.village_name
+  end
+
+  test "the backfill also reads land nested under family_details" do
+    login = FarmerAppLogin.record_login!(farmer: NESTED, identifier_type: "mobile")
+    login.update_columns(state_id: nil, state_name: nil, village_name: nil, district_name: nil)
+
+    AsaLocationNames.stub_names(state: { "1" => "Madhya Pradesh" }, village: { "10143" => "KACHARI" }) do
+      stub_farmer_apis(farmer: NESTED) { run_backfill }
+    end
+    assert_equal ["1", "Madhya Pradesh"], login.reload.values_at(:state_id, :state_name)
+  end
+
   test "a farmer the register has no land for is left alone, not half-written" do
     login = FarmerAppLogin.record_login!(farmer: FARMER.merge("land_details" => []),
       identifier_type: "mobile")

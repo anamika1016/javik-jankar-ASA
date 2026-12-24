@@ -53,25 +53,25 @@
       <div class="table-shell">
         <table class="module-table compact-table vv-table">
           <% if @tab == "videos" %>
-            <thead><tr><th>Video</th><th>Duration</th><th class="num">Views</th><th class="num">Farmers</th><th class="num">Total min</th><th class="num">Avg min / view</th><th class="num">Watched fully</th><th>Last watched</th><th></th></tr></thead>
+            <thead><tr><th>Video</th><th>Video state</th><th>Duration</th><th class="num">Views</th><th class="num">Farmers</th><th class="num">Total min</th><th class="num">Avg min / view</th><th class="num">Watched fully</th><th>Last watched</th><th></th></tr></thead>
             <tbody>
               <% @page_rows.each do |r| %>
-                <tr><td class="vv-strong"><%= r[:title] %></td><td><%= r[:duration].presence || "-" %></td><td class="num"><%= r[:views] %></td><td class="num"><%= r[:farmers] %></td><td class="num"><%= r[:minutes] %></td><td class="num"><%= r[:avg_minutes] %></td><td class="num"><%= r[:completed] %></td><td><%= time_text(r[:last_watched]) %></td>
+                <tr><td class="vv-strong"><%= r[:title] %></td><td><span class="vv-state"><%= r[:video_state] %></span></td><td><%= r[:duration].presence || "-" %></td><td class="num"><%= r[:views] %></td><td class="num"><%= r[:farmers] %></td><td class="num"><%= r[:minutes] %></td><td class="num"><%= r[:avg_minutes] %></td><td class="num"><%= r[:completed] %></td><td><%= time_text(r[:last_watched]) %></td>
                   <td><%= link_to "Who watched →", farmer_video_views_path(**filters, video_id: r[:video_id], tab: "farmers"), class: "fc-btn fc-btn-ghost" %></td></tr>
               <% end %>
             </tbody>
           <% elsif @tab == "farmers" %>
-            <thead><tr><th>Farmer</th><th>Village / State</th><th>Video</th><th class="num">Times watched</th><th class="num">Total min</th><th>Watched fully</th><th>First watched</th><th>Last watched</th></tr></thead>
+            <thead><tr><th>Farmer</th><th>Farmer village / state</th><th>Video</th><th>Video state</th><th class="num">Times watched</th><th class="num">Total min</th><th>Watched fully</th><th>First watched</th><th>Last watched</th></tr></thead>
             <tbody>
               <% @page_rows.each do |r| %>
-                <tr><td><span class="vv-strong"><%= r[:farmer].presence || "-" %></span><br><small class="vv-muted"><%= r[:mobile] %></small></td><td><%= [r[:village], r[:state]].compact_blank.join(", ").presence || "-" %></td><td><%= r[:title] %></td><td class="num"><%= r[:times] %></td><td class="num"><%= r[:minutes] %></td><td><%= yes_no.(r[:completed]) %></td><td><%= time_text(r[:first_watched]) %></td><td><%= time_text(r[:last_watched]) %></td></tr>
+                <tr><td><span class="vv-strong"><%= r[:farmer].presence || "-" %></span><br><small class="vv-muted"><%= r[:mobile] %></small></td><td><%= [r[:village], r[:state]].compact_blank.join(", ").presence || tag.span("State not in register", class: "vv-muted") %></td><td><%= r[:title] %></td><td><span class="vv-state"><%= r[:video_state] %></span></td><td class="num"><%= r[:times] %></td><td class="num"><%= r[:minutes] %></td><td><%= yes_no.(r[:completed]) %></td><td><%= time_text(r[:first_watched]) %></td><td><%= time_text(r[:last_watched]) %></td></tr>
               <% end %>
             </tbody>
           <% else %>
             <thead><tr><th>Farmer</th><th>Video</th><th>Started</th><th>Last seen</th><th class="num">Minutes</th><th>Watched</th><th>Fully</th><th>Device</th></tr></thead>
             <tbody>
               <% @page_rows.each do |r| %>
-                <tr><td><span class="vv-strong"><%= r[:farmer].presence || "-" %></span><br><small class="vv-muted"><%= [r[:mobile], r[:village]].compact_blank.join(" · ") %></small></td><td><%= r[:title] %></td><td><%= time_text(r[:started_at]) %></td><td><%= time_text(r[:last_seen_at]) %></td><td class="num"><%= r[:minutes] %></td>
+                <tr><td><span class="vv-strong"><%= r[:farmer].presence || "-" %></span><br><small class="vv-muted"><%= [r[:mobile], r[:village], r[:state]].compact_blank.join(" · ") %></small></td><td><%= r[:title] %><br><span class="vv-state"><%= r[:video_state] %></span></td><td><%= time_text(r[:started_at]) %></td><td><%= time_text(r[:last_seen_at]) %></td><td class="num"><%= r[:minutes] %></td>
                   <td><% if r[:percent] %><span class="vv-progress" role="img" aria-label="<%= r[:percent] %>% watched"><span style="width: <%= r[:percent] %>%"></span></span><small><%= r[:percent] %>%</small><% else %>-<% end %></td>
                   <td><%= yes_no.(r[:completed]) %></td><td><small class="vv-muted"><%= r[:device].to_s.truncate(32) %></small></td></tr>
               <% end %>

@@ -74,13 +74,13 @@ class FarmerRegisterLookup
   # per farmer per cache window, not per request.
   def with_land_details(result)
     return result unless mobile_no.present? && result.found?
-    return result if Array(result.farmer["land_details"]).any?
+    return result if FarmerAppLogin.land_rows(result.farmer).any?
 
     aadhaar = result.farmer["aadhaar_no"].presence || result.farmer["aadhaar_card_no"].presence
     return result if aadhaar.blank?
 
     detailed = self.class.by_aadhaar(aadhaar)
-    return result unless detailed.found? && Array(detailed.farmer["land_details"]).any?
+    return result unless detailed.found? && FarmerAppLogin.land_rows(detailed.farmer).any?
 
     Result.new(farmer: result.farmer.merge(detailed.farmer))
   end

@@ -118,18 +118,27 @@ class FarmerAppLogin < ApplicationRecord
   # payload they come from, so try the shapes it is known to use. Its land
   # rows normally carry village_id but no village_name, which is why the
   # caller falls back to the AFL master.
+  # The register sends land either as land_details or, for many farmers,
+  # nested as family_details.land_details. Reading only the first left those
+  # farmers without a state, so they received only All States posts.
+  def self.land_rows(farmer)
+    farmer = farmer.to_h.with_indifferent_access
+    family = farmer[:family_details].is_a?(Hash) ? farmer[:family_details] : {}
+    (Array(farmer[:land_details]) + Array(family[:land_details])).select { |row| row.is_a?(Hash) }
+  end
+
   def self.register_place(farmer, kind)
     farmer["#{kind}_name"].presence ||
       farmer.dig(:address, kind).presence ||
       farmer.dig(:grouping, kind).presence ||
-      Array(farmer[:land_details]).filter_map { |row| row.is_a?(Hash) ? row["#{kind}_name"].presence : nil }.first
+      land_rows(farmer).filter_map { |row| row.is_a?(Hash) ? row["#{kind}_name"].presence : nil }.first
   end
   private_class_method :register_place
 
   # A farmer can hold several plots. They sit in one village in practice, so
   # the first row that actually carries a village is the one to read.
   def self.primary_land_row(farmer)
-    rows = Array(farmer[:land_details]).select { |row| row.is_a?(Hash) }
+    rows = land_rows(farmer).select { |row| row.is_a?(Hash) }
     primary = rows.find { |row| row["village_id"].present? } || rows.first || {}
     # Some register responses put the state on the farmer rather than the
     # land row. Preserve those parent fields when the land row omits them.
@@ -144,7 +153,7 @@ class FarmerAppLogin < ApplicationRecord
   def self.afl_enrichment(farmer)
     return {} unless "Afl".safe_constantize&.table_exists?
 
-    village_id = Array(farmer[:land_details]).filter_map do |row|
+    village_id = land_rows(farmer).filter_map do |row|
       row["village_id"].presence if row.is_a?(Hash)
     end.first.presence || farmer[:village_id].presence
     candidates = mobile_candidates(farmer[:mobile_no])

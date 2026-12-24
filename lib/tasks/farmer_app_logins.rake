@@ -16,7 +16,7 @@ namespace :farmer_app_logins do
         next
       end
 
-      rows = Array(lookup.farmer["land_details"]).select { |r| r.is_a?(Hash) }
+      rows = FarmerAppLogin.land_rows(lookup.farmer)
       row = rows.find { |r| r["village_id"].present? } || rows.first
       state_id = row&.dig("state_id").presence&.to_s
       places = AsaLocationNames.for_land_row(row)
