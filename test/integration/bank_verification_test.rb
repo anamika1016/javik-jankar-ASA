@@ -98,7 +98,7 @@ class BankVerificationTest < ActionDispatch::IntegrationTest
 
   test "each check Zoop answers is saved with the farmer's ASA 360 id" do
     zoop = { success: true, result: { beneficiary_name: "RAM KUMAR", verification_status: "VERIFIED", bank_ref_no: "065123" } }
-    with_register({ "id" => "ASA-777", "family_details" => { "registration_number" => "MPU-0042" } }) do
+    with_register({ "id" => "ASA-777", "farmer_unique_id" => "MPU-0042", "family_details" => { "registration_number" => "FAMILY-ID" } }) do
       with_zoop(status: 200, body: zoop) do
         post "/api/v1/farmer/bank/verify", params: @body.merge(bank_name: "State Bank of India", relation: "Self").to_json, headers: @headers
       end
@@ -111,13 +111,22 @@ class BankVerificationTest < ActionDispatch::IntegrationTest
   end
 
   test "the register's internal id is never saved as the ASA 360 id" do
-    with_register({ "id" => "OTHER-1", "family_details" => { "registration_number" => "MPU-9999" } }) do
+    with_register({ "id" => "OTHER-1", "farmer_unique_id" => "MPU-9999" }) do
       with_zoop(status: 200, body: { success: true, result: { verification_status: "VERIFIED" } }) do
         post "/api/v1/farmer/bank/verify", params: @body.to_json, headers: @headers
       end
     end
     assert_nil BankVerification.last.asa360_id, "a register row for another farmer must not be used"
     assert_equal "State Bank of India", BankVerification.last.bank_name, "bank name comes from the IFSC when the app sends none"
+  end
+
+  test "the family's registration number is never saved as the farmer's ASA 360 id" do
+    with_register({ "id" => "ASA-777", "family_details" => { "registration_number" => "FAMILY-ID" } }) do
+      with_zoop(status: 200, body: { success: true, result: { verification_status: "VERIFIED" } }) do
+        post "/api/v1/farmer/bank/verify", params: @body.to_json, headers: @headers
+      end
+    end
+    assert_nil BankVerification.last.asa360_id
   end
 
   test "an ASA 360 id sent by the app is saved instead of the login's" do

@@ -96,9 +96,9 @@ module Api
         nil
       end
 
-      # The farmer's ASA 360 unique id, as sent by the app, else read from the
-      # ASA register by the farmer's mobile: family_details.registration_number
-      # (shown as "Unique ID" in the app). The register's row id is not it.
+      # The farmer's own ASA 360 unique id, as sent by the app, else read from
+      # the ASA register by the farmer's mobile: result.farmer_unique_id. The
+      # family's registration_number and the register's row id are not it.
       def asa360_unique_id(farmer)
         sent = param_value(:farmer_unique_id, :farmerUniqueId, :asa360_id, :asa_360_id, :asa360Id)
         return sent if sent.present?
@@ -111,8 +111,7 @@ module Api
         same_farmer = farmer.farmer_external_id.blank? || record[:id].blank? || record[:id].to_s == farmer.farmer_external_id.to_s
         return unless same_farmer
 
-        family = record[:family_details].is_a?(Hash) ? record[:family_details] : {}
-        (family["registration_number"].presence || record[:farmer_unique_id].presence).to_s.strip.presence
+        record[:farmer_unique_id].to_s.strip.presence
       rescue StandardError => e
         Rails.logger.warn("[Bank verify] ASA 360 id lookup failed: #{e.class}: #{e.message}")
         nil
