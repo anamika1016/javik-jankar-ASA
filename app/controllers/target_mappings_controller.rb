@@ -409,9 +409,7 @@ class TargetMappingsController < ApplicationController
   def fetch_external_farmer_count(village_id)
     uri = URI("https://asa.ploughmanagro.com/api/farmers/get_farmers.json")
     uri.query = URI.encode_www_form(data_type: "short", type: "village", village_id: village_id)
-    response = Net::HTTP.start(uri.hostname, uri.port, use_ssl: true, open_timeout: 3, read_timeout: 6) do |http|
-      http.get(uri.request_uri)
-    end
+    response = AsaApiClient.get(uri, open_timeout: 3, read_timeout: 6)
     return nil unless response.is_a?(Net::HTTPSuccess)
 
     payload = JSON.parse(response.body)
@@ -432,9 +430,7 @@ class TargetMappingsController < ApplicationController
 
     loop do
       uri.query = URI.encode_www_form(data_type: data_type, type: type, id_key => id, page: page, per_page: 500)
-      response = Net::HTTP.start(uri.hostname, uri.port, use_ssl: true, open_timeout: 4, read_timeout: 12) do |http|
-        http.get(uri.request_uri)
-      end
+      response = AsaApiClient.get(uri, open_timeout: 4, read_timeout: 12)
       return nil unless response.is_a?(Net::HTTPSuccess)
 
       payload = JSON.parse(response.body)

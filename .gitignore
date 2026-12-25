@@ -29,3 +29,6 @@
 
 # Firebase service account key -- never commit this.
 config/fcm-service-account.json
+
+# Local ASA API credentials.
+/config/asa_api.local.json
