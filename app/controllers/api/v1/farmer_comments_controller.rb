@@ -79,6 +79,20 @@ module Api
         send_file_inline(post.photos.find(params[:photo_id]))
       end
 
+      # A farmer can remove only their own comments. Deleting the linked chat
+      # message also removes its voice/photo attachments and public post.
+      def destroy
+        message = own_comment_message(params[:id])
+        delete_message!(message)
+        render json: { success: true, message: "Comment delete kar diya gaya.", id: message.id }
+      end
+
+      def destroy_all
+        messages = FarmerChatMessage.joins(:farmer_chatroom).where(farmer_chatrooms: { farmer_app_login_id: @login.id }, sender_type: "farmer").where.not(id: FarmerChatMessageDeletion.select(:farmer_chat_message_id)).order(:id).to_a
+        messages.each { |message| delete_message!(message) }
+        render json: { success: true, message: "Aapke sabhi comments delete kar diye gaye.", deleted_count: messages.size }
+      end
+
       private
 
       def load_farmer
@@ -123,6 +137,15 @@ module Api
       def send_file_inline(file)
         response.headers["X-Content-Type-Options"] = "nosniff"
         send_data file.download, type: file.content_type, filename: file.filename.to_s, disposition: "inline"
+      end
+
+      def own_comment_message(id)
+        FarmerChatMessage.joins(:farmer_chatroom).where(farmer_chatrooms: { farmer_app_login_id: @login.id }, sender_type: "farmer").find_by(id: id) ||
+          FarmerComment.where(farmer_app_login_id: @login.id).kept.find(id).farmer_chat_message
+      end
+
+      def delete_message!(message)
+        message.delete_for_everyone!(by_type: "farmer", by_name: @login.full_name)
       end
 
       def payload(post, replies)

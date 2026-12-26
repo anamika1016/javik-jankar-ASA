@@ -86,6 +86,24 @@ the web Farmer Chatroom; then it shows in this public section. Success
 Voice: M4A/AAC is preferred (plays everywhere); MP3, Ogg, WAV, WebM, AMR,
 3GP are also accepted. Up to 10 MB.
 
+## Delete comments
+
+Delete one of the signed-in farmer's own comments (including a comment that
+was already made public):
+
+```
+DELETE /api/v1/farmer/comments/:id
+```
+
+Delete all of the signed-in farmer's comments:
+
+```
+DELETE /api/v1/farmer/comments
+```
+
+Both endpoints return `success: true`; the all-comments response also returns
+`deleted_count`. Another farmer's comment returns `404`.
+
 ## Playing voice notes
 
 All `voice_url` / attachment URLs need `Authorization: Bearer <farmer_token>`.

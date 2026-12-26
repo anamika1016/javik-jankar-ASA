@@ -20,6 +20,7 @@ Rails.application.routes.draw do
     # Moderation: make a message public/private, block or unblock the farmer.
     post "messages/:message_id/publish", on: :member, action: :publish_message, as: :publish_message
     post "messages/:message_id/delete", on: :member, action: :destroy_message, as: :destroy_message
+    patch "messages/:message_id/edit", on: :member, action: :edit_message, as: :edit_message
     post "messages/:message_id/unpublish", on: :member, action: :unpublish_message, as: :unpublish_message
     post :block, on: :member
     post :unblock, on: :member
@@ -119,6 +120,8 @@ Rails.application.routes.draw do
       # Public section: chat questions and answers a moderator made public.
       get "farmer/comments", to: "farmer_comments#index"
       post "farmer/comments", to: "farmer_comments#create"
+      delete "farmer/comments", to: "farmer_comments#destroy_all"
+      delete "farmer/comments/:id", to: "farmer_comments#destroy"
       get "farmer/comments/:id/voice", to: "farmer_comments#voice", as: :farmer_comment_voice
       get "farmer/comments/:id/photos/:photo_id", to: "farmer_comments#photo", as: :farmer_comment_photo
       # Bank account verification through Zoop (farmer or staff token).

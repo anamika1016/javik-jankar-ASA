@@ -138,6 +138,20 @@ class FarmerChatroomsController < ApplicationController
     redirect_to farmer_chatroom_path(room), notice: "Message sabke liye delete kar diya gaya."
   end
 
+  def edit_message
+    room = FarmerChatroom.resolve(params[:id])
+    message = room.messages.find(params[:message_id])
+    unless chat_moderator?
+      return redirect_to farmer_chatroom_path(room), alert: "Message edit karne ka right aapke paas nahi hai."
+    end
+    body = params[:body].to_s.strip
+    raise ActiveRecord::RecordInvalid, message if body.blank? || body.length > 5000 || message.deleted?
+    message.update!(body: body)
+    redirect_to farmer_chatroom_path(room), notice: "Message edit kar diya gaya."
+  rescue ActiveRecord::RecordInvalid
+    redirect_to farmer_chatroom_path(room), alert: "Deleted message ya empty message edit nahi kar sakte."
+  end
+
   def block
     room = FarmerChatroom.resolve(params[:id])
     FarmerCommentBlock.find_or_create_by!(farmer_app_login_id: room.farmer_app_login_id) { |block| block.blocked_by = moderator_name }
