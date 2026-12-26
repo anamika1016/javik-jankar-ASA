@@ -28,7 +28,13 @@ module FarmerBroadcast
     # State remains ID-based; the lower levels are the names saved by the form.
     scope :for_location, lambda { |login|
       state = login&.state_id.to_s.strip
-      scope = state.present? ? where(state_id: [nil, state]) : where(state_id: nil)
+      # Blank state_id is global only when state_name is also blank or
+      # explicitly All States. A legacy row labelled Odisha must not leak to
+      # an MP farmer just because its state_id was lost.
+      global_state = arel_table[:state_id].eq(nil).and(
+        arel_table[:state_name].eq(nil).or(arel_table[:state_name].eq("")).or(arel_table[:state_name].eq(ALL_STATES))
+      )
+      scope = state.present? ? where(arel_table[:state_id].eq(state).or(global_state)) : where(global_state)
       LOCATION_FIELDS.each do |field|
         value = login&.public_send(field).to_s.strip
         scope = scope.where(field => value.present? ? [nil, value] : nil)
