@@ -111,8 +111,11 @@ module Api
           id = params["#{type}_id"]
           next if id.blank?
 
-          visible = model == FarmerFaq ? model.active.for_state(@login.state_id) : model.active.for_location(@login)
-          return [type, visible.find(id)]
+          # The feed already decides which videos/news/FAQs the farmer may
+          # open. Public comments are global, like Google reviews: once a
+          # content item is public, its public comments must not be filtered
+          # again by the commenter's state/location.
+          return [type, model.find(id)]
         end
         [nil, nil]
       end
