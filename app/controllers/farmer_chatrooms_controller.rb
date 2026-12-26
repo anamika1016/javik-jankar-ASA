@@ -81,10 +81,11 @@ class FarmerChatroomsController < ApplicationController
         end
         return redirect_to farmer_chatroom_path(room), alert: "This conversation is closed. Reopen it to reply."
       end
+      reply_to_id = params[:reply_to_id].presence || room.messages.where(sender_type: "farmer").order(id: :desc).pick(:id)
       @reply = room.messages.create!(sender_type: "staff",
         sender_name: current_app_user["name"].presence || current_app_user["username"].presence || "Support",
         body: params[:body].to_s.strip, uploads: params.permit(attachments: [])[:attachments],
-        reply_to_id: params[:reply_to_id].presence)
+        reply_to_id: reply_to_id)
       publish_reply_for_farmer_app!(@reply)
     end
     if request.format.json?

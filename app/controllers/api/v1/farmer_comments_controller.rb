@@ -20,6 +20,7 @@ module Api
 
       # Newest posts first, each with its public replies oldest first.
       def index
+        sync_farmer_chat_replies!
         type, content = context
         posts = public_posts.top_level.for_context(type, content&.id)
         posts = posts.where("farmer_comments.id < ?", params[:before_id].to_i) if params[:before_id].present?
@@ -146,6 +147,25 @@ module Api
 
       def delete_message!(message)
         message.delete_for_everyone!(by_type: "farmer", by_name: @login.full_name)
+      end
+
+      # Older staff replies were saved in chat but not mirrored into the
+      # comments feed. Reconcile that once when the farmer opens the feed.
+      def sync_farmer_chat_replies!
+        room = FarmerChatroom.find_by(farmer_app_login_id: @login.id)
+        return unless room
+
+        last_farmer = nil
+        room.messages.order(:id).each do |message|
+          if message.sender_type == "farmer"
+            last_farmer = message
+          elsif last_farmer && !FarmerComment.exists?(farmer_chat_message_id: message.id)
+            FarmerComment.publish_chat_message!(last_farmer, by: "ASA Support") unless FarmerComment.exists?(farmer_chat_message_id: last_farmer.id)
+            FarmerComment.publish_chat_message!(message, by: "ASA Support")
+          end
+        end
+      rescue ArgumentError, ActiveRecord::RecordInvalid => error
+        Rails.logger.warn("Farmer app chat sync skipped: #{error.message}")
       end
 
       def payload(post, replies)
