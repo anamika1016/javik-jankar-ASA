@@ -20,6 +20,7 @@ module Api
 
       # Newest posts first, each with its public replies oldest first.
       def index
+        sync_private_comments!
         sync_farmer_chat_replies!
         type, content = context
         posts = public_posts.top_level.for_context(type, content&.id)
@@ -63,6 +64,7 @@ module Api
           message = room.messages.create!(sender_type: "farmer", sender_name: @login.full_name.presence || "Farmer",
             body: body, uploads: uploads, topic: content&.title,
             source_type: source ? type : nil, source_id: source&.id, source_title: source&.title)
+          mirror_private_comment!(message, type, content, parent: parent)
         end
 
         render json: { success: true, message: "Comment bhej diya gaya. Moderator ke public karne tak ye sirf aapko dikhega.",
@@ -155,6 +157,38 @@ module Api
         message.delete_for_everyone!(by_type: "farmer", by_name: @login.full_name)
       end
 
+      def mirror_private_comment!(message, type, content, parent: nil)
+        return if FarmerComment.exists?(farmer_chat_message_id: message.id)
+
+        comment = FarmerComment.new(
+          farmer_chat_message: message, farmer_app_login: @login, parent: parent,
+          thread_farmer_app_login_id: @login.id, author_type: "farmer",
+          author_name: message.sender_name, body: message.body,
+          visibility: "private", context_type: type, context_id: content&.id,
+          context_title: content&.title
+        )
+        message.attachments.each do |file|
+          if FarmerChatMessage::IMAGE_TYPES.include?(file.content_type)
+            comment.photos.attach(file.blob)
+          elsif !comment.voice.attached?
+            comment.voice.attach(file.blob)
+          end
+        end
+        comment.save!
+      end
+
+      def sync_private_comments!
+        room = FarmerChatroom.find_by(farmer_app_login_id: @login.id)
+        return unless room
+
+        room.messages.where(sender_type: "farmer").find_each do |message|
+          next if FarmerComment.exists?(farmer_chat_message_id: message.id)
+          type = message.source_type.presence_in(CONTEXT_MODELS.keys)
+          content = type ? CONTEXT_MODELS[type].find_by(id: message.source_id) : nil
+          mirror_private_comment!(message, type, content)
+        end
+      end
+
       # Older staff replies were saved in chat but not mirrored into the
       # comments feed. Reconcile that once when the farmer opens the feed.
       def sync_farmer_chat_replies!
@@ -186,6 +220,7 @@ module Api
           mine: post.farmer_app_login_id.present? && post.farmer_app_login_id == @login.id,
           context_type: post.context_type, context_id: post.context_id, context_title: post.context_title,
           visibility: post.visibility, status: "Public", public: true,
+          published_by: post.published_by,
           created_at: post.created_at,
           replies: replies.map { |reply| payload(reply, []).except(:replies) }
         }
