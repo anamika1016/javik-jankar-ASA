@@ -14,7 +14,9 @@
       <div class="module-card-header"><h2>Pending comments</h2><span class="fc-count"><%= @pending_comments.size %></span></div>
       <% @pending_comments.each do |comment| %>
         <%= render "comment", comment: comment, search: @search %>
-        <% @pending_replies.fetch(comment.id, []).each { |reply| %><%= render "comment", comment: reply, search: @search %><% end %>
+        <% @pending_replies.fetch(comment.id, []).each do |reply| %>
+          <%= render "comment", comment: reply, search: @search %>
+        <% end %>
       <% end %>
     </section>
   <% end %>
