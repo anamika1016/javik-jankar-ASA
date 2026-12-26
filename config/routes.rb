@@ -34,6 +34,7 @@ Rails.application.routes.draw do
       get "photos/:photo_id", action: :photo, as: :photo
     end
     post :unblock, on: :collection
+    post :publish_all, on: :collection
   end
   get "farmer-locations", to: "farmer_locations#index", as: :farmer_locations
   get "news-views", to: "farmer_news_views#index", as: :farmer_news_views

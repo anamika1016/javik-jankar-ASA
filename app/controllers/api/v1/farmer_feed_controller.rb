@@ -5,6 +5,8 @@ module Api
     class FarmerFeedController < ActionController::API
       MAX_ITEMS = 100
 
+      after_action { response.headers["Cache-Control"] = "private, no-store" }
+
       def news
         return unless (login = authenticate_farmer!)
 

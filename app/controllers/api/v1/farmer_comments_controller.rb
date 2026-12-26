@@ -30,6 +30,7 @@ module Api
         render json: {
           success: true, blocked: FarmerCommentBlock.blocked?(@login.id), context_type: type, context_id: content&.id,
           comments: posts.map { |post| payload(post, replies.fetch(post.id, [])) },
+          comments_count: posts.size,
           next_before_id: posts.size == PAGE_SIZE ? posts.last.id : nil
         }
       end
@@ -181,6 +182,7 @@ module Api
           image_url: post.photos.first ? api_v1_farmer_comment_photo_url(post, photo_id: post.photos.first.id) : nil,
           mine: post.farmer_app_login_id.present? && post.farmer_app_login_id == @login.id,
           context_type: post.context_type, context_id: post.context_id, context_title: post.context_title,
+          visibility: post.visibility, status: "Public", public: true,
           created_at: post.created_at,
           replies: replies.map { |reply| payload(reply, []).except(:replies) }
         }

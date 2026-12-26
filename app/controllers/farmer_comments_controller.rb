@@ -39,6 +39,12 @@ class FarmerCommentsController < ApplicationController
     back notice: "Farmer unblock kar diya gaya."
   end
 
+  def publish_all
+    comments = FarmerComment.kept.where(visibility: "private").order(:id).to_a
+    comments.each { |comment| comment.publish!(by: moderator_name) }
+    back notice: "#{comments.size} posts/replies app mein public kar diye gaye."
+  end
+
   def voice
     return head :not_found unless @comment.voice.attached?
 
