@@ -30,7 +30,7 @@ Staff use their existing web session; the staff reply form includes its CSRF tok
 | POST | `/api/v1/farmer/faqs/:faq_id/questions` | Continue the same conversation, with FAQ context |
 | POST | `/api/v1/farmer/videos/:video_id/questions` | Continue the same conversation, with lesson context |
 
-Content-specific requests must reference active, published content visible to that farmer. All States questions and generic chats work even when the farmer has no state. A new valid question reopens a closed chat when sent through the open/reuse endpoint. A message posted directly to a closed room returns 422 until it is reopened.
+Content-specific requests must reference active, published content visible to that farmer. News and video visibility matches the farmer's State, District, Block, Gram Panchayat and Village; a blank targeting level means All. All States questions and generic chats work even when the farmer has no state. A new valid question reopens a closed chat when sent through the open/reuse endpoint. A message posted directly to a closed room returns 422 until it is reopened.
 
 Initial timeline requests return the newest 100 messages in chronological order, including the latest staff reply. Poll with `after_id=<next_after_id>` for new messages. Load older history with `before_id=<next_before_id>`. To traverse from the very beginning, explicitly send `after_id=0`. Continue until an empty messages array is returned. Empty polling responses retain the supplied after cursor. FAQ lists use `before_id` and are limited to 50 records.
 

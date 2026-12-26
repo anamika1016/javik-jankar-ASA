@@ -1,10 +1,10 @@
 # Farmer entry locations and News Views
 
-The location change is limited to entry forms and their lists. Existing top filters, farmer feed visibility, public-post APIs, bank verification APIs, and notification recipient selection keep their previous behavior.
+The FCO/TO removal is limited to the requested News, Videos, Video Views, News Views, FAQ, Chatroom and Public Posts screens. Farmer 360 Details, Farmer App Logins and Bank Verifications keep their original FCO/TO display. FCO and TO also remain available in the wider location service.
 
 ## Entry forms
 
-News, Videos and FAQ forms dynamically load State → District → Block → Gram Panchayat → Village → FCO → TO Name. All choices use the same remote sources as Target Mapping: `OfficeTerritoryDirectory.items` (`get_office_detail_list`) for State, Gram Panchayat, FCO and TO; `district_all?state_id=...` and `block_all?district_id=...` for exact parent-scoped District and Block choices; `vill_all?block_id=...` for Village. Gram Panchayat filtering uses the API's `gram_panchayat_id`. FCO and TO use the API office categories and parent IDs, including office names that do not contain “FCO” or “TO”. No local location-master, Office Setup, or farmer-login fallback is mixed into these choices. The shared Office List service retains its existing fresh/stale API cache behavior.
+News, Videos and FAQ forms dynamically load State → District → Block → Gram Panchayat → Village. FCO and TO are not form fields on these screens. The remaining choices use the same remote location sources and dependent parent matching as before.
 
 The existing create/update routes store these fields in the record:
 
@@ -14,11 +14,21 @@ The existing create/update routes store these fields in the record:
 | `/farmer-videos` | `farmer_video` |
 | `/farmer-faqs` | `farmer_faq` |
 
-Fields: `state_id`, `district_name`, `block_name`, `gram_panchayat_name`, `village_name`, `fco_name`, `to_name`. State uses its existing ASA ID; remaining dropdown values are names. Empty values clear the saved field. Saving location fields does not add feed or push restrictions beyond the existing state behavior.
+Fields: `state_id`, `district_name`, `block_name`, `gram_panchayat_name`, `village_name`. State uses its existing ASA ID; remaining dropdown values are names. Empty values clear the saved field. Existing FCO/TO columns are left unchanged in storage but are not editable on these forms.
 
 `GET /farmer-locations` supplies dependent dropdown choices and requires a staff web session. It accepts the preceding location selections and returns `{ "success": true, "options": { "district_name": [["Dhar", "Dhar"]], ... } }`. This lookup is used only by entry forms; it is not a top-of-page filter or farmer administration API.
 
-Entry lists display the saved location details. Read-only Login, Bank Verification, Chatroom, Public Posts and Video Views lists show location data from the associated farmer profile; no artificial entry form was added to these reports.
+News, Videos and FAQ entry lists display the saved location details without FCO/TO. The requested Chatroom, Public Posts, Video Views and News Views displays likewise stop at Village. Login and Bank Verification displays are unchanged.
+
+## Farmer News and Video visibility
+
+GET /api/v1/farmer/news and GET /api/v1/farmer/videos match every selected level against the logged-in farmer:
+
+- A selected State must match state_id.
+- Selected District, Block, Gram Panchayat and Village must match the farmer's saved names.
+- A blank level means All at that level.
+
+Therefore an item targeted to a specific State/District/Block/Gram Panchayat/Village is returned only to a farmer at that location. An item published with all location levels blank is returned to all farmers. The same visibility check is used when reporting a News/Video view or opening its related public context.
 
 ## News Views (retained as requested)
 
@@ -42,7 +52,7 @@ Device and app version are optional. Reuse the same session ID for retries and a
 {"success":true,"view_id":42,"viewed_at":"2026-12-24T10:30:00.000Z"}
 ```
 
-Missing/oversized session ID: `422`; session reused for another news item: `409`; missing/invalid farmer token: `401`; unavailable, future, inactive or inaccessible-state news: `404`. Other location fields do not restrict news access.
+Missing/oversized session ID: `422`; session reused for another news item: `409`; missing/invalid farmer token: `401`; unavailable, future, inactive or location-mismatched news: `404`.
 
 Counts begin when the app integrates this call. Historical openings cannot be reconstructed. News readership requires admin access, the Farmer News permission, or the News Views permission.
 

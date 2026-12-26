@@ -179,7 +179,7 @@ module Api
         if support_input[:faq_id].present?
           FarmerFaq.active.for_state(@login.state_id).where("published_at <= ?", Time.current).find(support_input[:faq_id])
         elsif support_input[:video_id].present?
-          FarmerVideo.active.for_state(@login.state_id).where("published_at <= ?", Time.current).find(support_input[:video_id])
+          FarmerVideo.active.for_location(@login).where("published_at <= ?", Time.current).find(support_input[:video_id])
         end
       end
 

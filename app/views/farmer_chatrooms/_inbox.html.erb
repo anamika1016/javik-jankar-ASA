@@ -10,7 +10,7 @@
           <div class="messenger-chat-top"><%= link_to name, farmer_chatroom_path(room, state: @state_filter.presence, status: @status_filter.presence), class: "messenger-farmer-name", data: { turbo_frame: "_top" } %><time><%= room.updated_at.in_time_zone.strftime("%H:%M") %></time></div>
           <%= link_to room.subject, farmer_chatroom_path(room), class: "messenger-subject", data: { turbo_frame: "_top" } %>
           <p class="messenger-snippet"><%= '✓ ' if room.last_sender_type == 'staff' %><%= room.last_message_preview.presence || "Waiting for the farmer's first message" %></p>
-          <div class="messenger-chat-bottom"><span><%= farmer_location_text(room.farmer_app_login) %></span><span class="support-badge <%= 'pending' if room.reply_pending? %>"><%= room.reply_pending? ? "#{room.pending_messages_count} pending" : (room.status == "Closed" ? "Closed" : (room.last_sender_type.nil? ? "Awaiting farmer question" : "Replied")) %></span></div>
+          <div class="messenger-chat-bottom"><span><%= farmer_location_text(room.farmer_app_login, include_office: false) %></span><span class="support-badge <%= 'pending' if room.reply_pending? %>"><%= room.reply_pending? ? "#{room.pending_messages_count} pending" : (room.status == "Closed" ? "Closed" : (room.last_sender_type.nil? ? "Awaiting farmer question" : "Replied")) %></span></div>
           <%= link_to "Open & Reply →", farmer_chatroom_path(room), class: "messenger-open", data: { turbo_frame: "_top" } %>
         </div>
       </article>

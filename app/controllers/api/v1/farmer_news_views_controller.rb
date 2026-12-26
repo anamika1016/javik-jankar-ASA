@@ -4,7 +4,7 @@ module Api
       def create
         return unless (login = authenticate_farmer!)
 
-        news = FarmerNewsItem.active.for_state(login.state_id).where("published_at <= ?", Time.current).find_by(id: params[:news_id])
+        news = FarmerNewsItem.active.for_location(login).where("published_at <= ?", Time.current).find_by(id: params[:news_id])
         return render json: { success: false, message: "News not found." }, status: :not_found unless news
 
         session_id = params[:session_id].to_s.strip

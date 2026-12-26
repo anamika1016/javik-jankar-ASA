@@ -1,7 +1,7 @@
 module Api
   module V1
-    # News and videos for the signed-in farmer: items published to their own
-    # state plus items published to all states, newest first.
+    # News and videos for the signed-in farmer: items published to their
+    # matching location levels plus items published to all locations.
     class FarmerFeedController < ActionController::API
       MAX_ITEMS = 100
 
@@ -35,7 +35,7 @@ module Api
 
       # One indexed query per request; nothing is loaded per item.
       def feed(model, login)
-        model.active.for_state(login.state_id).newest_first.limit(MAX_ITEMS).to_a
+        model.active.for_location(login).newest_first.limit(MAX_ITEMS).to_a
       end
 
       def authenticate_farmer!

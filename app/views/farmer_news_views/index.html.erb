@@ -24,12 +24,12 @@
         description: "Farmer news openings will appear here once reported by the app. Try clearing filters to see all activity." %>
     <% else %>
       <div class="table-shell"><table class="module-table compact-table">
-        <thead><tr><th>News</th><th>Farmer</th><% if @tab == "views" %><th>State / District / Block / Gram Panchayat / Village / FCO / TO</th><th>Viewed At</th><th>Device</th><% else %><th>Views</th><th>Last Viewed</th><% end %></tr></thead>
+        <thead><tr><th>News</th><th>Farmer</th><% if @tab == "views" %><th>State / District / Block / Gram Panchayat / Village</th><th>Viewed At</th><th>Device</th><% else %><th>Views</th><th>Last Viewed</th><% end %></tr></thead>
         <tbody><% @records.each do |row| %>
           <tr>
             <% if @tab == "views" %>
               <td><%= row.farmer_news_item.title %></td><td><%= row.farmer_app_login.full_name %><br><%= row.farmer_app_login.masked_mobile %></td>
-              <td><%= ([row.farmer_app_login.state_name] + FarmerLocations::FIELDS.drop(1).map { |field| row.farmer_app_login.public_send(field) }).compact_blank.join(" / ") %></td>
+              <td><%= ([row.farmer_app_login.state_name] + FarmerLocations::FORM_FIELDS.drop(1).map { |field| row.farmer_app_login.public_send(field) }).compact_blank.join(" / ") %></td>
               <td><%= farmer_login_time(row.viewed_at) %></td><td><%= row.device %></td>
             <% else %>
               <td><%= link_to row.report_title, farmer_news_views_path(**report_filters.merge(news_id: row.news_id, tab: "farmers")) %></td>

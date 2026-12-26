@@ -57,7 +57,8 @@ module Api
           id = params["#{type}_id"]
           next if id.blank?
 
-          return [type, model.active.for_state(@login.state_id).find(id)]
+          visible = model == FarmerFaq ? model.active.for_state(@login.state_id) : model.active.for_location(@login)
+          return [type, visible.find(id)]
         end
         [nil, nil]
       end

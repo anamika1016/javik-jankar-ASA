@@ -43,7 +43,8 @@ Response (200):
 ```
 
 Errors: 401 no/expired token; 404 video not found or not published for the
-farmer's state; 422 `missing_session_id`.
+farmer's matching State, District, Block, Gram Panchayat and Village; 422
+`missing_session_id`. A blank targeting level means All at that level.
 
 The server never lets the time watched go down, or grow faster than real
 time passes between reports, so a repeated or wrong report cannot inflate it.

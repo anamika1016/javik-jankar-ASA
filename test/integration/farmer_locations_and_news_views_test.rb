@@ -39,10 +39,10 @@ class FarmerLocationsAndNewsViewsTest < ActionDispatch::IntegrationTest
       assert_response :ok
       assert_select "select[name='#{scope}[block_name]']"
       assert_select "select[name='#{scope}[gram_panchayat_name]']"
-      assert_select "select[name='#{scope}[fco_name]']"
-      assert_select "select[name='#{scope}[to_name]']"
+      assert_select "select[name='#{scope}[fco_name]']", count: 0
+      assert_select "select[name='#{scope}[to_name]']", count: 0
       assert_select ".farmer-form-grid > .farmer-location-grid.span-12" do
-        assert_select "label.farmer-field.span-4", count: 7
+        assert_select "label.farmer-field.span-4", count: 5
       end
       assert_select "select[name='block_name']", count: 0
       assert_select "select[name='state_id']", count: 0
@@ -51,12 +51,13 @@ class FarmerLocationsAndNewsViewsTest < ActionDispatch::IntegrationTest
     assert_response :redirect
     news = FarmerNewsItem.find_by!(title: "Saved entry")
     assert_equal "Gram One", news.gram_panchayat_name
-    assert_equal "TO One", news.to_name
+    assert_nil news.fco_name
+    assert_nil news.to_name
     get edit_farmer_news_path(news)
     assert_response :ok
     assert_select "select[name='farmer_news_item[block_name]'] option[selected]", text: "Manawar"
     get farmer_news_index_path
-    assert_select "small.farmer-sub", text: /Dhar \/ Manawar \/ Gram One \/ Village One \/ FCO One \/ TO One/
+    assert_select "small.farmer-sub", text: /Dhar \/ Manawar \/ Gram One \/ Village One/
   end
 
   test "read-only pages have no new location filters" do
@@ -69,13 +70,47 @@ class FarmerLocationsAndNewsViewsTest < ActionDispatch::IntegrationTest
     end
   end
 
-  test "saved locations do not change existing state feed visibility" do
+  test "FCO remains available to callers outside the scoped Farmer 360 displays" do
+    helper = Object.new.extend(FarmerLocationsHelper)
+    assert_includes helper.farmer_location_text(@farmer), "FCO One"
+    refute_includes helper.farmer_location_text(@farmer, include_office: false), "FCO One"
+  end
+
+  test "saved locations control feed visibility at every selected level" do
     @news.update!(district_name: "Another District", block_name: "Another Block", fco_name: "Another FCO")
     get "/api/v1/farmer/news", headers: @headers
     assert_response :ok
-    assert_includes response.parsed_body.fetch("news").map { |row| row["id"] }, @news.id
+    assert_not_includes response.parsed_body.fetch("news").map { |row| row["id"] }, @news.id
     post "/api/v1/farmer/news/#{@news.id}/views", params: { session_id: "open-local" }, headers: @headers
+    assert_response :not_found
+  end
+
+  test "matching location is shown, blank location means all, and mismatch is hidden" do
+    @farmer.update!(district_name: "Dhar", block_name: "Manawar", gram_panchayat_name: "Gram One", village_name: "Village One")
+    matching = FarmerNewsItem.create!(title: "Matching village", state_id: "1", state_name: "MP",
+      district_name: "Dhar", block_name: "Manawar", gram_panchayat_name: "Gram One", village_name: "Village One")
+    wrong_village = FarmerNewsItem.create!(title: "Other village", state_id: "1", state_name: "MP",
+      district_name: "Dhar", block_name: "Manawar", gram_panchayat_name: "Gram One", village_name: "Village Two")
+    all_states = FarmerNewsItem.create!(title: "All farmers")
+
+    get "/api/v1/farmer/news", headers: @headers
     assert_response :ok
+    ids = response.parsed_body.fetch("news").map { |row| row["id"] }
+    assert_includes ids, matching.id
+    assert_includes ids, all_states.id
+    assert_not_includes ids, wrong_village.id
+
+    matching_video = FarmerVideo.create!(title: "Matching video", video_url: "https://youtu.be/abc123",
+      state_id: "1", state_name: "MP", district_name: "Dhar", block_name: "Manawar",
+      gram_panchayat_name: "Gram One", village_name: "Village One")
+    wrong_video = FarmerVideo.create!(title: "Other video", video_url: "https://youtu.be/def456",
+      state_id: "1", state_name: "MP", district_name: "Dhar", block_name: "Manawar",
+      gram_panchayat_name: "Gram One", village_name: "Village Two")
+    get "/api/v1/farmer/videos", headers: @headers
+    assert_response :ok
+    video_ids = response.parsed_body.fetch("videos").map { |row| row["id"] }
+    assert_includes video_ids, matching_video.id
+    assert_not_includes video_ids, wrong_video.id
   end
 
   test "news reporting is idempotent and rejects session reuse for other news" do

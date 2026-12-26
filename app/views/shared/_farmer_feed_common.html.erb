@@ -1,7 +1,7 @@
 <%# Location fields stored with the entry and displayed in its list. %>
-<% values = record.attributes.slice(*FarmerLocations::FIELDS) %>
+<% values = record.attributes.slice(*FarmerLocations::FORM_FIELDS) %>
 <%= render "shared/farmer_locations", values: values,
-  choices: FarmerLocations.options(values), scope: form.object_name %>
+  choices: FarmerLocations.options(values), fields: FarmerLocations::FORM_FIELDS, scope: form.object_name %>
 
 <label class="farmer-field span-4">
   <span>Publish Date &amp; Time</span>

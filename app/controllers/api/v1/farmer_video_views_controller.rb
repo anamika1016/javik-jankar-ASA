@@ -7,7 +7,7 @@ module Api
       def create
         return unless (login = authenticate_farmer!)
 
-        video = FarmerVideo.active.for_state(login.state_id).find_by(id: params[:video_id])
+        video = FarmerVideo.active.for_location(login).find_by(id: params[:video_id])
         return render json: { success: false, message: "Video not found." }, status: :not_found unless video
 
         session_id = params[:session_id].to_s.strip

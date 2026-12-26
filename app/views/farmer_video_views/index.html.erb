@@ -50,7 +50,7 @@
               <% end %>
             </tbody>
           <% elsif @tab == "farmers" %>
-            <thead><tr><th>Farmer</th><th>State / District / Block / Gram Panchayat / Village / FCO / TO</th><th>Video</th><th>Video state</th><th class="num">Times watched</th><th class="num">Total min</th><th>Watched fully</th><th>First watched</th><th>Last watched</th></tr></thead>
+            <thead><tr><th>Farmer</th><th>State / District / Block / Gram Panchayat / Village</th><th>Video</th><th>Video state</th><th class="num">Times watched</th><th class="num">Total min</th><th>Watched fully</th><th>First watched</th><th>Last watched</th></tr></thead>
             <tbody>
               <% @page_rows.each do |r| %>
                 <tr><td><span class="vv-strong"><%= r[:farmer].presence || "-" %></span><br><small class="vv-muted"><%= r[:mobile] %></small></td><td><%= r[:location].presence || tag.span("State not in register", class: "vv-muted") %></td><td><%= r[:title] %></td><td><span class="vv-state"><%= r[:video_state] %></span></td><td class="num"><%= r[:times] %></td><td class="num"><%= r[:minutes] %></td><td><%= yes_no.(r[:completed]) %></td><td><%= time_text(r[:first_watched]) %></td><td><%= time_text(r[:last_watched]) %></td></tr>

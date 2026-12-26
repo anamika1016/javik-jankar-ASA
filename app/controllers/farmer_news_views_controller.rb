@@ -20,12 +20,12 @@ class FarmerNewsViewsController < ApplicationController
       if @tab == "views"
         login = row.farmer_app_login
         [row.farmer_news_item.title, login.full_name, login.masked_mobile,
-          *FarmerLocations::FIELDS.drop(1).map { |field| login.public_send(field) }, login.state_name, row.viewed_at, row.device]
+          *FarmerLocations::FORM_FIELDS.drop(1).map { |field| login.public_send(field) }, login.state_name, row.viewed_at, row.device]
       else
         [row.report_title, row.try(:report_farmer), row.view_count, row.last_viewed_at]
       end
     end
-    headers = @tab == "views" ? ["News", "Farmer", "Mobile", *FarmerLocations::LABELS.drop(1), "State", "Viewed At", "Device"] : ["News", "Farmer", "Views", "Last Viewed"]
+    headers = @tab == "views" ? ["News", "Farmer", "Mobile", *FarmerLocations::LABELS.drop(1).first(4), "State", "Viewed At", "Device"] : ["News", "Farmer", "Views", "Last Viewed"]
     send_xlsx(headers: headers, rows: rows, filename: "news-views-#{@tab}-#{Date.current}.xlsx", sheet_name: "News Views")
   end
 
