@@ -62,7 +62,7 @@ class FarmerChatroomsController < ApplicationController
   end
 
   def load_messages
-    messages = @room.messages.with_attached_attachments.includes(:deletion)
+    messages = @room.messages.with_attached_attachments.includes(:deletion, reply_to: [:deletion, { attachments_attachments: :blob }])
     if params[:after_id].present?
       @messages = messages.where("id > ?", params[:after_id].to_i).limit(100).to_a
     else
@@ -83,7 +83,8 @@ class FarmerChatroomsController < ApplicationController
       end
       @reply = room.messages.create!(sender_type: "staff",
         sender_name: current_app_user["name"].presence || current_app_user["username"].presence || "Support",
-        body: params[:body].to_s.strip, uploads: params.permit(attachments: [])[:attachments])
+        body: params[:body].to_s.strip, uploads: params.permit(attachments: [])[:attachments],
+        reply_to_id: params[:reply_to_id].presence)
     end
     if request.format.json?
       render json: { success: true, message_id: @reply.id, chatroom_id: room.id,

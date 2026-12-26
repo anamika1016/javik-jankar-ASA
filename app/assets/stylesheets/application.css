@@ -15811,3 +15811,80 @@ html[data-dashboard-switching] .turbo-progress-bar { display: none !important; }
 .chat-delete-btn:hover {
   background: #fde4e1;
 }
+
+/* Farmer chat: reply to a particular message */
+.chat-quote {
+  display: grid;
+  gap: 2px;
+  margin: 8px 0 4px;
+  padding: 6px 10px;
+  border-left: 3px solid #1f7a45;
+  border-radius: 6px;
+  background: rgba(31, 122, 69, 0.08);
+  color: inherit;
+  font-size: 12px;
+  text-decoration: none;
+}
+
+.chat-quote strong {
+  color: #1f7a45;
+}
+
+.chat-quote span {
+  overflow: hidden;
+  color: #52675a;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.chat-reply-btn {
+  margin-top: 6px;
+  margin-right: 4px;
+}
+
+.chat-reply-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin: 0 0 8px;
+  padding: 8px 12px;
+  border-left: 4px solid #1f7a45;
+  border-radius: 8px;
+  background: #eef8f0;
+  font-size: 12px;
+}
+
+.chat-reply-bar[hidden] {
+  display: none;
+}
+
+.chat-reply-bar div {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.chat-reply-bar strong {
+  color: #1f7a45;
+}
+
+.chat-reply-bar span {
+  overflow: hidden;
+  color: #52675a;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.chat-reply-cancel {
+  border: 0;
+  background: transparent;
+  color: #52675a;
+  font-size: 16px;
+  cursor: pointer;
+}
+
+.support-message.is-highlighted {
+  box-shadow: 0 0 0 3px rgba(31, 122, 69, 0.35);
+  transition: box-shadow 0.2s ease;
+}

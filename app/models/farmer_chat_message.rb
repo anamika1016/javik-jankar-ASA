@@ -7,6 +7,12 @@ class FarmerChatMessage < ApplicationRecord
   has_many :push_messages, class_name: "FarmerPushMessage", as: :notifiable, dependent: :destroy
   belongs_to :farmer_chatroom, inverse_of: :messages, touch: true
   has_one :deletion, class_name: "FarmerChatMessageDeletion", dependent: :destroy
+  has_one :reply_link, class_name: "FarmerChatMessageReply", dependent: :destroy
+  has_one :reply_to, through: :reply_link
+  # The id of a message in the same chat this one replies to.
+  attr_accessor :reply_to_id
+  validate :reply_target_in_same_chat
+  after_create :link_reply
   validates :sender_type, inclusion: { in: %w[farmer staff] }
   validates :sender_name, presence: true
   validates :body, presence: true, unless: -> { attachments.attached? }
@@ -57,6 +63,17 @@ class FarmerChatMessage < ApplicationRecord
     deletion
   end
 
+  # A short look at a message for a reply's quote.
+  def quote_payload
+    kind = if deleted? then "deleted"
+    elsif attachments.any? { |file| IMAGE_TYPES.include?(file.content_type) } then "image"
+    elsif attachments.attached? then "audio"
+    else "text"
+    end
+    preview = deleted? ? DELETED_TEXT : body.to_s.strip.presence || { "image" => "📷 Photo", "audio" => "🎙️ Voice message" }[kind].to_s
+    { id: id, sender_type: sender_type, sender_name: sender_name, kind: kind, preview: preview.truncate(120), deleted: deleted? }
+  end
+
   def attachment_kind(attachment)
     IMAGE_TYPES.include?(attachment.content_type) ? "image" : "audio"
   end
@@ -82,6 +99,20 @@ class FarmerChatMessage < ApplicationRecord
       errors.add(:attachments, "must be 10 MB or smaller per file") if attachment.byte_size > MAX_ATTACHMENT_SIZE
       errors.add(:attachments, "cannot be empty") if attachment.byte_size.zero?
     end
+  end
+
+  def reply_target
+    return if reply_to_id.blank?
+
+    @reply_target ||= FarmerChatMessage.find_by(id: reply_to_id, farmer_chatroom_id: farmer_chatroom_id)
+  end
+
+  def reply_target_in_same_chat
+    errors.add(:reply_to_id, "is not a message in this chat") if reply_to_id.present? && reply_target.nil?
+  end
+
+  def link_reply
+    create_reply_link!(reply_to: reply_target) if reply_target
   end
 
   def update_inbox

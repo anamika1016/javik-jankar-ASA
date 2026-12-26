@@ -69,7 +69,7 @@ module Api
       end
 
       def render_timeline(room)
-        messages = room.messages.with_attached_attachments.includes(:deletion)
+        messages = room.messages.with_attached_attachments.includes(:deletion, reply_to: [:deletion, { attachments_attachments: :blob }])
         if params[:after_id].present?
           messages = messages.where("id > ?", params[:after_id].to_i).limit(100).to_a
         else
@@ -144,7 +144,7 @@ module Api
 
       def support_input
         @support_input ||= begin
-          keys = %i[subject title body text message question faq_id video_id image image_file audio audio_file voice voice_note voice_file attachment file media_url image_url audio_url message_type type]
+          keys = %i[subject title body text message question faq_id video_id reply_to_id reply_to_message_id image image_file audio audio_file voice voice_note voice_file attachment file media_url image_url audio_url message_type type]
           array_keys = { attachments: [], files: [], images: [] }
           values = ActionController::Parameters.new.permit!
           %i[farmer_support chat_message message].each do |key|
@@ -163,7 +163,8 @@ module Api
           expected_attachment_kind: support_input[:message_type].presence || support_input[:type],
           topic: support_input[:subject].to_s.strip.presence || support_input[:title].to_s.strip.presence || source&.title,
           source_type: source.is_a?(FarmerFaq) ? "faq" : (source ? "video" : nil),
-          source_id: source&.id, source_title: source&.title }
+          source_id: source&.id, source_title: source&.title,
+          reply_to_id: support_input[:reply_to_id].presence || support_input[:reply_to_message_id].presence }
       end
 
       def message_supplied?
@@ -178,7 +179,7 @@ module Api
       def message_payload(message)
         if message.deleted?
           return message.slice(:id, :sender_type, :sender_name, :topic, :source_type, :source_id, :source_title, :created_at).merge(
-            "body" => FarmerChatMessage::DELETED_TEXT, "deleted" => true, "deleted_by" => message.deletion.deleted_by_type,
+            "reply_to" => nil, "body" => FarmerChatMessage::DELETED_TEXT, "deleted" => true, "deleted_by" => message.deletion.deleted_by_type,
             "attachments" => [], "image_url" => nil, "audio_url" => nil)
         end
 
@@ -188,6 +189,7 @@ module Api
             url: api_v1_farmer_chat_attachment_url(id: message.farmer_chatroom_id, message_id: message.id, attachment_id: file.id) }
         }
         message.slice(:id, :sender_type, :sender_name, :body, :topic, :source_type, :source_id, :source_title, :created_at).merge(
+          "reply_to" => message.reply_to&.quote_payload,
           "attachments" => files, "image_url" => files.find { |file| file[:kind] == "image" }&.dig(:url),
           "audio_url" => files.find { |file| file[:kind] == "audio" }&.dig(:url), "deleted" => false)
       end

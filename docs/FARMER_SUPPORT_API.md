@@ -131,3 +131,22 @@ leaves the public section. Every message now has a `deleted` flag.
 Timeline responses (`GET /api/v1/farmer/chat`, `/chatrooms/:id`) include
 `deleted_message_ids` (latest 200). While a chat is open, replace any shown
 message whose id is in that list with the deleted text.
+
+## Reply to a particular message
+
+Like WhatsApp's swipe-to-reply. When sending a message
+(`POST /api/v1/farmer/chatrooms/:id/messages`, or the open/reuse endpoint),
+add `reply_to_id` with the id of the message being answered (it must be in
+the same chat; another chat's message returns `422`).
+
+Every message now has `reply_to`: `null`, or the quoted message:
+
+```json
+"reply_to": { "id": 20, "sender_type": "staff", "sender_name": "Support",
+              "kind": "text", "preview": "Neem ka spray karein.", "deleted": false }
+```
+
+`kind` is `text`, `image`, `audio` or `deleted`; `preview` is a short text
+("📷 Photo" / "🎙️ Voice message" for files). Show it as a quote above the
+message; tapping it can scroll to the message with that `id`. Support staff
+reply to a particular message from the web Farmer Chatroom (↩ Reply).

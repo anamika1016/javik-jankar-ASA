@@ -1,7 +1,7 @@
 import { Controller } from "@hotwired/stimulus"
 
 export default class extends Controller {
-  static targets = ["log", "inbox", "refreshStatus", "sendStatus", "fileNames", "pendingCount"]
+  static targets = ["log", "inbox", "refreshStatus", "sendStatus", "fileNames", "pendingCount", "replyBar", "replySender", "replyPreview", "replyTo"]
   static values = { inboxUrl: String, messagesUrl: String, roomId: Number, lastMessageId: Number }
 
   connect() {
@@ -18,6 +18,34 @@ export default class extends Controller {
     clearInterval(this.timer)
     this.inboxRequest?.abort()
     this.messagesRequest?.abort()
+  }
+
+  // Reply to one particular message, like WhatsApp.
+  replyTo(event) {
+    event.preventDefault()
+    if (!this.hasReplyToTarget) return
+    const button = event.currentTarget
+    this.replyToTarget.value = button.dataset.messageId
+    this.replySenderTarget.textContent = button.dataset.sender || ""
+    this.replyPreviewTarget.textContent = button.dataset.preview || ""
+    this.replyBarTarget.hidden = false
+    this.element.querySelector(".messenger-composer textarea")?.focus()
+  }
+
+  cancelReply(event) {
+    event?.preventDefault()
+    if (!this.hasReplyToTarget) return
+    this.replyToTarget.value = ""
+    this.replyBarTarget.hidden = true
+  }
+
+  jumpTo(event) {
+    event.preventDefault()
+    const target = this.element.querySelector(`[data-message-id="${event.currentTarget.dataset.targetId}"]`)
+    if (!target) return
+    target.scrollIntoView({ behavior: "smooth", block: "center" })
+    target.classList.add("is-highlighted")
+    setTimeout(() => target.classList.remove("is-highlighted"), 1600)
   }
 
   selectedFiles(event) {
@@ -43,6 +71,7 @@ export default class extends Controller {
       const payload = await response.json()
       if (!response.ok || payload.success !== true) throw new Error(payload.message || "Reply could not be sent. Please try again.")
       form.reset()
+      this.cancelReply()
       if (this.hasFileNamesTarget) this.fileNamesTarget.textContent = "Photos & voice notes · up to 5 files, 10 MB each"
       if (this.hasSendStatusTarget) this.sendStatusTarget.textContent = "✓ Saved in the farmer's chat"
       this.scrollToLatest = true

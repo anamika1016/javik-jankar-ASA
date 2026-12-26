@@ -3,6 +3,13 @@
   <% if message.deleted? %>
     <p class="chat-deleted-text"><%= FarmerChatMessage::DELETED_TEXT %><small> · <%= message.deletion.deleted_by_type == "farmer" ? "farmer ne" : "staff ne" %>, <%= farmer_login_time(message.deletion.created_at) %></small></p>
   <% else %>
+  <% if (quoted = message.reply_to) %>
+    <% quote = quoted.quote_payload %>
+    <a href="#" class="chat-quote" data-action="farmer-chat#jumpTo" data-target-id="<%= quoted.id %>">
+      <strong><%= quote[:sender_type] == "staff" ? "Support · #{quote[:sender_name]}" : quote[:sender_name] %></strong>
+      <span><%= quote[:preview] %></span>
+    </a>
+  <% end %>
   <% if message.topic.present? || message.source_title.present? %><div class="messenger-message-topic"><%= message.source_type&.upcase || "Question" %> · <%= message.source_title.presence || message.topic %></div><% end %>
   <%= simple_format(message.body) %>
   <% message.attachments.each do |file| %>
@@ -31,6 +38,9 @@
       <% end %>
     </div>
   <% end %>
+  <button type="button" class="chat-mod-btn chat-reply-btn" data-action="farmer-chat#replyTo" data-message-id="<%= message.id %>"
+          data-sender="<%= message.sender_type == "staff" ? "Support · #{message.sender_name}" : message.sender_name %>"
+          data-preview="<%= truncate(message.body.to_s.strip.presence || (message.attachments.any? { |f| FarmerChatMessage::IMAGE_TYPES.include?(f.content_type) } ? "📷 Photo" : "🎙️ Voice message"), length: 120) %>">↩ Reply</button>
   <% if message.sender_type == "staff" || chat_moderator? %>
     <%= button_to "🗑 Delete for everyone", destroy_message_farmer_chatroom_path(room, message_id: message.id), class: "chat-mod-btn chat-delete-btn", form_class: "chat-mod-form", data: { turbo: false },
           form: { onsubmit: "return confirm('Ye message sabke liye delete karein? Farmer ki app se bhi hat jaayega aur wapas nahi aayega.')" } %>

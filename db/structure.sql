@@ -969,6 +969,38 @@ ALTER SEQUENCE public.farmer_chat_message_deletions_id_seq OWNED BY public.farme
 
 
 --
+-- Name: farmer_chat_message_replies; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.farmer_chat_message_replies (
+    id bigint NOT NULL,
+    farmer_chat_message_id bigint NOT NULL,
+    reply_to_message_id bigint NOT NULL,
+    created_at timestamp(6) without time zone NOT NULL,
+    updated_at timestamp(6) without time zone NOT NULL
+);
+
+
+--
+-- Name: farmer_chat_message_replies_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.farmer_chat_message_replies_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
+-- Name: farmer_chat_message_replies_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+--
+
+ALTER SEQUENCE public.farmer_chat_message_replies_id_seq OWNED BY public.farmer_chat_message_replies.id;
+
+
+--
 -- Name: farmer_chat_messages; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -5407,6 +5439,13 @@ ALTER TABLE ONLY public.farmer_chat_message_deletions ALTER COLUMN id SET DEFAUL
 
 
 --
+-- Name: farmer_chat_message_replies id; Type: DEFAULT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.farmer_chat_message_replies ALTER COLUMN id SET DEFAULT nextval('public.farmer_chat_message_replies_id_seq'::regclass);
+
+
+--
 -- Name: farmer_chat_messages id; Type: DEFAULT; Schema: public; Owner: -
 --
 
@@ -5689,6 +5728,14 @@ ALTER TABLE ONLY public.farmer_app_logins
 
 ALTER TABLE ONLY public.farmer_chat_message_deletions
     ADD CONSTRAINT farmer_chat_message_deletions_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: farmer_chat_message_replies farmer_chat_message_replies_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.farmer_chat_message_replies
+    ADD CONSTRAINT farmer_chat_message_replies_pkey PRIMARY KEY (id);
 
 
 --
@@ -7040,6 +7087,20 @@ CREATE INDEX index_farmer_chat_messages_on_farmer_chatroom_id ON public.farmer_c
 --
 
 CREATE INDEX index_farmer_chat_messages_on_timeline ON public.farmer_chat_messages USING btree (farmer_chatroom_id, id);
+
+
+--
+-- Name: index_farmer_chat_replies_on_message; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX index_farmer_chat_replies_on_message ON public.farmer_chat_message_replies USING btree (farmer_chat_message_id);
+
+
+--
+-- Name: index_farmer_chat_replies_on_reply_to; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX index_farmer_chat_replies_on_reply_to ON public.farmer_chat_message_replies USING btree (reply_to_message_id);
 
 
 --
@@ -13301,6 +13362,7 @@ ALTER TABLE ONLY public.farmer_news_views
 SET search_path TO "$user", public;
 
 INSERT INTO "schema_migrations" (version) VALUES
+('20261226160000'),
 ('20261226150000'),
 ('20261226140000'),
 ('20261226130000'),
