@@ -27,6 +27,11 @@
       <label class="messenger-attach" title="Attach photos or voice/audio"><span aria-hidden="true">＋</span><span class="messenger-sr-only">Attach photos or voice/audio files</span><%= form.file_field :attachments, multiple: true, accept: "image/jpeg,image/png,image/webp,image/gif,audio/*,.webm", data: { action: "change->farmer-chat#selectedFiles", voice_recorder_target: "input" } %></label>
       <button type="button" class="messenger-attach" title="Record a voice note" data-voice-recorder-target="button" data-action="voice-recorder#toggle">🎤</button>
       <%= form.text_area :body, rows: 2, maxlength: 5000, placeholder: "Type a reply…", aria: { label: "Your reply to the farmer" } %>
+      <div class="chat-emoji-picker" data-farmer-chat-target="emojiPicker">
+        <% %w[🙂 👍 👋 ❤️ 😂 🙏 🌾 ✅].each do |emoji| %>
+          <button type="button" class="chat-emoji" data-action="farmer-chat#insertEmoji" data-emoji="<%= emoji %>"><%= emoji %></button>
+        <% end %>
+      </div>
       <button type="submit" class="messenger-send" aria-label="Send Reply"><span aria-hidden="true">➤</span><span>Send Reply</span></button>
     </div>
     <div class="messenger-composer-footer"><small data-farmer-chat-target="fileNames">Photos &amp; voice notes · up to 5 files, 10 MB each</small><span data-farmer-chat-target="sendStatus" role="status"></span><small data-voice-recorder-target="status" role="status"></small></div>

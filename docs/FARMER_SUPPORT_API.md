@@ -60,6 +60,10 @@ The room object also includes state, last-message preview, source context and ti
 
 ## Photo and voice uploads
 
+Message `body` supports normal UTF-8 text and emoji (for example `🙏🌾✅`).
+The same Unicode text is returned unchanged by the farmer chat API, including
+when it is sent together with a voice or photo upload as multipart form data.
+
 Use `multipart/form-data` for files. Let the HTTP client generate its boundary; do not force `application/json`. Supported fields:
 
 - Multiple files: `attachments[]`, `files[]`, `images[]`.

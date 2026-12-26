@@ -30,28 +30,40 @@
       <% if is_public %><span class="chat-public-pill" title="App ke public section mein sab farmers ko dikh raha hai">🌐 Public</span><% end %>
       <% if chat_moderator? %>
         <% if is_public %>
-          <%= button_to "🔒 Make Private", unpublish_message_farmer_chatroom_path(room, message_id: message.id), class: "chat-mod-btn", form_class: "chat-mod-form", data: { turbo: false } %>
+          <%= button_to "Make Private", unpublish_message_farmer_chatroom_path(room, message_id: message.id), class: "chat-mod-btn", form_class: "chat-mod-form", data: { turbo: false } %>
         <% else %>
-          <%= button_to "🌐 Make Public", publish_message_farmer_chatroom_path(room, message_id: message.id), class: "chat-mod-btn is-primary", form_class: "chat-mod-form", data: { turbo: false },
+          <%= button_to "Make Public", publish_message_farmer_chatroom_path(room, message_id: message.id), class: "chat-mod-btn is-primary", form_class: "chat-mod-form", data: { turbo: false },
                 form: { onsubmit: "return confirm('Ye message app ke public section mein sab farmers ko dikhega. Public karein?')" } %>
         <% end %>
       <% end %>
     </div>
   <% end %>
-  <button type="button" class="chat-mod-btn chat-reply-btn" data-action="farmer-chat#replyTo" data-message-id="<%= message.id %>"
-          data-sender="<%= message.sender_type == "staff" ? "Support · #{message.sender_name}" : message.sender_name %>"
-          data-preview="<%= truncate(message.body.to_s.strip.presence || (message.attachments.any? { |f| FarmerChatMessage::IMAGE_TYPES.include?(f.content_type) } ? "📷 Photo" : "🎙️ Voice message"), length: 120) %>">↩ Reply</button>
-  <% if message.sender_type == "staff" || chat_moderator? %>
-    <% if chat_moderator? %>
-      <details class="chat-edit-form"><summary>✏️ Edit</summary>
-        <%= form_with url: edit_message_farmer_chatroom_path(room, message_id: message.id), method: :patch, local: true do |form| %>
-          <%= form.text_field :body, value: message.body, maxlength: 5000, required: true %>
-          <%= form.submit "Save" %>
+  <details class="chat-message-menu">
+    <summary aria-label="Message options">⋮</summary>
+    <div class="chat-message-menu-items">
+      <% if chat_moderator? %>
+        <% if is_public %>
+          <%= button_to "Make Private", unpublish_message_farmer_chatroom_path(room, message_id: message.id), class: "chat-menu-action", form_class: "chat-mod-form", data: { turbo: false } %>
+        <% else %>
+          <%= button_to "Make Public", publish_message_farmer_chatroom_path(room, message_id: message.id), class: "chat-menu-action", form_class: "chat-mod-form", data: { turbo: false } %>
         <% end %>
-      </details>
-    <% end %>
-    <%= button_to "🗑 Delete for everyone", destroy_message_farmer_chatroom_path(room, message_id: message.id), class: "chat-mod-btn chat-delete-btn", form_class: "chat-mod-form", data: { turbo: false },
-          form: { onsubmit: "return confirm('Ye message sabke liye delete karein? Farmer ki app se bhi hat jaayega aur wapas nahi aayega.')" } %>
-  <% end %>
+      <% end %>
+      <button type="button" class="chat-menu-action chat-reply-btn" data-action="farmer-chat#replyTo" data-message-id="<%= message.id %>"
+              data-sender="<%= message.sender_type == "staff" ? "Support · #{message.sender_name}" : message.sender_name %>"
+              data-preview="<%= truncate(message.body.to_s.strip.presence || (message.attachments.any? { |f| FarmerChatMessage::IMAGE_TYPES.include?(f.content_type) } ? "Photo" : "Voice message"), length: 120) %>">Reply</button>
+      <% if chat_moderator? %>
+        <details class="chat-edit-form"><summary>Edit</summary>
+          <%= form_with url: edit_message_farmer_chatroom_path(room, message_id: message.id), method: :patch, local: true do |form| %>
+            <%= form.text_field :body, value: message.body, maxlength: 5000, required: true %>
+            <%= form.submit "Save" %>
+          <% end %>
+        </details>
+      <% end %>
+      <% if message.sender_type == "staff" || chat_moderator? %>
+        <%= button_to "Delete", destroy_message_farmer_chatroom_path(room, message_id: message.id), class: "chat-menu-action chat-delete-btn", form_class: "chat-mod-form", data: { turbo: false },
+              form: { onsubmit: "return confirm('Ye message sabke liye delete karein? Farmer ki app se bhi hat jaayega aur wapas nahi aayega.')" } %>
+      <% end %>
+    </div>
+  </details>
   <% end %>
 </article>

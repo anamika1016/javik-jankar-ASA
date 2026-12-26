@@ -14760,7 +14760,7 @@ html[data-dashboard-switching] .turbo-progress-bar { display: none !important; }
 .support-empty { text-align: center; padding: 36px 16px; border: 1px dashed #ccd8d0; border-radius: 12px; }
 .support-empty p { max-width: 600px; margin: 12px auto 22px; line-height: 1.7; }
 .support-conversation { display: flex; flex-direction: column; gap: 16px; padding: 20px; background: #f1f5f3; border-radius: 14px; max-height: 560px; overflow: auto; }
-.support-message { max-width: 82%; padding: 14px 18px; border-radius: 14px 14px 14px 3px; background: #fff; border: 1px solid #dce5e0; color: #20342b; overflow-wrap: anywhere; }
+.support-message { position: relative; max-width: 82%; padding: 14px 18px; border-radius: 14px 14px 14px 3px; background: #fff; border: 1px solid #dce5e0; color: #20342b; overflow-wrap: anywhere; }
 .support-message.staff { align-self: flex-end; background: #e1f0e4; border-radius: 14px 14px 3px 14px; }
 .support-message-meta { display: flex; gap: 18px; justify-content: space-between; flex-wrap: wrap; font-size: 12px; color: #52675a; }
 .support-message p { line-height: 1.65; margin: 9px 0 0; }
@@ -15507,9 +15507,12 @@ html[data-dashboard-switching] .turbo-progress-bar { display: none !important; }
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 6px;
+  gap: 5px;
   margin-top: 8px;
 }
+
+/* All message actions live under the WhatsApp-style three-dot menu. */
+.chat-moderation { display: none; }
 
 .chat-mod-form {
   display: inline;
@@ -15517,7 +15520,8 @@ html[data-dashboard-switching] .turbo-progress-bar { display: none !important; }
 }
 
 .chat-mod-btn {
-  padding: 4px 10px;
+  min-height: 28px;
+  padding: 4px 9px;
   border: 1px solid #cfdcd4;
   border-radius: 999px;
   background: #fff;
@@ -15804,13 +15808,128 @@ html[data-dashboard-switching] .turbo-progress-bar { display: none !important; }
 }
 
 .chat-delete-btn {
-  margin-top: 6px;
   color: #a3271b;
+}
+
+.chat-edit-form {
+  display: inline-block;
+  margin-top: 6px;
+}
+
+.chat-edit-form summary {
+  display: inline-flex;
+  min-height: 28px;
+  align-items: center;
+  padding: 4px 9px;
+  border: 1px solid #cfdcd4;
+  border-radius: 999px;
+  color: #35574a;
+  cursor: pointer;
+  font-size: 11px;
+  font-weight: 700;
+  list-style: none;
+}
+
+.chat-edit-form summary::-webkit-details-marker { display: none; }
+
+.chat-edit-form form {
+  display: flex;
+  gap: 5px;
+  margin-top: 6px;
+}
+
+.chat-edit-form input[type="text"] {
+  width: min(260px, 55vw);
+  min-height: 28px;
+  padding: 4px 8px;
+  border: 1px solid #cfdcd4;
+  border-radius: 7px;
+  font: inherit;
+  font-size: 12px;
 }
 
 .chat-delete-btn:hover {
   background: #fde4e1;
 }
+
+.chat-message-menu {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  z-index: 3;
+}
+
+.chat-message-menu > summary {
+  display: grid;
+  width: 28px;
+  height: 28px;
+  place-items: center;
+  border-radius: 50%;
+  color: #5f7468;
+  cursor: pointer;
+  font-size: 20px;
+  line-height: 1;
+  list-style: none;
+}
+
+.chat-message-menu > summary::-webkit-details-marker { display: none; }
+.chat-message-menu > summary:hover { background: rgba(31, 122, 69, 0.1); }
+
+.chat-message-menu-items {
+  position: absolute;
+  top: 32px;
+  right: 0;
+  display: grid;
+  min-width: 130px;
+  padding: 5px;
+  border: 1px solid #dce7df;
+  border-radius: 10px;
+  background: #fff;
+  box-shadow: 0 8px 24px rgba(31, 57, 43, 0.18);
+}
+
+.chat-menu-action,
+.chat-message-menu-items .chat-edit-form summary {
+  display: block;
+  width: 100%;
+  min-height: 32px;
+  padding: 7px 10px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: #284b3b;
+  font: inherit;
+  font-size: 12px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.chat-menu-action:hover,
+.chat-message-menu-items .chat-edit-form summary:hover { background: #eef7f0; }
+.chat-message-menu-items .chat-edit-form { margin: 0; }
+.chat-message-menu-items .chat-edit-form form { padding: 5px; }
+
+.chat-emoji-picker {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 3px;
+  align-items: center;
+  margin-top: 4px;
+}
+
+.chat-emoji {
+  width: 27px;
+  height: 27px;
+  padding: 0;
+  border: 1px solid #e0e9e3;
+  border-radius: 50%;
+  background: #fff;
+  cursor: pointer;
+  font-size: 16px;
+  line-height: 1;
+}
+
+.chat-emoji:hover { background: #eef7f0; transform: scale(1.08); }
 
 /* Farmer chat: reply to a particular message */
 .chat-quote {

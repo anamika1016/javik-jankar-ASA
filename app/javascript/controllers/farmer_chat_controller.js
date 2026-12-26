@@ -1,7 +1,7 @@
 import { Controller } from "@hotwired/stimulus"
 
 export default class extends Controller {
-  static targets = ["log", "inbox", "refreshStatus", "sendStatus", "fileNames", "pendingCount", "replyBar", "replySender", "replyPreview", "replyTo"]
+  static targets = ["log", "inbox", "refreshStatus", "sendStatus", "fileNames", "pendingCount", "replyBar", "replySender", "replyPreview", "replyTo", "emojiPicker"]
   static values = { inboxUrl: String, messagesUrl: String, roomId: Number, lastMessageId: Number }
 
   connect() {
@@ -37,6 +37,17 @@ export default class extends Controller {
     if (!this.hasReplyToTarget) return
     this.replyToTarget.value = ""
     this.replyBarTarget.hidden = true
+  }
+
+  insertEmoji(event) {
+    const textarea = this.element.querySelector(".messenger-composer textarea")
+    if (!textarea) return
+    const emoji = event.currentTarget.dataset.emoji || ""
+    const start = textarea.selectionStart ?? textarea.value.length
+    const end = textarea.selectionEnd ?? textarea.value.length
+    textarea.value = textarea.value.slice(0, start) + emoji + textarea.value.slice(end)
+    textarea.focus()
+    textarea.selectionStart = textarea.selectionEnd = start + emoji.length
   }
 
   jumpTo(event) {
