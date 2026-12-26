@@ -21,12 +21,19 @@ class FarmerCommentsController < ApplicationController
     @total = scope.count
     @comments = scope.order(published_at: :desc, id: :desc).offset((@page - 1) * PER_PAGE).limit(PER_PAGE).to_a
     @replies = FarmerComment.kept.where(visibility: "public", parent_id: @comments.map(&:id)).with_attached_voice.with_attached_photos.order(:id).group_by(&:parent_id)
+    @pending_comments = FarmerComment.kept.top_level.where(visibility: "private").includes(:farmer_app_login, farmer_chat_message: { farmer_chatroom: :farmer_app_login }).with_attached_voice.with_attached_photos.order(created_at: :desc, id: :desc).limit(PER_PAGE).to_a
+    @pending_replies = FarmerComment.kept.where(visibility: "private", parent_id: @pending_comments.map(&:id)).with_attached_voice.with_attached_photos.order(:id).group_by(&:parent_id)
     @blocked = FarmerCommentBlock.includes(:farmer_app_login).order(created_at: :desc).to_a
   end
 
   def unpublish
     @comment.unpublish!
     back notice: "Post private kar diya gaya. Ab app mein nahi dikhega."
+  end
+
+  def publish
+    @comment.publish!(by: moderator_name)
+    back notice: "Post app mein public kar diya gaya."
   end
 
   def destroy

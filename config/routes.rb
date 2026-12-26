@@ -30,6 +30,7 @@ Rails.application.routes.draw do
   resources :farmer_comments, path: "public-posts", only: [:index, :destroy] do
     member do
       patch :unpublish
+      post :publish
       get :voice
       get "photos/:photo_id", action: :photo, as: :photo
     end

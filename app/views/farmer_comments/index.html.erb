@@ -9,6 +9,16 @@
     </div>
   </div>
 
+  <% if @pending_comments.any? %>
+    <section class="fc-thread fc-pending-section">
+      <div class="module-card-header"><h2>Pending comments</h2><span class="fc-count"><%= @pending_comments.size %></span></div>
+      <% @pending_comments.each do |comment| %>
+        <%= render "comment", comment: comment, search: @search %>
+        <% @pending_replies.fetch(comment.id, []).each { |reply| %><%= render "comment", comment: reply, search: @search %><% end %>
+      <% end %>
+    </section>
+  <% end %>
+
   <div class="fc-toolbar">
     <span class="fc-count"><%= pluralize(@total, "public post") %></span>
     <%= button_to "🌐 Make all public", publish_all_farmer_comments_path, method: :post, class: "fc-btn fc-btn-primary", form_class: "fc-inline", data: { turbo: false }, form: { onsubmit: "return confirm('Saare private posts aur replies farmer app mein public kar dein?')" } %>

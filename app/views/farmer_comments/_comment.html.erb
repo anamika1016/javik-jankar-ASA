@@ -8,7 +8,7 @@
       <strong class="fc-name"><%= comment.author_name %></strong>
       <span class="fc-role <%= staff ? 'is-staff' : '' %>"><%= staff ? "Support" : "Farmer" %></span>
       <time class="fc-time" datetime="<%= comment.created_at.iso8601 %>" title="<%= comment.created_at.in_time_zone.strftime('%d %b %Y, %I:%M %p') %>"><%= time_ago_in_words(comment.created_at) %> ago</time>
-      <span class="fc-pill is-public">Public</span>
+      <span class="fc-pill <%= comment.visibility == "public" ? "is-public" : "is-pending" %>"><%= comment.visibility == "public" ? "Public" : "Pending" %></span>
     </div>
     <% if comment.body.present? %><p class="fc-body"><%= comment.body %></p><% end %>
     <% unless reply %><p class="fc-time"><%= farmer_location_text(comment.farmer_app_login || room&.farmer_app_login, include_office: false) %></p><% end %>
@@ -24,7 +24,11 @@
       </div>
     <% end %>
     <div class="fc-actions">
-      <%= button_to "🔒 Make private", unpublish_farmer_comment_path(comment), method: :patch, params: { return_q: search }, class: "fc-btn fc-btn-ghost", form_class: "fc-inline" %>
+      <% if comment.visibility == "private" %>
+        <%= button_to "🌐 Make public", publish_farmer_comment_path(comment), method: :post, params: { return_q: search }, class: "fc-btn fc-btn-primary", form_class: "fc-inline" %>
+      <% else %>
+        <%= button_to "🔒 Make private", unpublish_farmer_comment_path(comment), method: :patch, params: { return_q: search }, class: "fc-btn fc-btn-ghost", form_class: "fc-inline" %>
+      <% end %>
       <%= button_to "🗑 Delete", farmer_comment_path(comment), method: :delete, params: { return_q: search }, class: "fc-btn fc-btn-danger", form_class: "fc-inline", form: { onsubmit: "return confirm('Ye post hata dein?')" } %>
       <% if room && !reply %><%= link_to "💬 Open chat", farmer_chatroom_path(room), class: "fc-btn fc-btn-ghost" %><% end %>
     </div>
