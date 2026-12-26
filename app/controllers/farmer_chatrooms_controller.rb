@@ -85,6 +85,7 @@ class FarmerChatroomsController < ApplicationController
         sender_name: current_app_user["name"].presence || current_app_user["username"].presence || "Support",
         body: params[:body].to_s.strip, uploads: params.permit(attachments: [])[:attachments],
         reply_to_id: params[:reply_to_id].presence)
+      publish_reply_for_farmer_app!(@reply)
     end
     if request.format.json?
       render json: { success: true, message_id: @reply.id, chatroom_id: room.id,
@@ -200,5 +201,19 @@ class FarmerChatroomsController < ApplicationController
 
   def moderator_name
     [current_app_user&.dig("name"), current_app_user&.dig("username")].map { |value| value.to_s.strip }.find(&:present?) || "Moderator"
+  end
+
+  # The farmer app polls the public comments endpoint for video questions.
+  # When staff replies to a farmer question from this screen, publish the
+  # question/reply pair immediately so text and voice reach that same feed.
+  def publish_reply_for_farmer_app!(reply)
+    parent_message = reply.reply_to
+    return unless parent_message&.sender_type == "farmer"
+
+    parent_post = FarmerComment.find_by(farmer_chat_message_id: parent_message.id)
+    parent_post ||= FarmerComment.publish_chat_message!(parent_message, by: moderator_name)
+    FarmerComment.publish_chat_message!(reply, by: moderator_name) unless FarmerComment.exists?(farmer_chat_message_id: reply.id, visibility: "public")
+  rescue ArgumentError, ActiveRecord::RecordInvalid => error
+    Rails.logger.warn("Farmer app reply sync skipped: #{error.message}")
   end
 end
