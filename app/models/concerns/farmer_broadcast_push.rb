@@ -10,6 +10,7 @@ module FarmerBroadcastPush
     has_many :push_messages, class_name: "FarmerPushMessage", as: :notifiable, dependent: :destroy
 
     after_create_commit :queue_push_notification
+    after_update_commit :queue_push_notification, if: :push_relevant_change?
   end
 
   def last_push_message
@@ -17,6 +18,10 @@ module FarmerBroadcastPush
   end
 
   private
+
+  def push_relevant_change?
+    active? && %w[state_id title description].any? { |field| saved_change_to_attribute?(field) }
+  end
 
   def queue_push_notification
     return unless active?
