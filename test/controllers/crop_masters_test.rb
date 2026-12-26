@@ -8,7 +8,7 @@ class CropMastersTest < ActionDispatch::IntegrationTest
   end
 
   test "season, type and crop masters save in hierarchy and the crop form cascades types by season" do
-    assert_difference("ModuleRecord.where(module_slug: 'crop-season-master').count", 2) do
+    assert_difference("ModuleEntry.where(module_slug: 'crop-season-master').count", 2) do
       post records_module_path("crop-season-master"), params: { module_record: { crop_season_name: "Kharif", status: "Active" } }
       post records_module_path("crop-season-master"), params: { module_record: { crop_season_name: "Rabi", status: "Active" } }
     end
@@ -17,7 +17,7 @@ class CropMastersTest < ActionDispatch::IntegrationTest
     assert_response :success
     assert_select "select[name='module_record[crop_season]'] option", text: "Kharif"
 
-    assert_difference("ModuleRecord.where(module_slug: 'crop-type-master').count", 2) do
+    assert_difference("ModuleEntry.where(module_slug: 'crop-type-master').count", 2) do
       post records_module_path("crop-type-master"), params: { module_record: { crop_season: "Kharif", crop_type_name: "Cereal", status: "Active" } }
       post records_module_path("crop-type-master"), params: { module_record: { crop_season: "Rabi", crop_type_name: "Pulse", status: "Active" } }
     end
@@ -31,34 +31,34 @@ class CropMastersTest < ActionDispatch::IntegrationTest
     assert_includes map, { "season" => "Kharif", "type" => "Cereal" }
     assert_includes map, { "season" => "Rabi", "type" => "Pulse" }
 
-    assert_difference("ModuleRecord.where(module_slug: 'crop-master').count", 1) do
+    assert_difference("ModuleEntry.where(module_slug: 'crop-master').count", 1) do
       post records_module_path("crop-master"), params: { module_record: { crop_season: "Kharif", crop_type: "Cereal", crop_name: "Paddy", grade: "A", status: "Active" } }
     end
-    crop = ModuleRecord.where(module_slug: "crop-master").last
+    crop = ModuleEntry.where(module_slug: "crop-master").last
     assert_equal %w[Kharif Cereal Paddy A], crop.data.values_at("crop_season", "crop_type", "crop_name", "grade")
   end
 
   test "crop masters reject blanks and duplicates" do
     post records_module_path("crop-season-master"), params: { module_record: { crop_season_name: "Kharif", status: "Active" } }
 
-    assert_no_difference("ModuleRecord.count") do
+    assert_no_difference("ModuleEntry.count") do
       post records_module_path("crop-season-master"), params: { module_record: { crop_season_name: " kharif ", status: "Active" } }
     end
     assert_response :unprocessable_entity
 
-    assert_no_difference("ModuleRecord.count") do
+    assert_no_difference("ModuleEntry.count") do
       post records_module_path("crop-type-master"), params: { module_record: { crop_season: "", crop_type_name: "Cereal", status: "Active" } }
     end
     assert_response :unprocessable_entity
 
     # Same type name under a different season is allowed.
     post records_module_path("crop-type-master"), params: { module_record: { crop_season: "Kharif", crop_type_name: "Cereal", status: "Active" } }
-    assert_difference("ModuleRecord.where(module_slug: 'crop-type-master').count", 1) do
+    assert_difference("ModuleEntry.where(module_slug: 'crop-type-master').count", 1) do
       post records_module_path("crop-type-master"), params: { module_record: { crop_season: "Rabi", crop_type_name: "Cereal", status: "Active" } }
     end
 
     # Editing a record without changing it is not a duplicate of itself.
-    season = ModuleRecord.find_by(module_slug: "crop-season-master")
+    season = ModuleEntry.find_by(module_slug: "crop-season-master")
     patch module_record_path("crop-season-master", season), params: { module_record: { crop_season_name: "Kharif", status: "Active" } }
     assert_response :redirect
   end
@@ -70,18 +70,18 @@ class CropMastersTest < ActionDispatch::IntegrationTest
     get module_path("crop-master")
     assert_select "input[name='module_record[grade]']"
 
-    assert_no_difference("ModuleRecord.where(module_slug: 'crop-master').count") do
+    assert_no_difference("ModuleEntry.where(module_slug: 'crop-master').count") do
       post records_module_path("crop-master"), params: { module_record: { crop_season: "Kharif", crop_type: "Cereal", crop_name: "Wheat", grade: "", status: "Active" } }
     end
     assert_response :unprocessable_entity
     assert_match "Grade", response.body
 
-    assert_difference("ModuleRecord.where(module_slug: 'crop-master').count", 2) do
+    assert_difference("ModuleEntry.where(module_slug: 'crop-master').count", 2) do
       post records_module_path("crop-master"), params: { module_record: { crop_season: "Kharif", crop_type: "Cereal", crop_name: "Wheat", grade: "A", status: "Active" } }
       post records_module_path("crop-master"), params: { module_record: { crop_season: "Kharif", crop_type: "Cereal", crop_name: "Wheat", grade: "B", status: "Active" } }
     end
 
-    assert_no_difference("ModuleRecord.where(module_slug: 'crop-master').count") do
+    assert_no_difference("ModuleEntry.where(module_slug: 'crop-master').count") do
       post records_module_path("crop-master"), params: { module_record: { crop_season: "Kharif", crop_type: "Cereal", crop_name: " wheat ", grade: " a ", status: "Active" } }
     end
     assert_response :unprocessable_entity
@@ -91,7 +91,7 @@ class CropMastersTest < ActionDispatch::IntegrationTest
   test "several grades typed together save one crop row per grade" do
     post records_module_path("crop-season-master"), params: { module_record: { crop_season_name: "Rabi", status: "Active" } }
     post records_module_path("crop-type-master"), params: { module_record: { crop_season: "Rabi", crop_type_name: "Cereal", status: "Active" } }
-    crops = -> { ModuleRecord.where(module_slug: "crop-master").select { |r| r.data["crop_name"] == "Wheat" }.map { |r| r.data["grade"] }.sort }
+    crops = -> { ModuleEntry.where(module_slug: "crop-master").select { |r| r.data["crop_name"] == "Wheat" }.map { |r| r.data["grade"] }.sort }
 
     get module_path("crop-master")
     assert_select "[data-crop-grades] input[name='module_record[grade]'][data-crop-grade-input]"
@@ -109,20 +109,20 @@ class CropMastersTest < ActionDispatch::IntegrationTest
     assert_equal %w[A B C D], crops.()
 
     # All of them already saved: nothing new, and the maker is told.
-    assert_no_difference("ModuleRecord.where(module_slug: 'crop-master').count") do
+    assert_no_difference("ModuleEntry.where(module_slug: 'crop-master').count") do
       post records_module_path("crop-master"), params: { module_record: { crop_season: "Rabi", crop_type: "Cereal", crop_name: "Wheat", grade: "A, B", status: "Active" } }
     end
     assert_response :unprocessable_entity
     assert_match "Grade A, B pehle se saved hai", response.body
 
     # A missing field stops all of them.
-    assert_no_difference("ModuleRecord.where(module_slug: 'crop-master').count") do
+    assert_no_difference("ModuleEntry.where(module_slug: 'crop-master').count") do
       post records_module_path("crop-master"), params: { module_record: { crop_season: "Rabi", crop_type: "", crop_name: "Barley", grade: "A, B", status: "Active" } }
     end
     assert_response :unprocessable_entity
 
     # Editing keeps one grade per row.
-    record = ModuleRecord.where(module_slug: "crop-master").find { |r| r.data["crop_name"] == "Wheat" && r.data["grade"] == "A" }
+    record = ModuleEntry.where(module_slug: "crop-master").find { |r| r.data["crop_name"] == "Wheat" && r.data["grade"] == "A" }
     patch module_record_path("crop-master", record), params: { module_record: { crop_season: "Rabi", crop_type: "Cereal", crop_name: "Wheat", grade: "A, E", status: "Active" } }
     assert_response :unprocessable_entity
     assert_match "ek hi Grade", response.body
@@ -139,7 +139,7 @@ class CropMastersTest < ActionDispatch::IntegrationTest
 
     # Switch off: only the hidden Inactive is sent.
     post records_module_path("crop-season-master"), params: { module_record: { crop_season_name: "Summer", status: "Inactive" } }
-    record = ModuleRecord.where(module_slug: "crop-season-master").find { |r| r.data["crop_season_name"] == "Summer" }
+    record = ModuleEntry.where(module_slug: "crop-season-master").find { |r| r.data["crop_season_name"] == "Summer" }
     assert_equal "Inactive", record.data["status"]
     get edit_module_record_path("crop-season-master", record)
     assert_select ".status-switch input[type=checkbox]:not([checked])"

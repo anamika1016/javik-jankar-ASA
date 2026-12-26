@@ -1,0 +1,214 @@
+/* Loaded only for Farmer 360 pages. Motion is finite, compositor-friendly,
+   and limited to the first few page sections; never animate table rows or
+   the chat inbox because it refreshes independently. */
+.farmer-workspace {
+  --fw-action-bg: #3e702d;
+  --fw-action-text: #fff;
+  --fw-soft-green: rgba(89, 143, 64, .09);
+  --fw-soft-blue: rgba(93, 140, 146, .09);
+  --fw-shadow: 0 4px 20px rgba(23, 33, 38, .035);
+}
+.farmer-workspace .module-page { gap: 22px; }
+.farmer-workspace .module-hero {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  align-items: center;
+  min-height: 156px;
+  padding: 30px;
+  border: 1px solid var(--vrp-line);
+  border-radius: 18px;
+  background: var(--vrp-panel);
+  box-shadow: var(--fw-shadow);
+}
+.farmer-workspace .module-hero::before {
+  content: "";
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 5px;
+  background: var(--vrp-primary);
+}
+.farmer-workspace .module-hero::after {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  width: 260px;
+  height: 260px;
+  right: -100px;
+  top: -110px;
+  border: 38px solid var(--fw-soft-green);
+  border-radius: 50%;
+  pointer-events: none;
+}
+.farmer-workspace .module-hero > div:first-child { min-width: 0; }
+.farmer-workspace .module-hero h1 { font-size: clamp(1.7rem, 2.5vw, 2.3rem); font-weight: 750; letter-spacing: -.035em; line-height: 1.2; }
+.farmer-workspace .module-hero .vrp-eyebrow { display: flex; align-items: center; gap: 8px; margin: 0 0 12px; color: var(--vrp-primary); font-size: 10px; font-weight: 800; letter-spacing: .13em; text-transform: uppercase; }
+.farmer-workspace .module-hero .vrp-eyebrow::before { content: ""; width: 7px; height: 7px; border-radius: 2px; background: currentColor; }
+.farmer-workspace .module-hero p:last-child { max-width: 740px; font-size: 13px; line-height: 1.7; }
+.farmer-workspace .dashboard-actions { display: flex; flex-wrap: wrap; gap: 8px; flex-shrink: 0; }
+.farmer-workspace :is(.module-card, .vv-card, .fc-thread, .fc-empty, .fw-empty) { border: 1px solid var(--vrp-line); border-radius: 16px; background: var(--vrp-panel); box-shadow: var(--fw-shadow); }
+.farmer-workspace .module-card { min-width: 0; padding: 24px; }
+.farmer-workspace .module-card-header { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px; margin-bottom: 22px; padding-bottom: 16px; border-bottom: 1px solid var(--vrp-line); }
+.farmer-workspace :is(.module-card-header h2, .fw-section-heading h2) { margin: 0; font-size: 16px; font-weight: 750; letter-spacing: -.015em; }
+.farmer-workspace .module-card > h2 { margin-top: 0; font-size: 17px; }
+.farmer-workspace .record-count { display: inline-flex; padding: 5px 10px; border: 1px solid var(--vrp-line); border-radius: 20px; color: var(--vrp-muted); background: var(--vrp-panel-soft); font-size: 11px; font-weight: 650; white-space: nowrap; }
+.farmer-workspace .fw-section-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 20px; }
+.farmer-workspace .fw-section-heading p { margin: 6px 0 0; color: var(--vrp-muted); font-size: 12px; line-height: 1.6; }
+
+/* Summary cards keep their existing, server-rendered numbers. */
+.farmer-workspace :is(.vv-stats, .farmer-stat-row) { gap: 16px; margin-bottom: 0; }
+.farmer-workspace .fw-three-stats { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.farmer-workspace :is(.vv-stat, .farmer-stat) { position: relative; min-width: 0; min-height: 104px; padding: 22px; border: 1px solid var(--vrp-line); border-radius: 14px; background: var(--vrp-panel); box-shadow: var(--fw-shadow); }
+.farmer-workspace .farmer-stat { gap: 10px; border-top: 3px solid var(--vrp-primary); }
+.farmer-workspace .farmer-stat.is-selected { background: var(--fw-soft-green); }
+.farmer-workspace :is(.vv-stat strong, .farmer-stat-value) { font-size: 29px; font-weight: 750; letter-spacing: -.04em; font-variant-numeric: tabular-nums; }
+.farmer-workspace :is(.vv-stat small, .farmer-stat-label) { display: block; margin-top: 5px; color: var(--vrp-muted); font-size: 12px; font-weight: 600; text-transform: none; letter-spacing: 0; }
+.farmer-workspace .vv-stat-icon { width: 46px; height: 46px; flex-shrink: 0; border-radius: 14px; background: var(--fw-soft-green); color: var(--vrp-primary); }
+.farmer-workspace .vv-stat:nth-child(2) .vv-stat-icon { background: var(--fw-soft-blue); color: var(--vrp-accent); }
+
+/* Consistent filters and publishing forms, including long publication names. */
+.farmer-workspace .fw-report-filter-form { display: grid; grid-template-columns: minmax(180px, 1.8fr) repeat(2, minmax(130px, 1fr)) minmax(160px, 1.3fr); gap: 16px; align-items: end; }
+.farmer-workspace .fw-report-filter-form .fw-filter-actions { grid-column: 1 / -1; display: flex; justify-content: flex-end; gap: 8px; padding-top: 14px; border-top: 1px solid var(--vrp-line); }
+.farmer-workspace :is(.farmer-field, .messenger-filters label) { min-width: 0; }
+.farmer-workspace :is(.farmer-field > span, .messenger-filters label > span) { color: var(--vrp-muted); font-size: 10px; font-weight: 750; letter-spacing: .045em; text-transform: uppercase; }
+.farmer-workspace :is(.farmer-field input, .farmer-field select, .farmer-field textarea, .farmer-inline-search input, .messenger-filters select) { min-height: 44px; max-width: 100%; padding: 10px 12px; border: 1px solid var(--vrp-line); border-radius: 9px; background: var(--vrp-panel); color: var(--vrp-text); font: inherit; font-size: 13px; }
+.farmer-workspace :is(.farmer-field select, .messenger-filters select) { width: 100%; text-overflow: ellipsis; }
+.farmer-workspace .farmer-field textarea { line-height: 1.7; resize: vertical; }
+.farmer-workspace .farmer-field input[type="file"] { padding: 8px; background: var(--vrp-panel-soft); border-style: dashed; }
+.farmer-workspace input::file-selector-button { margin-right: 12px; padding: 7px 11px; border: 0; border-radius: 6px; background: var(--fw-soft-green); color: var(--vrp-text); font: inherit; font-weight: 650; cursor: pointer; }
+.farmer-workspace .farmer-form-section { padding: 20px 0; border-color: var(--vrp-line); }
+.farmer-workspace .farmer-form-section:first-child { padding-top: 0; }
+.farmer-workspace .farmer-form-section-title { margin-bottom: 18px; color: var(--vrp-text); font-size: 13px; font-weight: 750; }
+.farmer-workspace .farmer-form-actions { display: flex; gap: 10px; justify-content: flex-end; margin-top: 22px; padding-top: 18px; border-top: 1px solid var(--vrp-line); }
+.farmer-workspace .farmer-field-hint { color: var(--vrp-muted); font-size: 11px; line-height: 1.6; }
+.farmer-workspace .farmer-location-grid { padding: 16px; border: 1px solid var(--vrp-line); border-radius: 12px; background: var(--vrp-panel-soft); }
+.farmer-workspace .farmer-filter-form { gap: 16px; }
+.farmer-workspace .farmer-filter-chips { flex-wrap: wrap; gap: 8px; }
+.farmer-workspace .fc-search { min-height: 44px; max-width: 100%; border-color: var(--vrp-line); border-radius: 10px; background: var(--vrp-panel); }
+.farmer-workspace .fc-search input { color: var(--vrp-text); font-size: 13px; }
+
+/* Buttons and tabs have short hover/press feedback, with no layout changes. */
+.farmer-workspace :is(.list-btn, .fc-btn, .support-button, .messenger-send) { display: inline-flex; align-items: center; justify-content: center; gap: 7px; min-height: 40px; padding: 10px 15px; border-radius: 9px; font: inherit; font-size: 12px; font-weight: 700; text-decoration: none; cursor: pointer; }
+.farmer-workspace .list-btn { border: 1px solid var(--vrp-line); background: var(--vrp-panel); color: var(--vrp-text); }
+.farmer-workspace :is(.list-btn.active, .list-btn.export, .fc-btn-send, .support-button, .messenger-send) { border: 1px solid transparent; background: var(--fw-action-bg); color: var(--fw-action-text); }
+.farmer-workspace :is(.farmer-chip, .fc-tab) { border-radius: 8px; font-size: 12px; font-weight: 650; text-decoration: none; }
+.farmer-workspace .fc-tabs { display: inline-flex; flex-wrap: wrap; gap: 4px; width: fit-content; max-width: 100%; padding: 5px; border: 1px solid var(--vrp-line); border-radius: 12px; background: var(--vrp-panel-soft); }
+.farmer-workspace .module-card > .fc-tabs { margin-bottom: 20px; }
+.farmer-workspace .fc-tab { padding: 9px 16px; }
+.farmer-workspace .fc-tab.is-active { background: var(--fw-action-bg); color: var(--fw-action-text); }
+.farmer-workspace :is(a, button, input, textarea, select, summary):focus-visible { outline: 3px solid var(--vrp-accent); outline-offset: 3px; }
+.farmer-workspace :is(button, input, select, textarea):disabled { cursor: wait; opacity: .65; }
+
+/* Tables stay scrollable: no per-row animation, observers or added queries. */
+.farmer-workspace .table-shell { max-width: 100%; overflow-x: auto; border: 1px solid var(--vrp-line); border-radius: 12px; background: var(--vrp-panel); }
+.farmer-workspace .vv-card > .table-shell { border: 0; border-radius: inherit; }
+.farmer-workspace .module-table { border-collapse: collapse; width: 100%; font-size: 12px; }
+.farmer-workspace .module-table th { padding: 15px 16px; border-bottom: 1px solid var(--vrp-line); background: var(--vrp-panel-soft); color: var(--vrp-muted); font-size: 10px; font-weight: 750; letter-spacing: .045em; line-height: 1.5; }
+.farmer-workspace .module-table td { padding: 16px; border-bottom: 1px solid var(--vrp-line); color: var(--vrp-text); line-height: 1.65; }
+.farmer-workspace .module-table tbody tr:last-child td { border-bottom: 0; }
+.farmer-workspace .module-table td a:not(.list-btn):not(.fc-btn) { color: var(--vrp-primary); text-underline-offset: 3px; }
+.farmer-workspace :is(.status-pill, .fc-pill, .support-badge) { border-radius: 7px; font-size: 10px; font-weight: 750; }
+.farmer-workspace :is(.farmer-pager, .fc-pagination, .support-pagination) { display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 14px; margin-top: 20px; padding-top: 16px; border-top: 1px solid var(--vrp-line); color: var(--vrp-muted); font-size: 12px; }
+.farmer-workspace :is(.farmer-pager, .fc-pagination, .support-pagination) a { text-underline-offset: 3px; }
+.farmer-workspace .farmer-detail-item { padding: 18px; border: 1px solid var(--vrp-line); border-radius: 12px; background: var(--vrp-panel-soft); }
+.farmer-workspace .farmer-detail-label { font-size: 10px; letter-spacing: .04em; }
+.farmer-workspace .farmer-detail-value { font-size: 14px; line-height: 1.7; overflow-wrap: anywhere; }
+
+/* Empty states, FAQ answers and public conversations. */
+.farmer-workspace .fw-empty { display: grid; justify-items: center; gap: 12px; padding: 54px 24px; text-align: center; }
+.farmer-workspace .module-card > .fw-empty { border: 0; box-shadow: none; }
+.farmer-workspace :is(.fw-empty-icon, .fw-welcome-icon) { display: grid; place-items: center; width: 62px; height: 62px; margin-bottom: 6px; border: 1px solid var(--vrp-line); border-radius: 20px; background: var(--fw-soft-green); color: var(--vrp-primary); font-size: 28px; }
+.farmer-workspace .fw-empty h3 { margin: 0; font-size: 17px; letter-spacing: -.02em; }
+.farmer-workspace .fw-empty p { max-width: 420px; margin: 0; color: var(--vrp-muted); font-size: 13px; line-height: 1.8; }
+.farmer-workspace .fc-empty { padding: 52px 24px; }
+.farmer-workspace .fc-empty > span { display: inline-grid; place-items: center; width: 64px; height: 64px; margin-bottom: 18px; border-radius: 20px; background: var(--fw-soft-green); font-size: 28px; }
+.farmer-workspace .fc-empty p { max-width: 450px; margin: 12px auto 0; font-size: 13px; line-height: 1.8; }
+.farmer-workspace .support-help { border-left: 4px solid var(--vrp-accent); background: var(--vrp-panel-soft); }
+.farmer-workspace .support-help p { color: var(--vrp-muted); font-size: 13px; line-height: 1.8; }
+.farmer-workspace .fw-faq-entry { margin-top: 16px; padding: 22px; border: 1px solid var(--vrp-line); border-radius: 12px; background: var(--vrp-panel-soft); }
+.farmer-workspace .fw-faq-entry h3 { margin-top: 0; font-size: 15px; }
+.farmer-workspace .fw-faq-entry p { line-height: 1.8; font-size: 13px; }
+.farmer-workspace .fc-context { padding: 14px 20px; background: var(--vrp-panel-soft); border-bottom: 1px solid var(--vrp-line); }
+.farmer-workspace .fc-comment { padding: 22px; }
+.farmer-workspace .fc-body { font-size: 14px; line-height: 1.8; }
+.farmer-workspace .fc-avatar { border-radius: 13px; }
+.farmer-workspace .fc-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.farmer-workspace .fc-replies { border-color: var(--vrp-line); background: var(--vrp-panel-soft); }
+.farmer-workspace :is(.fc-photo, .support-photo) { border: 1px solid var(--vrp-line); border-radius: 12px; }
+
+/* Chat keeps its existing polling and scroll containers. */
+.farmer-workspace .farmer-messenger { border-radius: 18px; border: 1px solid var(--vrp-line); box-shadow: var(--fw-shadow); }
+.farmer-workspace .messenger-titlebar { padding: 24px; background: var(--vrp-panel); border-bottom: 1px solid var(--vrp-line); }
+.farmer-workspace .messenger-titlebar h1 { font-size: clamp(1.6rem, 2vw, 2rem); letter-spacing: -.03em; }
+.farmer-workspace .messenger-titlebar > div > p { color: var(--vrp-primary); font-size: 10px; letter-spacing: .12em; }
+.farmer-workspace .messenger-live { border: 1px solid var(--vrp-line); border-radius: 20px; padding: 7px 10px; font-size: 11px; }
+.farmer-workspace .messenger-live > span { animation: none; }
+.farmer-workspace .messenger-filters { padding: 18px 24px; background: var(--vrp-panel-soft); }
+.farmer-workspace .messenger-avatar { border-radius: 13px; }
+.farmer-workspace .messenger-chat-card { border-radius: 10px; margin: 6px 8px; border-color: transparent; }
+.farmer-workspace .messenger-chat-card.selected { border-color: var(--vrp-primary); background: var(--fw-soft-green); }
+.farmer-workspace .messenger-welcome { padding: 36px; }
+.farmer-workspace .fw-welcome-icon { margin: 0 auto 22px; }
+.farmer-workspace .messenger-welcome h2 { font-size: 20px; letter-spacing: -.025em; }
+.farmer-workspace .messenger-welcome p { line-height: 1.8; font-size: 13px; }
+.farmer-workspace .messenger-composer { border-top: 1px solid var(--vrp-line); background: var(--vrp-panel); }
+.farmer-workspace .messenger-compose-row textarea { border-radius: 12px; }
+.farmer-workspace .messenger-thread-action { border-radius: 8px; }
+
+/* Short, finite section entrance. All content is visible without animation.
+   No added JS, network requests, layout animation or permanent GPU layers. */
+@keyframes farmer-workspace-enter {
+  from { opacity: .65; transform: translateY(8px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .farmer-workspace .module-page > :nth-child(-n+6),
+  .farmer-workspace .farmer-messenger { animation: farmer-workspace-enter 360ms ease-out backwards; }
+  .farmer-workspace .module-page > :nth-child(2) { animation-delay: 45ms; }
+  .farmer-workspace .module-page > :nth-child(3) { animation-delay: 90ms; }
+  .farmer-workspace .module-page > :nth-child(4) { animation-delay: 130ms; }
+  .farmer-workspace .module-page > :nth-child(5) { animation-delay: 165ms; }
+  .farmer-workspace .module-page > :nth-child(6) { animation-delay: 200ms; }
+  .farmer-workspace :is(.list-btn, .fc-btn, .fc-tab, .farmer-chip, .support-button, .vv-stat, .farmer-stat, .messenger-send) { transition: transform 150ms ease, background-color 150ms ease, border-color 150ms ease; }
+  .farmer-workspace :is(.list-btn, .fc-btn, .support-button, .messenger-send):active { transform: translateY(1px); }
+}
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .farmer-workspace :is(.vv-stat, .farmer-stat):hover { transform: translateY(-3px); border-color: var(--vrp-primary); }
+  .farmer-workspace :is(.list-btn, .fc-btn, .support-button, .messenger-send):hover { transform: translateY(-1px); }
+  .farmer-workspace .module-table tbody tr:hover td { background: var(--vrp-panel-soft); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .farmer-workspace *, .farmer-workspace *::before, .farmer-workspace *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
+}
+@media (max-width: 1100px) {
+  .farmer-workspace .fw-report-filter-form { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .farmer-workspace .fw-report-publication { grid-column: 1 / -1; }
+  .farmer-workspace .fw-report-search { grid-column: 1 / -1; }
+  .farmer-workspace .module-hero { flex-wrap: wrap; }
+}
+@media (max-width: 650px) {
+  .farmer-workspace .module-page { gap: 16px; }
+  .farmer-workspace .module-hero { min-height: 0; padding: 24px; border-radius: 14px; }
+  .farmer-workspace .module-card { padding: 18px; border-radius: 14px; }
+  .farmer-workspace :is(.vv-stats, .farmer-stat-row, .fw-three-stats) { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  .farmer-workspace :is(.vv-stat, .farmer-stat) { min-height: 96px; padding: 15px; }
+  .farmer-workspace .vv-stat { gap: 10px; }
+  .farmer-workspace .vv-stat-icon { width: 34px; height: 34px; border-radius: 10px; font-size: 14px; }
+  .farmer-workspace :is(.vv-stat strong, .farmer-stat-value) { font-size: 24px; }
+  .farmer-workspace :is(.vv-stat small, .farmer-stat-label) { font-size: 10px; }
+  .farmer-workspace .fw-three-stats > :last-child { grid-column: 1 / -1; }
+  .farmer-workspace .fw-report-filter-form { gap: 12px; }
+  .farmer-workspace .fw-report-filter-form .fw-filter-actions { justify-content: stretch; }
+  .farmer-workspace .fw-filter-actions > * { flex: 1; }
+  .farmer-workspace .farmer-form-actions { justify-content: stretch; }
+  .farmer-workspace .farmer-form-actions > * { flex: 1; }
+  .farmer-workspace .farmer-inline-search, .farmer-workspace .farmer-inline-search input { width: 100%; }
+  .farmer-workspace .farmer-list-header-right { width: 100%; margin-left: 0; }
+  .farmer-workspace .fc-toolbar { gap: 14px; }
+  .farmer-workspace .fc-tabs { width: 100%; }
+  .farmer-workspace .fc-tab { flex: 1; padding: 9px; text-align: center; }
+  .farmer-workspace .messenger-titlebar { flex-wrap: wrap; gap: 12px; padding: 20px; }
+  .farmer-workspace .messenger-filters { padding: 16px; }
+}
+
+:root[data-theme="dark"] .farmer-workspace { --fw-action-bg: #8fc568; --fw-action-text: #152410; }

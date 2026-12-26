@@ -21,21 +21,9 @@
     <div class="vv-stat"><span class="vv-stat-icon" aria-hidden="true">✓</span><div><strong><%= number_with_delimiter(@summary[:completed]) %></strong><small>Watched fully</small></div></div>
   </div>
 
-  <%= form_with url: farmer_video_views_path, method: :get, local: true, data: { turbo: false }, html: { class: "vv-filters" } do %>
-    <%= hidden_field_tag :tab, @tab %>
-    <label><span>Video</span>
-      <select name="video_id"><option value="">All videos</option>
-        <% @videos_for_filter.each do |title, id| %><option value="<%= id %>" <%= "selected" if @video_id == id %>><%= title %></option><% end %>
-      </select>
-    </label>
-    <label><span>From</span><input type="date" name="from" value="<%= @from %>"></label>
-    <label><span>To</span><input type="date" name="to" value="<%= @to %>"></label>
-    <label class="vv-filter-search"><span>Search</span><input type="search" name="q" value="<%= @search %>" placeholder="Farmer, mobile, village, video"></label>
-    <div class="vv-filter-actions">
-      <button type="submit" class="fc-btn fc-btn-send">Apply</button>
-      <%= link_to "Clear", farmer_video_views_path(tab: @tab), class: "fc-btn fc-btn-ghost" %>
-    </div>
-  <% end %>
+  <%= render "shared/farmer_report_filters", path: farmer_video_views_path, tab: @tab,
+    publication_label: "Video", publication_key: :video_id, publications: @videos_for_filter,
+    selected: @video_id, from: @from, to: @to, search: @search %>
 
   <div class="fc-toolbar">
     <nav class="fc-tabs" aria-label="Report view">
@@ -47,7 +35,8 @@
   </div>
 
   <% if @page_rows.blank? %>
-    <div class="fc-empty"><span aria-hidden="true">🎬</span><strong>Abhi koi video view nahi</strong><p>App se video dekhe jaane par yahan dikhega.</p></div>
+    <%= render "shared/farmer_workspace_empty", icon: "▷", title: "No video activity yet",
+      description: "Views, watch time and completion will appear when farmers watch videos in the app." %>
   <% else %>
     <div class="vv-card">
       <div class="table-shell">

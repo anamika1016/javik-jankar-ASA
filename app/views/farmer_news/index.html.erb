@@ -5,9 +5,9 @@
     <div>
       <p class="vrp-eyebrow">Farmer 360</p>
       <h1>Farmer News</h1>
-      <%= link_to "News Views", farmer_news_views_path, class: "list-btn" %>
       <p>News published here appears in the Android app. Pick a state, or All States to reach everyone.</p>
     </div>
+    <div class="dashboard-actions"><%= link_to "View readership →", farmer_news_views_path, class: "list-btn" %></div>
   </div>
 
 
@@ -75,7 +75,8 @@
     </div>
 
     <% if @records.blank? %>
-      <p class="farmer-empty">No news published yet.</p>
+      <%= render "shared/farmer_workspace_empty", icon: "▤", title: "No news published yet",
+        description: "Publish your first update above to share it with farmers in the app." %>
     <% else %>
       <div class="table-shell">
         <table class="module-table compact-table">

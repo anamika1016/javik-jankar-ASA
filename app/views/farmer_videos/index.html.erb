@@ -7,6 +7,7 @@
       <h1>Farmer Videos</h1>
       <p>Videos published here appear in the Android app. Pick a state, or All States to reach everyone.</p>
     </div>
+    <div class="dashboard-actions"><%= link_to "View watch activity →", farmer_video_views_path, class: "list-btn" %></div>
   </div>
 
 
@@ -86,7 +87,8 @@
     </div>
 
     <% if @records.blank? %>
-      <p class="farmer-empty">No video published yet.</p>
+      <%= render "shared/farmer_workspace_empty", icon: "▷", title: "No videos published yet",
+        description: "Add a video link or upload a file above to start your farmer learning library." %>
     <% else %>
       <div class="table-shell">
         <table class="module-table compact-table">
@@ -115,7 +117,7 @@
                           data-video-kind="<%= video.source_type %>"
                           data-video-title="<%= video.title %>">
                     <% if video.thumbnail_path.present? %>
-                      <img src="<%= video.thumbnail_path %>" alt="" loading="lazy">
+                      <img src="<%= video.thumbnail_path %>" alt="" loading="lazy" decoding="async">
                     <% else %>
                       <span class="farmer-video-blank"></span>
                     <% end %>

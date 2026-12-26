@@ -1,7 +1,8 @@
 <% values = local_assigns.fetch(:values) %>
 <% choices = local_assigns[:choices] || FarmerLocations.options(values) %>
-<div data-controller="farmer-locations" data-farmer-locations-url-value="<%= farmer_locations_path %>" class="farmer-form-grid farmer-location-grid span-12">
-  <% FarmerLocations::FIELDS.each_with_index do |field, index| %>
+<div data-controller="farmer-locations" data-farmer-locations-url-value="<%= local_assigns.fetch(:url, farmer_locations_path) %>" class="farmer-form-grid farmer-location-grid span-12">
+  <% local_assigns.fetch(:fields, FarmerLocations::FIELDS).each do |field| %>
+    <% index = FarmerLocations::FIELDS.index(field) %>
     <label class="farmer-field span-4">
       <span><%= FarmerLocations::LABELS[index] %></span>
       <% name = local_assigns[:scope] ? "#{local_assigns[:scope]}[#{field}]" : field %>

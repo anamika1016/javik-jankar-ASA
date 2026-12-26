@@ -16,6 +16,34 @@ class DedicatedModuleStorageTest < ActionDispatch::IntegrationTest
     assert_empty queries, "Active requests must not query the retained archive"
   end
 
+  test "every configured form has a dedicated storage source" do
+    sources = ModuleEntry.connection.select_values("SELECT slug FROM module_entry_sources")
+    expected = ModulesController::MODULES.keys.map { |slug| ModulesController::RECORD_SOURCE_SLUGS.fetch(slug, slug) }.uniq
+    assert_empty expected - sources, "Register storage sources in a migration whenever a new form is added"
+  end
+
+  test "new catalogue and deadline sources support writes locks versions and cleanup" do
+    archive_count = ModuleRecord.count
+    slugs = %w[crop-season-master crop-type-master crop-master seed-crop-master seed-variety-master seed-product-master unit-master bill-process-deadline]
+    without_archive_queries do
+      slugs.each do |slug|
+        before = ModuleRecordReadVersion.read(slugs: [slug])
+        row = ModuleEntry.create!(module_slug: slug, data: { "label" => "Before", "status" => "Active" })
+        assert_equal "Before", row.reload.data["label"]
+        refute_equal before, ModuleRecordReadVersion.read(slugs: [slug])
+        assert ModuleEntry.connection.select_value("SELECT storage_order FROM module_entry_identities WHERE id = #{row.id}")
+        assert_equal [row.id], ModuleMirror.records_for([slug]).map(&:id)
+        row.with_lock { row.update!(data: { "label" => "After", "status" => "Inactive" }) }
+        assert_equal "After", row.reload.data["label"]
+        assert_empty ModuleMirror.records_for([slug])
+        row.destroy!
+        refute ModuleEntry.exists?(row.id)
+        refute ModuleEntry.connection.select_value("SELECT 1 FROM module_entry_identities WHERE id = #{row.id}")
+      end
+    end
+    assert_equal archive_count, ModuleRecord.count
+  end
+
   test "web create edit delete keep the existing form contract and write only dedicated storage" do
     archive_count = ModuleRecord.count
     without_archive_queries do

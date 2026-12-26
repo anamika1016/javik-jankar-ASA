@@ -1,0 +1,6 @@
+<div class="fw-empty">
+  <span class="fw-empty-icon" aria-hidden="true"><%= local_assigns.fetch(:icon, "▤") %></span>
+  <h3><%= title %></h3>
+  <p><%= description %></p>
+  <% if local_assigns[:action_path] %><%= link_to action_label, action_path, class: "list-btn active" %><% end %>
+</div>

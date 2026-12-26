@@ -22,7 +22,7 @@
       <% if @room %>
         <%= render "thread", room: @room %>
       <% else %>
-        <div class="messenger-welcome"><h2>Select a farmer conversation</h2><p>Farmer questions appear in Chats. Select a farmer on the left to view the complete message history, photos and voice notes, and send your answer.</p><span>Only the farmer who owns the conversation can read your answer.</span></div>
+        <div class="messenger-welcome"><span class="fw-welcome-icon" aria-hidden="true">☏</span><h2>Select a farmer conversation</h2><p>Farmer questions appear in Chats. Select a farmer on the left to view the complete message history, photos and voice notes, and send your answer.</p><span>Only the farmer who owns the conversation can read your answer.</span></div>
       <% end %>
     </main>
   </div>

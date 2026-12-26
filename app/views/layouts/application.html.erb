@@ -1,3 +1,4 @@
+<% farmer_workspace = controller_name.in?(%w[farmer360 farmer_app_logins bank_verifications farmer_news farmer_videos farmer_video_views farmer_news_views farmer_faqs farmer_chatrooms farmer_comments]) %>
 <!DOCTYPE html>
 <html>
   <head>
@@ -25,6 +26,9 @@
     <% end %>
 
     <%= stylesheet_link_tag :application, "data-turbo-track": "reload" %>
+    <% if farmer_workspace %>
+      <%= stylesheet_link_tag "farmer_workspace", "data-turbo-track": "reload" %>
+    <% end %>
     <% if controller_path.in?(%w[jj_quizzes jj_quiz_questions]) %>
       <%= render "jj_quizzes/admin_ui_styles" %>
     <% end %>
@@ -35,7 +39,7 @@
     <% end %>
   </head>
 
-  <body>
+  <body class="<%= "farmer-workspace" if farmer_workspace %>">
     <% if controller_name == "sessions" %>
       <%= yield %>
     <% else %>

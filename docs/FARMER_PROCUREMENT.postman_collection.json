@@ -1,0 +1,584 @@
+{
+  "info": {
+    "name": "Farmer Procurement \u2014 Seed Purchase & Sell Crop",
+    "description": "Set base_url to your reachable Rails backend and farmer_token to the token from farmer OTP verification. Send form-options first. Submit requests then use the automatically saved request IDs for details. See FARMER_PROCUREMENT_API.md for the full contract.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "auth": {
+    "type": "bearer",
+    "bearer": [
+      {
+        "key": "token",
+        "value": "{{farmer_token}}",
+        "type": "string"
+      }
+    ]
+  },
+  "variable": [
+    {
+      "key": "base_url",
+      "value": "http://localhost:3000"
+    },
+    {
+      "key": "farmer_token",
+      "value": ""
+    },
+    {
+      "key": "seed_request_id",
+      "value": ""
+    },
+    {
+      "key": "crop_request_id",
+      "value": ""
+    },
+    {
+      "key": "before_id",
+      "value": ""
+    },
+    {
+      "key": "crop_season_id",
+      "value": ""
+    },
+    {
+      "key": "crop_type_id",
+      "value": ""
+    },
+    {
+      "key": "crop_id",
+      "value": ""
+    },
+    {
+      "key": "seed_crop_id",
+      "value": ""
+    },
+    {
+      "key": "seed_variety_id",
+      "value": ""
+    },
+    {
+      "key": "seed_product_id",
+      "value": ""
+    },
+    {
+      "key": "state_id",
+      "value": ""
+    },
+    {
+      "key": "district_name",
+      "value": ""
+    },
+    {
+      "key": "block_name",
+      "value": ""
+    },
+    {
+      "key": "gram_panchayat_name",
+      "value": ""
+    },
+    {
+      "key": "village_name",
+      "value": ""
+    },
+    {
+      "key": "unit_name",
+      "value": "Quintal"
+    }
+  ],
+  "item": [
+    {
+      "name": "Seed purchase",
+      "description": "Run the first three GET requests in order to load live dropdowns. They select the first available master in Postman and store its IDs plus farmer location defaults. Review/change the variables and form inputs before submitting. Empty masters must be created on the web first. The app should let the farmer choose instead of auto-selecting.",
+      "item": [
+        {
+          "name": "Form defaults and location options",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/api/v1/farmer/seed-purchase-requests/form-options"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code === 200) {",
+                  "  const data = pm.response.json();",
+                  "  pm.collectionVariables.set(\"seed_crop_id\", data.catalogue.seed_crops[0]?.id || \"\");",
+                  "  for (const field of [\"state_id\", \"district_name\", \"block_name\", \"gram_panchayat_name\", \"village_name\"]) { pm.collectionVariables.set(field, data.selected[field] || \"\"); }",
+                  "  pm.collectionVariables.set(\"unit_name\", data.units[0]?.name || \"Quintal\");",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Choose Seed Crop \u2192 get Varieties",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/api/v1/farmer/seed-purchase-requests/form-options?seed_crop_id={{seed_crop_id}}&state_id={{state_id}}&district_name={{district_name}}&block_name={{block_name}}&gram_panchayat_name={{gram_panchayat_name}}&village_name={{village_name}}"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code === 200) {",
+                  "  const rows = pm.response.json().catalogue.seed_varieties;",
+                  "  pm.collectionVariables.set(\"seed_variety_id\", rows.length ? rows[0].id : \"\");",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Choose Variety \u2192 get Products",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/api/v1/farmer/seed-purchase-requests/form-options?seed_crop_id={{seed_crop_id}}&seed_variety_id={{seed_variety_id}}&state_id={{state_id}}&district_name={{district_name}}&block_name={{block_name}}&gram_panchayat_name={{gram_panchayat_name}}&village_name={{village_name}}"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code === 200) {",
+                  "  const rows = pm.response.json().catalogue.seed_products;",
+                  "  pm.collectionVariables.set(\"seed_product_id\", rows.length ? rows[0].id : \"\");",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Submit request",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/api/v1/farmer/seed-purchase-requests",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"quantity\": \"10\",\n  \"unit\": \"{{unit_name}}\",\n  \"delivery_location\": \"Village collection point\",\n  \"additional_note\": \"Please call before delivery\",\n  \"seed_crop_id\": \"{{seed_crop_id}}\",\n  \"seed_variety_id\": \"{{seed_variety_id}}\",\n  \"seed_product_id\": \"{{seed_product_id}}\",\n  \"state_id\": \"{{state_id}}\",\n  \"district_name\": \"{{district_name}}\",\n  \"block_name\": \"{{block_name}}\",\n  \"gram_panchayat_name\": \"{{gram_panchayat_name}}\",\n  \"village_name\": \"{{village_name}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Request was saved\", function () { pm.response.to.have.status(201); });",
+                  "if (pm.response.code === 201) { pm.collectionVariables.set(\"seed_request_id\", pm.response.json().request.id); }"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "My requests",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/api/v1/farmer/seed-purchase-requests"
+          }
+        },
+        {
+          "name": "My requests: older page",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/api/v1/farmer/seed-purchase-requests?before_id={{before_id}}"
+          }
+        },
+        {
+          "name": "Request details",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/api/v1/farmer/seed-purchase-requests/{{seed_request_id}}"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Sell crop",
+      "description": "Run the first three GET requests in order to load live dropdowns. They select the first available master in Postman and store its IDs plus farmer location defaults. Review/change the variables and form inputs before submitting. Empty masters must be created on the web first. The app should let the farmer choose instead of auto-selecting.",
+      "item": [
+        {
+          "name": "Form defaults and location options",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/api/v1/farmer/sell-crop-requests/form-options"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code === 200) {",
+                  "  const data = pm.response.json();",
+                  "  pm.collectionVariables.set(\"crop_season_id\", data.catalogue.crop_seasons[0]?.id || \"\");",
+                  "  for (const field of [\"state_id\", \"district_name\", \"block_name\", \"gram_panchayat_name\", \"village_name\"]) { pm.collectionVariables.set(field, data.selected[field] || \"\"); }",
+                  "  pm.collectionVariables.set(\"unit_name\", data.units[0]?.name || \"Quintal\");",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Choose Crop Season \u2192 get Types",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/api/v1/farmer/sell-crop-requests/form-options?crop_season_id={{crop_season_id}}&state_id={{state_id}}&district_name={{district_name}}&block_name={{block_name}}&gram_panchayat_name={{gram_panchayat_name}}&village_name={{village_name}}"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code === 200) {",
+                  "  const rows = pm.response.json().catalogue.crop_types;",
+                  "  pm.collectionVariables.set(\"crop_type_id\", rows.length ? rows[0].id : \"\");",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Choose Crop Type \u2192 get Crops",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/api/v1/farmer/sell-crop-requests/form-options?crop_season_id={{crop_season_id}}&crop_type_id={{crop_type_id}}&state_id={{state_id}}&district_name={{district_name}}&block_name={{block_name}}&gram_panchayat_name={{gram_panchayat_name}}&village_name={{village_name}}"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code === 200) {",
+                  "  const rows = pm.response.json().catalogue.crops;",
+                  "  pm.collectionVariables.set(\"crop_id\", rows.length ? rows[0].id : \"\");",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Submit request",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/api/v1/farmer/sell-crop-requests",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"quantity\": \"10\",\n  \"unit\": \"{{unit_name}}\",\n  \"delivery_location\": \"Village collection point\",\n  \"additional_note\": \"Please call before delivery\",\n  \"quality_grade\": \"Grade A\",\n  \"expected_price\": \"2500\",\n  \"crop_season_id\": \"{{crop_season_id}}\",\n  \"crop_type_id\": \"{{crop_type_id}}\",\n  \"crop_id\": \"{{crop_id}}\",\n  \"state_id\": \"{{state_id}}\",\n  \"district_name\": \"{{district_name}}\",\n  \"block_name\": \"{{block_name}}\",\n  \"gram_panchayat_name\": \"{{gram_panchayat_name}}\",\n  \"village_name\": \"{{village_name}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Request was saved\", function () { pm.response.to.have.status(201); });",
+                  "if (pm.response.code === 201) { pm.collectionVariables.set(\"crop_request_id\", pm.response.json().request.id); }"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "My requests",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/api/v1/farmer/sell-crop-requests"
+          }
+        },
+        {
+          "name": "My requests: older page",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/api/v1/farmer/sell-crop-requests?before_id={{before_id}}"
+          }
+        },
+        {
+          "name": "Request details",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/api/v1/farmer/sell-crop-requests/{{crop_request_id}}"
+          }
+        },
+        {
+          "name": "Submit with crop photo (select a local file)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/api/v1/farmer/sell-crop-requests",
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "quantity",
+                  "value": "10",
+                  "type": "text"
+                },
+                {
+                  "key": "unit",
+                  "value": "Quintal",
+                  "type": "text"
+                },
+                {
+                  "key": "delivery_location",
+                  "value": "Village collection point",
+                  "type": "text"
+                },
+                {
+                  "key": "additional_note",
+                  "value": "Please call before delivery",
+                  "type": "text"
+                },
+                {
+                  "key": "quality_grade",
+                  "value": "Grade A",
+                  "type": "text"
+                },
+                {
+                  "key": "expected_price",
+                  "value": "2500",
+                  "type": "text"
+                },
+                {
+                  "key": "crop_images[]",
+                  "type": "file",
+                  "src": []
+                },
+                {
+                  "key": "crop_season_id",
+                  "value": "{{crop_season_id}}",
+                  "type": "text"
+                },
+                {
+                  "key": "crop_type_id",
+                  "value": "{{crop_type_id}}",
+                  "type": "text"
+                },
+                {
+                  "key": "crop_id",
+                  "value": "{{crop_id}}",
+                  "type": "text"
+                },
+                {
+                  "key": "state_id",
+                  "value": "{{state_id}}",
+                  "type": "text"
+                },
+                {
+                  "key": "district_name",
+                  "value": "{{district_name}}",
+                  "type": "text"
+                },
+                {
+                  "key": "block_name",
+                  "value": "{{block_name}}",
+                  "type": "text"
+                },
+                {
+                  "key": "gram_panchayat_name",
+                  "value": "{{gram_panchayat_name}}",
+                  "type": "text"
+                },
+                {
+                  "key": "village_name",
+                  "value": "{{village_name}}",
+                  "type": "text"
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Catalogue dropdowns",
+      "item": [
+        {
+          "name": "Seed masters",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/api/v1/seed-masters"
+          }
+        },
+        {
+          "name": "Seed products",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/api/v1/seed-products"
+          }
+        },
+        {
+          "name": "Crop masters",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/api/v1/crop-masters"
+          }
+        },
+        {
+          "name": "Crops",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/api/v1/crops"
+          }
+        },
+        {
+          "name": "Units",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/api/v1/units"
+          }
+        }
+      ]
+    }
+  ]
+}

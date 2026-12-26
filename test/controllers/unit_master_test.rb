@@ -21,7 +21,7 @@ class UnitMasterTest < ActionDispatch::IntegrationTest
   end
 
   test "units save, are listed, and blanks or duplicates are rejected" do
-    assert_difference("ModuleRecord.where(module_slug: 'unit-master').count", 2) do
+    assert_difference("ModuleEntry.where(module_slug: 'unit-master').count", 2) do
       post records_module_path("unit-master"), params: { module_record: { unit_name: "Kg", status: "Active" } }
       post records_module_path("unit-master"), params: { module_record: { unit_name: "क्विंटल", status: "Active" } }
     end
@@ -30,7 +30,7 @@ class UnitMasterTest < ActionDispatch::IntegrationTest
     assert rows.any? { |row| row.include?("Kg") }
     assert rows.any? { |row| row.include?("क्विंटल") }
 
-    assert_no_difference("ModuleRecord.where(module_slug: 'unit-master').count") do
+    assert_no_difference("ModuleEntry.where(module_slug: 'unit-master').count") do
       post records_module_path("unit-master"), params: { module_record: { unit_name: " kg ", status: "Active" } }
       post records_module_path("unit-master"), params: { module_record: { unit_name: "", status: "Active" } }
     end

@@ -26,9 +26,10 @@
   </section>
   <section class="module-card">
     <h2>Published FAQ (<%= @total_count %>)</h2>
-    <% if @records.empty? %><p>No FAQ published yet.</p><% end %>
+    <% if @records.empty? %><%= render "shared/farmer_workspace_empty", icon: "?", title: "No FAQ published yet",
+      description: "Create a helpful answer above so farmers can find it in the app." %><% end %>
     <% @records.each do |item| %>
-      <article class="farmer-form-section">
+      <article class="farmer-form-section fw-faq-entry">
         <h3><%= item.title %></h3><%= simple_format(item.answer) %>
         <p><%= render "shared/farmer_feed_state", item: item %> · <%= item.status %> · <%= farmer_login_time(item.published_at) %></p>
         <%= render "shared/farmer_feed_actions", item: item, edit_path: edit_farmer_faq_path(item), toggle_path: toggle_status_farmer_faq_path(item), delete_path: farmer_faq_path(item) %>

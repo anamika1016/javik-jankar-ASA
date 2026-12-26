@@ -1,0 +1,13 @@
+<section class="module-card fw-report-filter" aria-label="Report filters">
+  <div class="fw-section-heading"><div><h2>Filter activity</h2><p>Choose a publication, date range or farmer to explore the report.</p></div></div>
+  <%= form_with url: path, method: :get, local: true, data: { turbo: false }, class: "fw-report-filter-form" do %>
+    <%= hidden_field_tag :tab, tab %>
+    <label class="farmer-field fw-report-publication"><span><%= publication_label %></span>
+      <%= select_tag publication_key, options_for_select([["All #{publication_label.downcase.pluralize}", ""]] + publications, selected), title: "Choose #{publication_label.downcase}" %>
+    </label>
+    <label class="farmer-field"><span>From date</span><%= date_field_tag :from, from %></label>
+    <label class="farmer-field"><span>To date</span><%= date_field_tag :to, to %></label>
+    <label class="farmer-field fw-report-search"><span>Search activity</span><%= search_field_tag :q, search, placeholder: "Farmer, mobile or publication" %></label>
+    <div class="fw-filter-actions"><button type="submit" class="list-btn active">Apply filters</button><%= link_to "Clear", path, class: "list-btn" %></div>
+  <% end %>
+</section>

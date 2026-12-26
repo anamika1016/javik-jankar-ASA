@@ -283,7 +283,8 @@ module ApplicationHelper
       links: [
         ["Crop Season", :module, "crop-season-master"],
         ["Crop Type", :module, "crop-type-master"],
-        ["Crop", :module, "crop-master"]
+        ["Crop", :module, "crop-master"],
+        ["Sell Crop Requests", :route, :sell_crop_requests_path]
       ]
     },
     {
@@ -292,7 +293,8 @@ module ApplicationHelper
       links: [
         ["Seed Crop Name", :module, "seed-crop-master"],
         ["Seed Variety", :module, "seed-variety-master"],
-        ["Seed Product Name", :module, "seed-product-master"]
+        ["Seed Product Name", :module, "seed-product-master"],
+        ["Seed Purchase Requests", :route, :seed_purchase_requests_path]
       ]
     },
     {

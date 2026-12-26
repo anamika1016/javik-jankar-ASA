@@ -1,0 +1,103 @@
+<% content_for :title, @title %>
+<section class="module-page procurement-page">
+  <header class="module-hero procurement-hero">
+    <div>
+      <p class="vrp-eyebrow">FARMER PROCUREMENT</p>
+      <h1><%= @title %></h1>
+      <p><%= @kind == "seed_purchase" ? "Seed requirements from your farmers, in one place." : "Crop offers from your farmers, ready for review." %></p>
+    </div>
+    <%= link_to "Refresh records", url_for(@filters.merge(q: @search, page: @page)), class: "procurement-button secondary" %>
+  </header>
+
+  <div class="procurement-stats" aria-label="Request summary for current filters">
+    <% [[@total_count, "Total requests", "Matching your filters"], [@summary[:today], "Received today", "New farmer submissions"], [@summary[:farmers], "Farmers", "With submitted requests"], [@summary[:states], "States", "Represented in these records"]].each do |value, label, hint| %>
+      <div class="procurement-stat"><span><%= label %></span><strong><%= number_with_delimiter(value) %></strong><small><%= hint %></small></div>
+    <% end %>
+  </div>
+
+  <section class="module-card procurement-filter-card" aria-labelledby="procurement-filters-title">
+    <div class="procurement-section-heading"><div><h2 id="procurement-filters-title">Find requests</h2><p>Filter by the location saved when the farmer submitted the form.</p></div></div>
+    <%= form_with url: request.path, method: :get, local: true, data: { turbo: false }, class: "procurement-filter-form" do %>
+      <%= render "shared/farmer_locations", values: @filters, choices: @location_choices,
+        fields: FarmerProcurementRequest::LOCATION_FIELDS, url: "#{request.path}.json" %>
+      <div class="procurement-filter-footer">
+        <label class="farmer-field procurement-search"><span>Search requests</span><%= search_field_tag :q, @search, placeholder: "Farmer name, mobile or delivery location" %></label>
+        <div class="procurement-actions"><%= submit_tag "Apply filters", class: "procurement-button" %><%= link_to "Clear all", request.path, class: "procurement-button secondary" %></div>
+      </div>
+    <% end %>
+  </section>
+
+  <section class="module-card procurement-records" aria-labelledby="procurement-records-title">
+    <div class="procurement-section-heading"><div><h2 id="procurement-records-title">Submitted requests <span class="procurement-count"><%= number_with_delimiter(@total_count) %></span></h2><p>Latest first · Open a request to see all form details and photos.</p></div><span class="procurement-source">Farmer app</span></div>
+    <% if @requests.empty? %>
+      <div class="procurement-empty">
+        <span class="procurement-empty-icon" aria-hidden="true">▤</span>
+        <h3><%= @filters.values.any?(&:present?) || @search.present? ? "No matching requests" : "No requests yet" %></h3>
+        <p><%= @filters.values.any?(&:present?) || @search.present? ? "Try another location or clear the filters to see all submissions." : "When a farmer submits a request from the app, their details will appear here." %></p>
+        <% if @filters.values.any?(&:present?) || @search.present? %><%= link_to "Clear filters", request.path, class: "procurement-button secondary" %><% end %>
+      </div>
+    <% else %>
+      <div class="procurement-table-scroll" tabindex="0" role="region" aria-label="Submitted requests table">
+        <table class="procurement-table">
+          <thead><tr><% ["Request", "Farmer", "Product / Crop", "Quantity", "Location", "Status", "Submitted", "Details"].each do |heading| %><th scope="col"><%= heading %></th><% end %></tr></thead>
+          <tbody>
+            <% @requests.each do |row| %>
+              <% product = row.catalogue_details.values_at("seed_crop", "seed_variety", "seed_brand_name", "name", "grade").compact_blank.join(" / ") %>
+              <tr>
+                <td><span class="procurement-reference">#<%= row.id %></span></td>
+                <td><strong><%= row.farmer_app_login.full_name.presence || "Farmer" %></strong><small><%= row.farmer_app_login.masked_mobile %></small></td>
+                <td><span><%= product.presence || "General enquiry" %></span><small><%= @kind == "seed_purchase" ? "Seed purchase" : "Crop sale" %></small></td>
+                <td class="procurement-quantity"><strong><%= number_with_precision(row.quantity, precision: 3, strip_insignificant_zeros: true) %></strong><small><%= row.unit %></small></td>
+                <td><span><%= row.village_name.presence || row.delivery_location %></span><small><%= [row.district_name, row.state_name.presence || row.state_id].compact_blank.join(" · ") %></small></td>
+                <td><span class="procurement-status"><%= row.status %></span></td>
+                <td class="procurement-date"><time datetime="<%= row.created_at.iso8601 %>"><%= row.created_at.strftime("%d %b %Y") %></time><small><%= row.created_at.strftime("%I:%M %p") %></small></td>
+                <td>
+                  <details class="procurement-detail">
+                    <summary aria-label="View details for request <%= row.id %>">View details</summary>
+                    <div class="procurement-detail-panel">
+                      <h3>Request #<%= row.id %></h3>
+                      <dl class="procurement-detail-grid">
+                        <% { "Farmer" => row.farmer_app_login.full_name, "Mobile" => row.farmer_app_login.masked_mobile,
+                          "Product / Crop" => product.presence || "General enquiry",
+                          "Crop Season" => row.catalogue_details["crop_season"], "Crop Type" => row.catalogue_details["crop_type"],
+                          "Seed Crop" => row.catalogue_details["seed_crop"], "Seed Variety" => row.catalogue_details["seed_variety"],
+                          "Seed Brand" => row.catalogue_details["seed_brand_name"], "Supplier / Company" => row.catalogue_details["supplier_company_name"],
+                          "FPO" => Array(row.catalogue_details["fpo"]).join(", "), "State" => row.state_name.presence || row.state_id,
+                          "District" => row.district_name, "Block" => row.block_name, "Gram Panchayat" => row.gram_panchayat_name,
+                          "Village" => row.village_name, "Delivery location" => row.delivery_location,
+                          "Quality / Grade" => row.quality_grade,
+                          "Expected price per unit" => row.expected_price && number_to_currency(row.expected_price, unit: "₹"),
+                          "Additional note" => row.additional_note }.each do |label, value| %>
+                          <div><dt><%= label %></dt><dd><%= value.presence || "—" %></dd></div>
+                        <% end %>
+                      </dl>
+                      <% if row.crop_images.any? %>
+                        <h4>Crop photos</h4>
+                        <div class="procurement-photos">
+                          <% row.crop_images.each_with_index do |image, index| %>
+                            <%= link_to rails_blob_path(image, disposition: "inline"), target: "_blank", rel: "noopener" do %>
+                              <%= image_tag rails_blob_path(image), alt: "Crop photo #{index + 1} for request #{row.id}", loading: "lazy" %>
+                              <span>Photo <%= index + 1 %> ↗</span>
+                            <% end %>
+                          <% end %>
+                        </div>
+                      <% end %>
+                    </div>
+                  </details>
+                </td>
+              </tr>
+            <% end %>
+          </tbody>
+        </table>
+      </div>
+      <footer class="procurement-pagination">
+        <span>Showing <%= (@page - 1) * 50 + 1 %>–<%= (@page - 1) * 50 + @requests.size %> of <%= number_with_delimiter(@total_count) %> requests</span>
+        <nav aria-label="Request pages">
+          <%= link_to "← Previous", url_for(@filters.merge(q: @search, page: @page - 1)), class: "procurement-button secondary" if @page > 1 %>
+          <span>Page <%= @page %></span>
+          <%= link_to "Next →", url_for(@filters.merge(q: @search, page: @page + 1)), class: "procurement-button secondary" if @more %>
+        </nav>
+      </footer>
+    <% end %>
+  </section>
+</section>

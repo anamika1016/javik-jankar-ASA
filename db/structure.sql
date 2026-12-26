@@ -1355,6 +1355,52 @@ ALTER SEQUENCE public.farmer_news_views_id_seq OWNED BY public.farmer_news_views
 
 
 --
+-- Name: farmer_procurement_requests; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.farmer_procurement_requests (
+    id bigint NOT NULL,
+    farmer_app_login_id bigint NOT NULL,
+    request_kind character varying NOT NULL,
+    quantity numeric(14,3) NOT NULL,
+    unit character varying NOT NULL,
+    delivery_location character varying NOT NULL,
+    additional_note text,
+    quality_grade character varying,
+    expected_price numeric(14,2),
+    catalogue_details jsonb DEFAULT '{}'::jsonb NOT NULL,
+    status character varying DEFAULT 'Submitted'::character varying NOT NULL,
+    created_at timestamp(6) without time zone NOT NULL,
+    updated_at timestamp(6) without time zone NOT NULL,
+    state_id character varying,
+    state_name character varying,
+    district_name character varying,
+    block_name character varying,
+    gram_panchayat_name character varying,
+    village_name character varying
+);
+
+
+--
+-- Name: farmer_procurement_requests_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.farmer_procurement_requests_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
+-- Name: farmer_procurement_requests_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+--
+
+ALTER SEQUENCE public.farmer_procurement_requests_id_seq OWNED BY public.farmer_procurement_requests.id;
+
+
+--
 -- Name: farmer_push_messages; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -2007,6 +2053,23 @@ CREATE TABLE public.module_bill_approval_histories (
 
 
 --
+-- Name: module_bill_process_deadlines; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.module_bill_process_deadlines (
+    id bigint DEFAULT nextval('public.module_entry_id_seq'::regclass) NOT NULL,
+    source_slug character varying DEFAULT 'bill-process-deadline'::character varying NOT NULL,
+    data jsonb DEFAULT '{}'::jsonb NOT NULL,
+    payload_text text,
+    created_at timestamp(6) without time zone NOT NULL,
+    updated_at timestamp(6) without time zone NOT NULL,
+    status text GENERATED ALWAYS AS ((data ->> 'status'::text)) STORED,
+    active boolean GENERATED ALWAYS AS ((NOT ((COALESCE(lower(btrim((data ->> 'deleted'::text))), ''::text) = ANY (ARRAY['1'::text, 'true'::text, 'yes'::text, 'deleted'::text])) OR (COALESCE(lower(btrim((data ->> 'is_deleted'::text))), ''::text) = ANY (ARRAY['1'::text, 'true'::text, 'yes'::text, 'deleted'::text])) OR (COALESCE(lower(btrim((data ->> 'discarded'::text))), ''::text) = ANY (ARRAY['1'::text, 'true'::text, 'yes'::text, 'deleted'::text])) OR ((COALESCE(btrim((data ->> 'status'::text)), ''::text) <> ''::text) AND (lower(btrim((data ->> 'status'::text))) <> 'active'::text))))) STORED,
+    catalogue_active boolean GENERATED ALWAYS AS ((NOT ((COALESCE(lower(btrim((data ->> 'deleted'::text))), ''::text) = ANY (ARRAY['1'::text, 'true'::text, 'yes'::text, 'deleted'::text])) OR (COALESCE(lower(btrim((data ->> 'is_deleted'::text))), ''::text) = ANY (ARRAY['1'::text, 'true'::text, 'yes'::text, 'deleted'::text])) OR (COALESCE(lower(btrim((data ->> 'discarded'::text))), ''::text) = ANY (ARRAY['1'::text, 'true'::text, 'yes'::text, 'deleted'::text])) OR ((COALESCE(btrim((data ->> 'status'::text)), ''::text) <> ''::text) AND (lower(btrim((data ->> 'status'::text))) <> 'active'::text))))) STORED
+);
+
+
+--
 -- Name: module_bills; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -2032,6 +2095,57 @@ CASE
     WHEN ((data ->> 'select_vrp'::text) ~ '^[0-9]+$'::text) THEN ((data ->> 'select_vrp'::text))::bigint
     ELSE NULL::bigint
 END) STORED
+);
+
+
+--
+-- Name: module_crop_seasons; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.module_crop_seasons (
+    id bigint DEFAULT nextval('public.module_entry_id_seq'::regclass) NOT NULL,
+    source_slug character varying DEFAULT 'crop-season-master'::character varying NOT NULL,
+    data jsonb DEFAULT '{}'::jsonb NOT NULL,
+    payload_text text,
+    created_at timestamp(6) without time zone NOT NULL,
+    updated_at timestamp(6) without time zone NOT NULL,
+    status text GENERATED ALWAYS AS ((data ->> 'status'::text)) STORED,
+    active boolean GENERATED ALWAYS AS ((NOT ((COALESCE(lower(btrim((data ->> 'deleted'::text))), ''::text) = ANY (ARRAY['1'::text, 'true'::text, 'yes'::text, 'deleted'::text])) OR (COALESCE(lower(btrim((data ->> 'is_deleted'::text))), ''::text) = ANY (ARRAY['1'::text, 'true'::text, 'yes'::text, 'deleted'::text])) OR (COALESCE(lower(btrim((data ->> 'discarded'::text))), ''::text) = ANY (ARRAY['1'::text, 'true'::text, 'yes'::text, 'deleted'::text])) OR ((COALESCE(btrim((data ->> 'status'::text)), ''::text) <> ''::text) AND (lower(btrim((data ->> 'status'::text))) <> 'active'::text))))) STORED,
+    catalogue_active boolean GENERATED ALWAYS AS ((NOT ((COALESCE(lower(btrim((data ->> 'deleted'::text))), ''::text) = ANY (ARRAY['1'::text, 'true'::text, 'yes'::text, 'deleted'::text])) OR (COALESCE(lower(btrim((data ->> 'is_deleted'::text))), ''::text) = ANY (ARRAY['1'::text, 'true'::text, 'yes'::text, 'deleted'::text])) OR (COALESCE(lower(btrim((data ->> 'discarded'::text))), ''::text) = ANY (ARRAY['1'::text, 'true'::text, 'yes'::text, 'deleted'::text])) OR ((COALESCE(btrim((data ->> 'status'::text)), ''::text) <> ''::text) AND (lower(btrim((data ->> 'status'::text))) <> 'active'::text))))) STORED
+);
+
+
+--
+-- Name: module_crop_types; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.module_crop_types (
+    id bigint DEFAULT nextval('public.module_entry_id_seq'::regclass) NOT NULL,
+    source_slug character varying DEFAULT 'crop-type-master'::character varying NOT NULL,
+    data jsonb DEFAULT '{}'::jsonb NOT NULL,
+    payload_text text,
+    created_at timestamp(6) without time zone NOT NULL,
+    updated_at timestamp(6) without time zone NOT NULL,
+    status text GENERATED ALWAYS AS ((data ->> 'status'::text)) STORED,
+    active boolean GENERATED ALWAYS AS ((NOT ((COALESCE(lower(btrim((data ->> 'deleted'::text))), ''::text) = ANY (ARRAY['1'::text, 'true'::text, 'yes'::text, 'deleted'::text])) OR (COALESCE(lower(btrim((data ->> 'is_deleted'::text))), ''::text) = ANY (ARRAY['1'::text, 'true'::text, 'yes'::text, 'deleted'::text])) OR (COALESCE(lower(btrim((data ->> 'discarded'::text))), ''::text) = ANY (ARRAY['1'::text, 'true'::text, 'yes'::text, 'deleted'::text])) OR ((COALESCE(btrim((data ->> 'status'::text)), ''::text) <> ''::text) AND (lower(btrim((data ->> 'status'::text))) <> 'active'::text))))) STORED,
+    catalogue_active boolean GENERATED ALWAYS AS ((NOT ((COALESCE(lower(btrim((data ->> 'deleted'::text))), ''::text) = ANY (ARRAY['1'::text, 'true'::text, 'yes'::text, 'deleted'::text])) OR (COALESCE(lower(btrim((data ->> 'is_deleted'::text))), ''::text) = ANY (ARRAY['1'::text, 'true'::text, 'yes'::text, 'deleted'::text])) OR (COALESCE(lower(btrim((data ->> 'discarded'::text))), ''::text) = ANY (ARRAY['1'::text, 'true'::text, 'yes'::text, 'deleted'::text])) OR ((COALESCE(btrim((data ->> 'status'::text)), ''::text) <> ''::text) AND (lower(btrim((data ->> 'status'::text))) <> 'active'::text))))) STORED
+);
+
+
+--
+-- Name: module_crops; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.module_crops (
+    id bigint DEFAULT nextval('public.module_entry_id_seq'::regclass) NOT NULL,
+    source_slug character varying DEFAULT 'crop-master'::character varying NOT NULL,
+    data jsonb DEFAULT '{}'::jsonb NOT NULL,
+    payload_text text,
+    created_at timestamp(6) without time zone NOT NULL,
+    updated_at timestamp(6) without time zone NOT NULL,
+    status text GENERATED ALWAYS AS ((data ->> 'status'::text)) STORED,
+    active boolean GENERATED ALWAYS AS ((NOT ((COALESCE(lower(btrim((data ->> 'deleted'::text))), ''::text) = ANY (ARRAY['1'::text, 'true'::text, 'yes'::text, 'deleted'::text])) OR (COALESCE(lower(btrim((data ->> 'is_deleted'::text))), ''::text) = ANY (ARRAY['1'::text, 'true'::text, 'yes'::text, 'deleted'::text])) OR (COALESCE(lower(btrim((data ->> 'discarded'::text))), ''::text) = ANY (ARRAY['1'::text, 'true'::text, 'yes'::text, 'deleted'::text])) OR ((COALESCE(btrim((data ->> 'status'::text)), ''::text) <> ''::text) AND (lower(btrim((data ->> 'status'::text))) <> 'active'::text))))) STORED,
+    catalogue_active boolean GENERATED ALWAYS AS ((NOT ((COALESCE(lower(btrim((data ->> 'deleted'::text))), ''::text) = ANY (ARRAY['1'::text, 'true'::text, 'yes'::text, 'deleted'::text])) OR (COALESCE(lower(btrim((data ->> 'is_deleted'::text))), ''::text) = ANY (ARRAY['1'::text, 'true'::text, 'yes'::text, 'deleted'::text])) OR (COALESCE(lower(btrim((data ->> 'discarded'::text))), ''::text) = ANY (ARRAY['1'::text, 'true'::text, 'yes'::text, 'deleted'::text])) OR ((COALESCE(btrim((data ->> 'status'::text)), ''::text) <> ''::text) AND (lower(btrim((data ->> 'status'::text))) <> 'active'::text))))) STORED
 );
 
 
@@ -2670,6 +2784,23 @@ END) STORED
 
 
 --
+-- Name: module_seed_crops; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.module_seed_crops (
+    id bigint DEFAULT nextval('public.module_entry_id_seq'::regclass) NOT NULL,
+    source_slug character varying DEFAULT 'seed-crop-master'::character varying NOT NULL,
+    data jsonb DEFAULT '{}'::jsonb NOT NULL,
+    payload_text text,
+    created_at timestamp(6) without time zone NOT NULL,
+    updated_at timestamp(6) without time zone NOT NULL,
+    status text GENERATED ALWAYS AS ((data ->> 'status'::text)) STORED,
+    active boolean GENERATED ALWAYS AS ((NOT ((COALESCE(lower(btrim((data ->> 'deleted'::text))), ''::text) = ANY (ARRAY['1'::text, 'true'::text, 'yes'::text, 'deleted'::text])) OR (COALESCE(lower(btrim((data ->> 'is_deleted'::text))), ''::text) = ANY (ARRAY['1'::text, 'true'::text, 'yes'::text, 'deleted'::text])) OR (COALESCE(lower(btrim((data ->> 'discarded'::text))), ''::text) = ANY (ARRAY['1'::text, 'true'::text, 'yes'::text, 'deleted'::text])) OR ((COALESCE(btrim((data ->> 'status'::text)), ''::text) <> ''::text) AND (lower(btrim((data ->> 'status'::text))) <> 'active'::text))))) STORED,
+    catalogue_active boolean GENERATED ALWAYS AS ((NOT ((COALESCE(lower(btrim((data ->> 'deleted'::text))), ''::text) = ANY (ARRAY['1'::text, 'true'::text, 'yes'::text, 'deleted'::text])) OR (COALESCE(lower(btrim((data ->> 'is_deleted'::text))), ''::text) = ANY (ARRAY['1'::text, 'true'::text, 'yes'::text, 'deleted'::text])) OR (COALESCE(lower(btrim((data ->> 'discarded'::text))), ''::text) = ANY (ARRAY['1'::text, 'true'::text, 'yes'::text, 'deleted'::text])) OR ((COALESCE(btrim((data ->> 'status'::text)), ''::text) <> ''::text) AND (lower(btrim((data ->> 'status'::text))) <> 'active'::text))))) STORED
+);
+
+
+--
 -- Name: module_seed_distribution_target_list_5453661e; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -2699,6 +2830,40 @@ CREATE TABLE public.module_seed_distribution_targets (
     status text GENERATED ALWAYS AS ((data ->> 'status'::text)) STORED,
     active boolean GENERATED ALWAYS AS ((NOT ((COALESCE(lower(btrim((data ->> 'deleted'::text))), ''::text) = ANY (ARRAY['1'::text, 'true'::text, 'yes'::text, 'deleted'::text])) OR (COALESCE(lower(btrim((data ->> 'is_deleted'::text))), ''::text) = ANY (ARRAY['1'::text, 'true'::text, 'yes'::text, 'deleted'::text])) OR (COALESCE(lower(btrim((data ->> 'discarded'::text))), ''::text) = ANY (ARRAY['1'::text, 'true'::text, 'yes'::text, 'deleted'::text])) OR ((COALESCE(btrim((data ->> 'status'::text)), ''::text) <> ''::text) AND (lower(btrim((data ->> 'status'::text))) <> 'active'::text))))) STORED,
     payload_text text,
+    catalogue_active boolean GENERATED ALWAYS AS ((NOT ((COALESCE(lower(btrim((data ->> 'deleted'::text))), ''::text) = ANY (ARRAY['1'::text, 'true'::text, 'yes'::text, 'deleted'::text])) OR (COALESCE(lower(btrim((data ->> 'is_deleted'::text))), ''::text) = ANY (ARRAY['1'::text, 'true'::text, 'yes'::text, 'deleted'::text])) OR (COALESCE(lower(btrim((data ->> 'discarded'::text))), ''::text) = ANY (ARRAY['1'::text, 'true'::text, 'yes'::text, 'deleted'::text])) OR ((COALESCE(btrim((data ->> 'status'::text)), ''::text) <> ''::text) AND (lower(btrim((data ->> 'status'::text))) <> 'active'::text))))) STORED
+);
+
+
+--
+-- Name: module_seed_products; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.module_seed_products (
+    id bigint DEFAULT nextval('public.module_entry_id_seq'::regclass) NOT NULL,
+    source_slug character varying DEFAULT 'seed-product-master'::character varying NOT NULL,
+    data jsonb DEFAULT '{}'::jsonb NOT NULL,
+    payload_text text,
+    created_at timestamp(6) without time zone NOT NULL,
+    updated_at timestamp(6) without time zone NOT NULL,
+    status text GENERATED ALWAYS AS ((data ->> 'status'::text)) STORED,
+    active boolean GENERATED ALWAYS AS ((NOT ((COALESCE(lower(btrim((data ->> 'deleted'::text))), ''::text) = ANY (ARRAY['1'::text, 'true'::text, 'yes'::text, 'deleted'::text])) OR (COALESCE(lower(btrim((data ->> 'is_deleted'::text))), ''::text) = ANY (ARRAY['1'::text, 'true'::text, 'yes'::text, 'deleted'::text])) OR (COALESCE(lower(btrim((data ->> 'discarded'::text))), ''::text) = ANY (ARRAY['1'::text, 'true'::text, 'yes'::text, 'deleted'::text])) OR ((COALESCE(btrim((data ->> 'status'::text)), ''::text) <> ''::text) AND (lower(btrim((data ->> 'status'::text))) <> 'active'::text))))) STORED,
+    catalogue_active boolean GENERATED ALWAYS AS ((NOT ((COALESCE(lower(btrim((data ->> 'deleted'::text))), ''::text) = ANY (ARRAY['1'::text, 'true'::text, 'yes'::text, 'deleted'::text])) OR (COALESCE(lower(btrim((data ->> 'is_deleted'::text))), ''::text) = ANY (ARRAY['1'::text, 'true'::text, 'yes'::text, 'deleted'::text])) OR (COALESCE(lower(btrim((data ->> 'discarded'::text))), ''::text) = ANY (ARRAY['1'::text, 'true'::text, 'yes'::text, 'deleted'::text])) OR ((COALESCE(btrim((data ->> 'status'::text)), ''::text) <> ''::text) AND (lower(btrim((data ->> 'status'::text))) <> 'active'::text))))) STORED
+);
+
+
+--
+-- Name: module_seed_varieties; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.module_seed_varieties (
+    id bigint DEFAULT nextval('public.module_entry_id_seq'::regclass) NOT NULL,
+    source_slug character varying DEFAULT 'seed-variety-master'::character varying NOT NULL,
+    data jsonb DEFAULT '{}'::jsonb NOT NULL,
+    payload_text text,
+    created_at timestamp(6) without time zone NOT NULL,
+    updated_at timestamp(6) without time zone NOT NULL,
+    status text GENERATED ALWAYS AS ((data ->> 'status'::text)) STORED,
+    active boolean GENERATED ALWAYS AS ((NOT ((COALESCE(lower(btrim((data ->> 'deleted'::text))), ''::text) = ANY (ARRAY['1'::text, 'true'::text, 'yes'::text, 'deleted'::text])) OR (COALESCE(lower(btrim((data ->> 'is_deleted'::text))), ''::text) = ANY (ARRAY['1'::text, 'true'::text, 'yes'::text, 'deleted'::text])) OR (COALESCE(lower(btrim((data ->> 'discarded'::text))), ''::text) = ANY (ARRAY['1'::text, 'true'::text, 'yes'::text, 'deleted'::text])) OR ((COALESCE(btrim((data ->> 'status'::text)), ''::text) <> ''::text) AND (lower(btrim((data ->> 'status'::text))) <> 'active'::text))))) STORED,
     catalogue_active boolean GENERATED ALWAYS AS ((NOT ((COALESCE(lower(btrim((data ->> 'deleted'::text))), ''::text) = ANY (ARRAY['1'::text, 'true'::text, 'yes'::text, 'deleted'::text])) OR (COALESCE(lower(btrim((data ->> 'is_deleted'::text))), ''::text) = ANY (ARRAY['1'::text, 'true'::text, 'yes'::text, 'deleted'::text])) OR (COALESCE(lower(btrim((data ->> 'discarded'::text))), ''::text) = ANY (ARRAY['1'::text, 'true'::text, 'yes'::text, 'deleted'::text])) OR ((COALESCE(btrim((data ->> 'status'::text)), ''::text) <> ''::text) AND (lower(btrim((data ->> 'status'::text))) <> 'active'::text))))) STORED
 );
 
@@ -2953,6 +3118,23 @@ CASE
     WHEN ((data ->> 'jeevika_jankar_id'::text) ~ '^[0-9]+$'::text) THEN ((data ->> 'jeevika_jankar_id'::text))::bigint
     ELSE NULL::bigint
 END) STORED
+);
+
+
+--
+-- Name: module_units; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.module_units (
+    id bigint DEFAULT nextval('public.module_entry_id_seq'::regclass) NOT NULL,
+    source_slug character varying DEFAULT 'unit-master'::character varying NOT NULL,
+    data jsonb DEFAULT '{}'::jsonb NOT NULL,
+    payload_text text,
+    created_at timestamp(6) without time zone NOT NULL,
+    updated_at timestamp(6) without time zone NOT NULL,
+    status text GENERATED ALWAYS AS ((data ->> 'status'::text)) STORED,
+    active boolean GENERATED ALWAYS AS ((NOT ((COALESCE(lower(btrim((data ->> 'deleted'::text))), ''::text) = ANY (ARRAY['1'::text, 'true'::text, 'yes'::text, 'deleted'::text])) OR (COALESCE(lower(btrim((data ->> 'is_deleted'::text))), ''::text) = ANY (ARRAY['1'::text, 'true'::text, 'yes'::text, 'deleted'::text])) OR (COALESCE(lower(btrim((data ->> 'discarded'::text))), ''::text) = ANY (ARRAY['1'::text, 'true'::text, 'yes'::text, 'deleted'::text])) OR ((COALESCE(btrim((data ->> 'status'::text)), ''::text) <> ''::text) AND (lower(btrim((data ->> 'status'::text))) <> 'active'::text))))) STORED,
+    catalogue_active boolean GENERATED ALWAYS AS ((NOT ((COALESCE(lower(btrim((data ->> 'deleted'::text))), ''::text) = ANY (ARRAY['1'::text, 'true'::text, 'yes'::text, 'deleted'::text])) OR (COALESCE(lower(btrim((data ->> 'is_deleted'::text))), ''::text) = ANY (ARRAY['1'::text, 'true'::text, 'yes'::text, 'deleted'::text])) OR (COALESCE(lower(btrim((data ->> 'discarded'::text))), ''::text) = ANY (ARRAY['1'::text, 'true'::text, 'yes'::text, 'deleted'::text])) OR ((COALESCE(btrim((data ->> 'status'::text)), ''::text) <> ''::text) AND (lower(btrim((data ->> 'status'::text))) <> 'active'::text))))) STORED
 );
 
 
@@ -3877,7 +4059,79 @@ CREATE VIEW public.module_entries AS
             module_weekly_target_list_91c4fe5d.updated_at,
             (module_weekly_target_list_91c4fe5d.xmin)::text AS xmin,
             (module_weekly_target_list_91c4fe5d.ctid)::text AS ctid
-           FROM public.module_weekly_target_list_91c4fe5d) stored
+           FROM public.module_weekly_target_list_91c4fe5d
+        UNION ALL
+         SELECT module_bill_process_deadlines.id,
+            'bill-process-deadline'::text AS module_slug,
+            module_bill_process_deadlines.payload_text AS data,
+            module_bill_process_deadlines.created_at,
+            module_bill_process_deadlines.updated_at,
+            (module_bill_process_deadlines.xmin)::text AS xmin,
+            (module_bill_process_deadlines.ctid)::text AS ctid
+           FROM public.module_bill_process_deadlines
+        UNION ALL
+         SELECT module_crop_seasons.id,
+            'crop-season-master'::text AS module_slug,
+            module_crop_seasons.payload_text AS data,
+            module_crop_seasons.created_at,
+            module_crop_seasons.updated_at,
+            (module_crop_seasons.xmin)::text AS xmin,
+            (module_crop_seasons.ctid)::text AS ctid
+           FROM public.module_crop_seasons
+        UNION ALL
+         SELECT module_crop_types.id,
+            'crop-type-master'::text AS module_slug,
+            module_crop_types.payload_text AS data,
+            module_crop_types.created_at,
+            module_crop_types.updated_at,
+            (module_crop_types.xmin)::text AS xmin,
+            (module_crop_types.ctid)::text AS ctid
+           FROM public.module_crop_types
+        UNION ALL
+         SELECT module_crops.id,
+            'crop-master'::text AS module_slug,
+            module_crops.payload_text AS data,
+            module_crops.created_at,
+            module_crops.updated_at,
+            (module_crops.xmin)::text AS xmin,
+            (module_crops.ctid)::text AS ctid
+           FROM public.module_crops
+        UNION ALL
+         SELECT module_seed_crops.id,
+            'seed-crop-master'::text AS module_slug,
+            module_seed_crops.payload_text AS data,
+            module_seed_crops.created_at,
+            module_seed_crops.updated_at,
+            (module_seed_crops.xmin)::text AS xmin,
+            (module_seed_crops.ctid)::text AS ctid
+           FROM public.module_seed_crops
+        UNION ALL
+         SELECT module_seed_varieties.id,
+            'seed-variety-master'::text AS module_slug,
+            module_seed_varieties.payload_text AS data,
+            module_seed_varieties.created_at,
+            module_seed_varieties.updated_at,
+            (module_seed_varieties.xmin)::text AS xmin,
+            (module_seed_varieties.ctid)::text AS ctid
+           FROM public.module_seed_varieties
+        UNION ALL
+         SELECT module_seed_products.id,
+            'seed-product-master'::text AS module_slug,
+            module_seed_products.payload_text AS data,
+            module_seed_products.created_at,
+            module_seed_products.updated_at,
+            (module_seed_products.xmin)::text AS xmin,
+            (module_seed_products.ctid)::text AS ctid
+           FROM public.module_seed_products
+        UNION ALL
+         SELECT module_units.id,
+            'unit-master'::text AS module_slug,
+            module_units.payload_text AS data,
+            module_units.created_at,
+            module_units.updated_at,
+            (module_units.xmin)::text AS xmin,
+            (module_units.ctid)::text AS ctid
+           FROM public.module_units) stored
      LEFT JOIN public.module_entry_identities identities ON ((identities.id = stored.id)));
 
 
@@ -4558,7 +4812,79 @@ CREATE VIEW public.module_entry_payloads AS
             module_weekly_target_list_91c4fe5d.updated_at,
             module_weekly_target_list_91c4fe5d.catalogue_active,
             module_weekly_target_list_91c4fe5d.active AS record_active
-           FROM public.module_weekly_target_list_91c4fe5d) stored
+           FROM public.module_weekly_target_list_91c4fe5d
+        UNION ALL
+         SELECT module_bill_process_deadlines.id,
+            'bill-process-deadline'::text AS module_slug,
+            module_bill_process_deadlines.data,
+            module_bill_process_deadlines.created_at,
+            module_bill_process_deadlines.updated_at,
+            module_bill_process_deadlines.catalogue_active,
+            module_bill_process_deadlines.active AS record_active
+           FROM public.module_bill_process_deadlines
+        UNION ALL
+         SELECT module_crop_seasons.id,
+            'crop-season-master'::text AS module_slug,
+            module_crop_seasons.data,
+            module_crop_seasons.created_at,
+            module_crop_seasons.updated_at,
+            module_crop_seasons.catalogue_active,
+            module_crop_seasons.active AS record_active
+           FROM public.module_crop_seasons
+        UNION ALL
+         SELECT module_crop_types.id,
+            'crop-type-master'::text AS module_slug,
+            module_crop_types.data,
+            module_crop_types.created_at,
+            module_crop_types.updated_at,
+            module_crop_types.catalogue_active,
+            module_crop_types.active AS record_active
+           FROM public.module_crop_types
+        UNION ALL
+         SELECT module_crops.id,
+            'crop-master'::text AS module_slug,
+            module_crops.data,
+            module_crops.created_at,
+            module_crops.updated_at,
+            module_crops.catalogue_active,
+            module_crops.active AS record_active
+           FROM public.module_crops
+        UNION ALL
+         SELECT module_seed_crops.id,
+            'seed-crop-master'::text AS module_slug,
+            module_seed_crops.data,
+            module_seed_crops.created_at,
+            module_seed_crops.updated_at,
+            module_seed_crops.catalogue_active,
+            module_seed_crops.active AS record_active
+           FROM public.module_seed_crops
+        UNION ALL
+         SELECT module_seed_varieties.id,
+            'seed-variety-master'::text AS module_slug,
+            module_seed_varieties.data,
+            module_seed_varieties.created_at,
+            module_seed_varieties.updated_at,
+            module_seed_varieties.catalogue_active,
+            module_seed_varieties.active AS record_active
+           FROM public.module_seed_varieties
+        UNION ALL
+         SELECT module_seed_products.id,
+            'seed-product-master'::text AS module_slug,
+            module_seed_products.data,
+            module_seed_products.created_at,
+            module_seed_products.updated_at,
+            module_seed_products.catalogue_active,
+            module_seed_products.active AS record_active
+           FROM public.module_seed_products
+        UNION ALL
+         SELECT module_units.id,
+            'unit-master'::text AS module_slug,
+            module_units.data,
+            module_units.created_at,
+            module_units.updated_at,
+            module_units.catalogue_active,
+            module_units.active AS record_active
+           FROM public.module_units) stored
      LEFT JOIN public.module_entry_identities identities ON ((identities.id = stored.id)));
 
 
@@ -4569,7 +4895,7 @@ CREATE VIEW public.module_entry_payloads AS
 CREATE VIEW public.module_entry_sources AS
  SELECT slug,
     table_name
-   FROM ( VALUES ('access-control'::text,'module_access_controls'::text), ('access-control-list'::text,'module_access_control_list_b9d538d4'::text), ('activity-group-list'::text,'module_activity_group_list_34a52e96'::text), ('activity-master'::text,'module_activity_master_2e19bce0'::text), ('add-activity-group'::text,'module_main_activities'::text), ('add-farmer-form'::text,'module_farmer_forms'::text), ('add-vrp-activity'::text,'module_sub_activities'::text), ('add-vrp-type'::text,'module_vrp_types'::text), ('all-user'::text,'module_all_user_b8d83be4'::text), ('approval-list'::text,'module_approval_list_27d1da1f'::text), ('approval-master'::text,'module_approvals'::text), ('approval-status-summary'::text,'module_approval_status_summary_1483b5d5'::text), ('bank-master'::text,'module_bank_master_9e57e6ab'::text), ('block-master'::text,'lg_blocks'::text), ('district-master'::text,'lg_districts'::text), ('gram-panchayat-master'::text,'lg_gram_panchayats'::text), ('ics-master'::text,'module_ics_master_483e7ffc'::text), ('jeevika-jankar-bill-approval-history'::text,'module_bill_approval_histories'::text), ('jeevika-jankar-bill-list'::text,'module_jeevika_jankar_bill_list_083c76c4'::text), ('jeevika-jankar-bill-process'::text,'module_bills'::text), ('jeevika-jankar-completed-payment-list'::text,'module_jeevika_jankar_completed_payment_l_bad7b61b'::text), ('jeevika-jankar-observation-list'::text,'module_jeevika_jankar_observation_list_9bfb7dc5'::text), ('jeevika-jankar-payment-detail'::text,'module_payment_details'::text), ('jeevika-jankar-payment-list'::text,'module_jeevika_jankar_payment_list_2e70d942'::text), ('jeevika-jankar-payment-list-detail'::text,'module_jeevika_jankar_payment_list_detail_d8114659'::text), ('jeevika-jankar-transfer'::text,'module_jj_transfers'::text), ('jeevika-jankar-transfer-list'::text,'module_jeevika_jankar_transfer_list_73f1674d'::text), ('lg-directory-import-status'::text,'module_lg_directory_import_status_0543ee43'::text), ('lg-directory-list'::text,'lg_villages'::text), ('month-master'::text,'module_months'::text), ('monthly-bill-summary'::text,'module_monthly_bill_summary_816eb1f0'::text), ('new-user'::text,'module_new_user_6724757d'::text), ('office-category-add'::text,'module_office_categories'::text), ('office-list'::text,'module_office_list_286e3232'::text), ('office-mapping-add'::text,'module_sub_offices'::text), ('other-target'::text,'module_other_targets'::text), ('other-target-list'::text,'module_other_target_list_410d4f4c'::text), ('other-target-with-farmer'::text,'module_other_farmer_targets'::text), ('other-target-with-farmer-list'::text,'module_other_target_with_farmer_list_0d98bf9f'::text), ('papl360-target'::text,'module_papl360_target_e2ff67fc'::text), ('papl360-target-list'::text,'module_papl360_target_list_08d81bec'::text), ('parent-office-add'::text,'module_parent_offices'::text), ('payment-status-report'::text,'module_payment_status_report_17d409eb'::text), ('person-type'::text,'module_person_types'::text), ('position-type'::text,'module_position_type_486dc9a9'::text), ('project-master'::text,'module_projects'::text), ('role-management'::text,'module_role_managements'::text), ('role-name'::text,'module_roles'::text), ('seed-distribution-target'::text,'module_seed_distribution_targets'::text), ('seed-distribution-target-list'::text,'module_seed_distribution_target_list_5453661e'::text), ('stakeholder-master'::text,'module_stakeholders'::text), ('stakeholder-profile'::text,'module_stakeholder_profile_603e5d20'::text), ('stakeholder-role'::text,'module_stakeholder_roles'::text), ('state-master'::text,'lg_states'::text), ('task-completion-indicator'::text,'module_task_completion_indicator_2dc4f3fb'::text), ('task-completion-indicator-list'::text,'module_task_completion_indicator_list_fc8d2b85'::text), ('task-indicator-master'::text,'module_task_indicator_master_c07b884a'::text), ('training-form'::text,'module_trainings'::text), ('training-form-edit-request'::text,'module_training_edit_requests'::text), ('training-form-list'::text,'module_training_form_list_88933913'::text), ('training-topic-mapping'::text,'module_training_topic_mappings'::text), ('user-hierarchy-list'::text,'module_user_hierarchy_list_a4542a91'::text), ('user-hierarchy-mapping'::text,'module_user_hierarchies'::text), ('user-management-role'::text,'module_user_management_roles'::text), ('village-master'::text,'lg_villages'::text), ('vrp-active-status-history'::text,'module_vrp_active_status_history_5a746fcf'::text), ('vrp-activity-list'::text,'module_vrp_activity_list_7d178b72'::text), ('vrp-approval-history'::text,'module_vrp_approval_histories'::text), ('vrp-bill-add'::text,'module_vrp_bill_add_50a221ea'::text), ('vrp-bill-list'::text,'module_vrp_bill_list_0ef6fdc4'::text), ('vrp-registration-list'::text,'module_vrp_registration_list_6a8aeba6'::text), ('weekly-activity-progress'::text,'module_weekly_activity_progress_22c35d60'::text), ('weekly-progress-report'::text,'module_weekly_progress_report_1157600e'::text), ('weekly-target-add'::text,'module_weekly_target_add_ef9d741d'::text), ('weekly-target-list'::text,'module_weekly_target_list_91c4fe5d'::text)) sources(slug, table_name);
+   FROM ( VALUES ('access-control'::text,'module_access_controls'::text), ('access-control-list'::text,'module_access_control_list_b9d538d4'::text), ('activity-group-list'::text,'module_activity_group_list_34a52e96'::text), ('activity-master'::text,'module_activity_master_2e19bce0'::text), ('add-activity-group'::text,'module_main_activities'::text), ('add-farmer-form'::text,'module_farmer_forms'::text), ('add-vrp-activity'::text,'module_sub_activities'::text), ('add-vrp-type'::text,'module_vrp_types'::text), ('all-user'::text,'module_all_user_b8d83be4'::text), ('approval-list'::text,'module_approval_list_27d1da1f'::text), ('approval-master'::text,'module_approvals'::text), ('approval-status-summary'::text,'module_approval_status_summary_1483b5d5'::text), ('bank-master'::text,'module_bank_master_9e57e6ab'::text), ('bill-process-deadline'::text,'module_bill_process_deadlines'::text), ('block-master'::text,'lg_blocks'::text), ('crop-master'::text,'module_crops'::text), ('crop-season-master'::text,'module_crop_seasons'::text), ('crop-type-master'::text,'module_crop_types'::text), ('district-master'::text,'lg_districts'::text), ('gram-panchayat-master'::text,'lg_gram_panchayats'::text), ('ics-master'::text,'module_ics_master_483e7ffc'::text), ('jeevika-jankar-bill-approval-history'::text,'module_bill_approval_histories'::text), ('jeevika-jankar-bill-list'::text,'module_jeevika_jankar_bill_list_083c76c4'::text), ('jeevika-jankar-bill-process'::text,'module_bills'::text), ('jeevika-jankar-completed-payment-list'::text,'module_jeevika_jankar_completed_payment_l_bad7b61b'::text), ('jeevika-jankar-observation-list'::text,'module_jeevika_jankar_observation_list_9bfb7dc5'::text), ('jeevika-jankar-payment-detail'::text,'module_payment_details'::text), ('jeevika-jankar-payment-list'::text,'module_jeevika_jankar_payment_list_2e70d942'::text), ('jeevika-jankar-payment-list-detail'::text,'module_jeevika_jankar_payment_list_detail_d8114659'::text), ('jeevika-jankar-transfer'::text,'module_jj_transfers'::text), ('jeevika-jankar-transfer-list'::text,'module_jeevika_jankar_transfer_list_73f1674d'::text), ('lg-directory-import-status'::text,'module_lg_directory_import_status_0543ee43'::text), ('lg-directory-list'::text,'lg_villages'::text), ('month-master'::text,'module_months'::text), ('monthly-bill-summary'::text,'module_monthly_bill_summary_816eb1f0'::text), ('new-user'::text,'module_new_user_6724757d'::text), ('office-category-add'::text,'module_office_categories'::text), ('office-list'::text,'module_office_list_286e3232'::text), ('office-mapping-add'::text,'module_sub_offices'::text), ('other-target'::text,'module_other_targets'::text), ('other-target-list'::text,'module_other_target_list_410d4f4c'::text), ('other-target-with-farmer'::text,'module_other_farmer_targets'::text), ('other-target-with-farmer-list'::text,'module_other_target_with_farmer_list_0d98bf9f'::text), ('papl360-target'::text,'module_papl360_target_e2ff67fc'::text), ('papl360-target-list'::text,'module_papl360_target_list_08d81bec'::text), ('parent-office-add'::text,'module_parent_offices'::text), ('payment-status-report'::text,'module_payment_status_report_17d409eb'::text), ('person-type'::text,'module_person_types'::text), ('position-type'::text,'module_position_type_486dc9a9'::text), ('project-master'::text,'module_projects'::text), ('role-management'::text,'module_role_managements'::text), ('role-name'::text,'module_roles'::text), ('seed-crop-master'::text,'module_seed_crops'::text), ('seed-distribution-target'::text,'module_seed_distribution_targets'::text), ('seed-distribution-target-list'::text,'module_seed_distribution_target_list_5453661e'::text), ('seed-product-master'::text,'module_seed_products'::text), ('seed-variety-master'::text,'module_seed_varieties'::text), ('stakeholder-master'::text,'module_stakeholders'::text), ('stakeholder-profile'::text,'module_stakeholder_profile_603e5d20'::text), ('stakeholder-role'::text,'module_stakeholder_roles'::text), ('state-master'::text,'lg_states'::text), ('task-completion-indicator'::text,'module_task_completion_indicator_2dc4f3fb'::text), ('task-completion-indicator-list'::text,'module_task_completion_indicator_list_fc8d2b85'::text), ('task-indicator-master'::text,'module_task_indicator_master_c07b884a'::text), ('training-form'::text,'module_trainings'::text), ('training-form-edit-request'::text,'module_training_edit_requests'::text), ('training-form-list'::text,'module_training_form_list_88933913'::text), ('training-topic-mapping'::text,'module_training_topic_mappings'::text), ('unit-master'::text,'module_units'::text), ('user-hierarchy-list'::text,'module_user_hierarchy_list_a4542a91'::text), ('user-hierarchy-mapping'::text,'module_user_hierarchies'::text), ('user-management-role'::text,'module_user_management_roles'::text), ('village-master'::text,'lg_villages'::text), ('vrp-active-status-history'::text,'module_vrp_active_status_history_5a746fcf'::text), ('vrp-activity-list'::text,'module_vrp_activity_list_7d178b72'::text), ('vrp-approval-history'::text,'module_vrp_approval_histories'::text), ('vrp-bill-add'::text,'module_vrp_bill_add_50a221ea'::text), ('vrp-bill-list'::text,'module_vrp_bill_list_0ef6fdc4'::text), ('vrp-registration-list'::text,'module_vrp_registration_list_6a8aeba6'::text), ('weekly-activity-progress'::text,'module_weekly_activity_progress_22c35d60'::text), ('weekly-progress-report'::text,'module_weekly_progress_report_1157600e'::text), ('weekly-target-add'::text,'module_weekly_target_add_ef9d741d'::text), ('weekly-target-list'::text,'module_weekly_target_list_91c4fe5d'::text)) sources(slug, table_name);
 
 
 --
@@ -5117,6 +5443,13 @@ ALTER TABLE ONLY public.farmer_news_views ALTER COLUMN id SET DEFAULT nextval('p
 
 
 --
+-- Name: farmer_procurement_requests id; Type: DEFAULT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.farmer_procurement_requests ALTER COLUMN id SET DEFAULT nextval('public.farmer_procurement_requests_id_seq'::regclass);
+
+
+--
 -- Name: farmer_push_messages id; Type: DEFAULT; Schema: public; Owner: -
 --
 
@@ -5398,6 +5731,14 @@ ALTER TABLE ONLY public.farmer_news_views
 
 
 --
+-- Name: farmer_procurement_requests farmer_procurement_requests_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.farmer_procurement_requests
+    ADD CONSTRAINT farmer_procurement_requests_pkey PRIMARY KEY (id);
+
+
+--
 -- Name: farmer_push_messages farmer_push_messages_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -5574,11 +5915,43 @@ ALTER TABLE ONLY public.module_bill_approval_histories
 
 
 --
+-- Name: module_bill_process_deadlines module_bill_process_deadlines_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.module_bill_process_deadlines
+    ADD CONSTRAINT module_bill_process_deadlines_pkey PRIMARY KEY (id);
+
+
+--
 -- Name: module_bills module_bills_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
 ALTER TABLE ONLY public.module_bills
     ADD CONSTRAINT module_bills_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: module_crop_seasons module_crop_seasons_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.module_crop_seasons
+    ADD CONSTRAINT module_crop_seasons_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: module_crop_types module_crop_types_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.module_crop_types
+    ADD CONSTRAINT module_crop_types_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: module_crops module_crops_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.module_crops
+    ADD CONSTRAINT module_crops_pkey PRIMARY KEY (id);
 
 
 --
@@ -5846,6 +6219,14 @@ ALTER TABLE ONLY public.module_roles
 
 
 --
+-- Name: module_seed_crops module_seed_crops_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.module_seed_crops
+    ADD CONSTRAINT module_seed_crops_pkey PRIMARY KEY (id);
+
+
+--
 -- Name: module_seed_distribution_target_list_5453661e module_seed_distribution_target_list_5453661e_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -5859,6 +6240,22 @@ ALTER TABLE ONLY public.module_seed_distribution_target_list_5453661e
 
 ALTER TABLE ONLY public.module_seed_distribution_targets
     ADD CONSTRAINT module_seed_distribution_targets_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: module_seed_products module_seed_products_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.module_seed_products
+    ADD CONSTRAINT module_seed_products_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: module_seed_varieties module_seed_varieties_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.module_seed_varieties
+    ADD CONSTRAINT module_seed_varieties_pkey PRIMARY KEY (id);
 
 
 --
@@ -5955,6 +6352,14 @@ ALTER TABLE ONLY public.module_training_topic_mappings
 
 ALTER TABLE ONLY public.module_trainings
     ADD CONSTRAINT module_trainings_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: module_units module_units_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.module_units
+    ADD CONSTRAINT module_units_pkey PRIMARY KEY (id);
 
 
 --
@@ -6764,6 +7169,20 @@ CREATE INDEX index_farmer_news_views_on_viewed_at ON public.farmer_news_views US
 
 
 --
+-- Name: index_farmer_procurement_requests_on_farmer_app_login_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX index_farmer_procurement_requests_on_farmer_app_login_id ON public.farmer_procurement_requests USING btree (farmer_app_login_id);
+
+
+--
+-- Name: index_farmer_procurement_requests_on_request_kind_and_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX index_farmer_procurement_requests_on_request_kind_and_id ON public.farmer_procurement_requests USING btree (request_kind, id);
+
+
+--
 -- Name: index_farmer_push_messages_on_created_at; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -7310,6 +7729,20 @@ CREATE INDEX index_module_bill_approval_histories_on_updated_at ON public.module
 
 
 --
+-- Name: index_module_bill_process_deadlines_on_created_at; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX index_module_bill_process_deadlines_on_created_at ON public.module_bill_process_deadlines USING btree (created_at);
+
+
+--
+-- Name: index_module_bill_process_deadlines_on_updated_at; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX index_module_bill_process_deadlines_on_updated_at ON public.module_bill_process_deadlines USING btree (updated_at);
+
+
+--
 -- Name: index_module_bills_on_active; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -7356,6 +7789,48 @@ CREATE INDEX index_module_bills_on_select_vrp ON public.module_bills USING btree
 --
 
 CREATE INDEX index_module_bills_on_select_vrp_and_bill_month_id ON public.module_bills USING btree (select_vrp, bill_month_id);
+
+
+--
+-- Name: index_module_crop_seasons_on_created_at; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX index_module_crop_seasons_on_created_at ON public.module_crop_seasons USING btree (created_at);
+
+
+--
+-- Name: index_module_crop_seasons_on_updated_at; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX index_module_crop_seasons_on_updated_at ON public.module_crop_seasons USING btree (updated_at);
+
+
+--
+-- Name: index_module_crop_types_on_created_at; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX index_module_crop_types_on_created_at ON public.module_crop_types USING btree (created_at);
+
+
+--
+-- Name: index_module_crop_types_on_updated_at; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX index_module_crop_types_on_updated_at ON public.module_crop_types USING btree (updated_at);
+
+
+--
+-- Name: index_module_crops_on_created_at; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX index_module_crops_on_created_at ON public.module_crops USING btree (created_at);
+
+
+--
+-- Name: index_module_crops_on_updated_at; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX index_module_crops_on_updated_at ON public.module_crops USING btree (updated_at);
 
 
 --
@@ -8066,6 +8541,20 @@ CREATE INDEX index_module_roles_on_stakeholder_role_id ON public.module_roles US
 
 
 --
+-- Name: index_module_seed_crops_on_created_at; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX index_module_seed_crops_on_created_at ON public.module_seed_crops USING btree (created_at);
+
+
+--
+-- Name: index_module_seed_crops_on_updated_at; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX index_module_seed_crops_on_updated_at ON public.module_seed_crops USING btree (updated_at);
+
+
+--
 -- Name: index_module_seed_distribution_targets_on_created_at; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -8077,6 +8566,34 @@ CREATE INDEX index_module_seed_distribution_targets_on_created_at ON public.modu
 --
 
 CREATE INDEX index_module_seed_distribution_targets_on_updated_at ON public.module_seed_distribution_targets USING btree (updated_at);
+
+
+--
+-- Name: index_module_seed_products_on_created_at; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX index_module_seed_products_on_created_at ON public.module_seed_products USING btree (created_at);
+
+
+--
+-- Name: index_module_seed_products_on_updated_at; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX index_module_seed_products_on_updated_at ON public.module_seed_products USING btree (updated_at);
+
+
+--
+-- Name: index_module_seed_varieties_on_created_at; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX index_module_seed_varieties_on_created_at ON public.module_seed_varieties USING btree (created_at);
+
+
+--
+-- Name: index_module_seed_varieties_on_updated_at; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX index_module_seed_varieties_on_updated_at ON public.module_seed_varieties USING btree (updated_at);
 
 
 --
@@ -8395,6 +8912,20 @@ CREATE INDEX index_module_trainings_on_sub_activity_ids ON public.module_trainin
 
 
 --
+-- Name: index_module_units_on_created_at; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX index_module_units_on_created_at ON public.module_units USING btree (created_at);
+
+
+--
+-- Name: index_module_units_on_updated_at; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX index_module_units_on_updated_at ON public.module_units USING btree (updated_at);
+
+
+--
 -- Name: index_module_user_hierarchies_on_active; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -8630,6 +9161,13 @@ CREATE INDEX index_module_weekly_target_list_91c4fe5d_on_created_at ON public.mo
 --
 
 CREATE INDEX index_module_weekly_target_list_91c4fe5d_on_updated_at ON public.module_weekly_target_list_91c4fe5d USING btree (updated_at);
+
+
+--
+-- Name: index_procurement_requests_on_kind_and_location; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX index_procurement_requests_on_kind_and_location ON public.farmer_procurement_requests USING btree (request_kind, state_id, district_name);
 
 
 --
@@ -9088,10 +9626,38 @@ CREATE TRIGGER jj_module_entries_versions_delete AFTER DELETE ON public.module_b
 
 
 --
+-- Name: module_bill_process_deadlines jj_module_entries_versions_delete; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER jj_module_entries_versions_delete AFTER DELETE ON public.module_bill_process_deadlines REFERENCING OLD TABLE AS old_rows FOR EACH STATEMENT EXECUTE FUNCTION public.jj_module_entries_versions_delete();
+
+
+--
 -- Name: module_bills jj_module_entries_versions_delete; Type: TRIGGER; Schema: public; Owner: -
 --
 
 CREATE TRIGGER jj_module_entries_versions_delete AFTER DELETE ON public.module_bills REFERENCING OLD TABLE AS old_rows FOR EACH STATEMENT EXECUTE FUNCTION public.jj_module_entries_versions_delete();
+
+
+--
+-- Name: module_crop_seasons jj_module_entries_versions_delete; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER jj_module_entries_versions_delete AFTER DELETE ON public.module_crop_seasons REFERENCING OLD TABLE AS old_rows FOR EACH STATEMENT EXECUTE FUNCTION public.jj_module_entries_versions_delete();
+
+
+--
+-- Name: module_crop_types jj_module_entries_versions_delete; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER jj_module_entries_versions_delete AFTER DELETE ON public.module_crop_types REFERENCING OLD TABLE AS old_rows FOR EACH STATEMENT EXECUTE FUNCTION public.jj_module_entries_versions_delete();
+
+
+--
+-- Name: module_crops jj_module_entries_versions_delete; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER jj_module_entries_versions_delete AFTER DELETE ON public.module_crops REFERENCING OLD TABLE AS old_rows FOR EACH STATEMENT EXECUTE FUNCTION public.jj_module_entries_versions_delete();
 
 
 --
@@ -9305,6 +9871,13 @@ CREATE TRIGGER jj_module_entries_versions_delete AFTER DELETE ON public.module_r
 
 
 --
+-- Name: module_seed_crops jj_module_entries_versions_delete; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER jj_module_entries_versions_delete AFTER DELETE ON public.module_seed_crops REFERENCING OLD TABLE AS old_rows FOR EACH STATEMENT EXECUTE FUNCTION public.jj_module_entries_versions_delete();
+
+
+--
 -- Name: module_seed_distribution_target_list_5453661e jj_module_entries_versions_delete; Type: TRIGGER; Schema: public; Owner: -
 --
 
@@ -9316,6 +9889,20 @@ CREATE TRIGGER jj_module_entries_versions_delete AFTER DELETE ON public.module_s
 --
 
 CREATE TRIGGER jj_module_entries_versions_delete AFTER DELETE ON public.module_seed_distribution_targets REFERENCING OLD TABLE AS old_rows FOR EACH STATEMENT EXECUTE FUNCTION public.jj_module_entries_versions_delete();
+
+
+--
+-- Name: module_seed_products jj_module_entries_versions_delete; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER jj_module_entries_versions_delete AFTER DELETE ON public.module_seed_products REFERENCING OLD TABLE AS old_rows FOR EACH STATEMENT EXECUTE FUNCTION public.jj_module_entries_versions_delete();
+
+
+--
+-- Name: module_seed_varieties jj_module_entries_versions_delete; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER jj_module_entries_versions_delete AFTER DELETE ON public.module_seed_varieties REFERENCING OLD TABLE AS old_rows FOR EACH STATEMENT EXECUTE FUNCTION public.jj_module_entries_versions_delete();
 
 
 --
@@ -9400,6 +9987,13 @@ CREATE TRIGGER jj_module_entries_versions_delete AFTER DELETE ON public.module_t
 --
 
 CREATE TRIGGER jj_module_entries_versions_delete AFTER DELETE ON public.module_trainings REFERENCING OLD TABLE AS old_rows FOR EACH STATEMENT EXECUTE FUNCTION public.jj_module_entries_versions_delete();
+
+
+--
+-- Name: module_units jj_module_entries_versions_delete; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER jj_module_entries_versions_delete AFTER DELETE ON public.module_units REFERENCING OLD TABLE AS old_rows FOR EACH STATEMENT EXECUTE FUNCTION public.jj_module_entries_versions_delete();
 
 
 --
@@ -9606,10 +10200,38 @@ CREATE TRIGGER jj_module_entries_versions_insert AFTER INSERT ON public.module_b
 
 
 --
+-- Name: module_bill_process_deadlines jj_module_entries_versions_insert; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER jj_module_entries_versions_insert AFTER INSERT ON public.module_bill_process_deadlines REFERENCING NEW TABLE AS new_rows FOR EACH STATEMENT EXECUTE FUNCTION public.jj_module_entries_versions_insert();
+
+
+--
 -- Name: module_bills jj_module_entries_versions_insert; Type: TRIGGER; Schema: public; Owner: -
 --
 
 CREATE TRIGGER jj_module_entries_versions_insert AFTER INSERT ON public.module_bills REFERENCING NEW TABLE AS new_rows FOR EACH STATEMENT EXECUTE FUNCTION public.jj_module_entries_versions_insert();
+
+
+--
+-- Name: module_crop_seasons jj_module_entries_versions_insert; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER jj_module_entries_versions_insert AFTER INSERT ON public.module_crop_seasons REFERENCING NEW TABLE AS new_rows FOR EACH STATEMENT EXECUTE FUNCTION public.jj_module_entries_versions_insert();
+
+
+--
+-- Name: module_crop_types jj_module_entries_versions_insert; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER jj_module_entries_versions_insert AFTER INSERT ON public.module_crop_types REFERENCING NEW TABLE AS new_rows FOR EACH STATEMENT EXECUTE FUNCTION public.jj_module_entries_versions_insert();
+
+
+--
+-- Name: module_crops jj_module_entries_versions_insert; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER jj_module_entries_versions_insert AFTER INSERT ON public.module_crops REFERENCING NEW TABLE AS new_rows FOR EACH STATEMENT EXECUTE FUNCTION public.jj_module_entries_versions_insert();
 
 
 --
@@ -9823,6 +10445,13 @@ CREATE TRIGGER jj_module_entries_versions_insert AFTER INSERT ON public.module_r
 
 
 --
+-- Name: module_seed_crops jj_module_entries_versions_insert; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER jj_module_entries_versions_insert AFTER INSERT ON public.module_seed_crops REFERENCING NEW TABLE AS new_rows FOR EACH STATEMENT EXECUTE FUNCTION public.jj_module_entries_versions_insert();
+
+
+--
 -- Name: module_seed_distribution_target_list_5453661e jj_module_entries_versions_insert; Type: TRIGGER; Schema: public; Owner: -
 --
 
@@ -9834,6 +10463,20 @@ CREATE TRIGGER jj_module_entries_versions_insert AFTER INSERT ON public.module_s
 --
 
 CREATE TRIGGER jj_module_entries_versions_insert AFTER INSERT ON public.module_seed_distribution_targets REFERENCING NEW TABLE AS new_rows FOR EACH STATEMENT EXECUTE FUNCTION public.jj_module_entries_versions_insert();
+
+
+--
+-- Name: module_seed_products jj_module_entries_versions_insert; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER jj_module_entries_versions_insert AFTER INSERT ON public.module_seed_products REFERENCING NEW TABLE AS new_rows FOR EACH STATEMENT EXECUTE FUNCTION public.jj_module_entries_versions_insert();
+
+
+--
+-- Name: module_seed_varieties jj_module_entries_versions_insert; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER jj_module_entries_versions_insert AFTER INSERT ON public.module_seed_varieties REFERENCING NEW TABLE AS new_rows FOR EACH STATEMENT EXECUTE FUNCTION public.jj_module_entries_versions_insert();
 
 
 --
@@ -9918,6 +10561,13 @@ CREATE TRIGGER jj_module_entries_versions_insert AFTER INSERT ON public.module_t
 --
 
 CREATE TRIGGER jj_module_entries_versions_insert AFTER INSERT ON public.module_trainings REFERENCING NEW TABLE AS new_rows FOR EACH STATEMENT EXECUTE FUNCTION public.jj_module_entries_versions_insert();
+
+
+--
+-- Name: module_units jj_module_entries_versions_insert; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER jj_module_entries_versions_insert AFTER INSERT ON public.module_units REFERENCING NEW TABLE AS new_rows FOR EACH STATEMENT EXECUTE FUNCTION public.jj_module_entries_versions_insert();
 
 
 --
@@ -10124,10 +10774,38 @@ CREATE TRIGGER jj_module_entries_versions_truncate AFTER TRUNCATE ON public.modu
 
 
 --
+-- Name: module_bill_process_deadlines jj_module_entries_versions_truncate; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER jj_module_entries_versions_truncate AFTER TRUNCATE ON public.module_bill_process_deadlines FOR EACH STATEMENT EXECUTE FUNCTION public.jj_module_entries_versions_truncate();
+
+
+--
 -- Name: module_bills jj_module_entries_versions_truncate; Type: TRIGGER; Schema: public; Owner: -
 --
 
 CREATE TRIGGER jj_module_entries_versions_truncate AFTER TRUNCATE ON public.module_bills FOR EACH STATEMENT EXECUTE FUNCTION public.jj_module_entries_versions_truncate();
+
+
+--
+-- Name: module_crop_seasons jj_module_entries_versions_truncate; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER jj_module_entries_versions_truncate AFTER TRUNCATE ON public.module_crop_seasons FOR EACH STATEMENT EXECUTE FUNCTION public.jj_module_entries_versions_truncate();
+
+
+--
+-- Name: module_crop_types jj_module_entries_versions_truncate; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER jj_module_entries_versions_truncate AFTER TRUNCATE ON public.module_crop_types FOR EACH STATEMENT EXECUTE FUNCTION public.jj_module_entries_versions_truncate();
+
+
+--
+-- Name: module_crops jj_module_entries_versions_truncate; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER jj_module_entries_versions_truncate AFTER TRUNCATE ON public.module_crops FOR EACH STATEMENT EXECUTE FUNCTION public.jj_module_entries_versions_truncate();
 
 
 --
@@ -10341,6 +11019,13 @@ CREATE TRIGGER jj_module_entries_versions_truncate AFTER TRUNCATE ON public.modu
 
 
 --
+-- Name: module_seed_crops jj_module_entries_versions_truncate; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER jj_module_entries_versions_truncate AFTER TRUNCATE ON public.module_seed_crops FOR EACH STATEMENT EXECUTE FUNCTION public.jj_module_entries_versions_truncate();
+
+
+--
 -- Name: module_seed_distribution_target_list_5453661e jj_module_entries_versions_truncate; Type: TRIGGER; Schema: public; Owner: -
 --
 
@@ -10352,6 +11037,20 @@ CREATE TRIGGER jj_module_entries_versions_truncate AFTER TRUNCATE ON public.modu
 --
 
 CREATE TRIGGER jj_module_entries_versions_truncate AFTER TRUNCATE ON public.module_seed_distribution_targets FOR EACH STATEMENT EXECUTE FUNCTION public.jj_module_entries_versions_truncate();
+
+
+--
+-- Name: module_seed_products jj_module_entries_versions_truncate; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER jj_module_entries_versions_truncate AFTER TRUNCATE ON public.module_seed_products FOR EACH STATEMENT EXECUTE FUNCTION public.jj_module_entries_versions_truncate();
+
+
+--
+-- Name: module_seed_varieties jj_module_entries_versions_truncate; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER jj_module_entries_versions_truncate AFTER TRUNCATE ON public.module_seed_varieties FOR EACH STATEMENT EXECUTE FUNCTION public.jj_module_entries_versions_truncate();
 
 
 --
@@ -10436,6 +11135,13 @@ CREATE TRIGGER jj_module_entries_versions_truncate AFTER TRUNCATE ON public.modu
 --
 
 CREATE TRIGGER jj_module_entries_versions_truncate AFTER TRUNCATE ON public.module_trainings FOR EACH STATEMENT EXECUTE FUNCTION public.jj_module_entries_versions_truncate();
+
+
+--
+-- Name: module_units jj_module_entries_versions_truncate; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER jj_module_entries_versions_truncate AFTER TRUNCATE ON public.module_units FOR EACH STATEMENT EXECUTE FUNCTION public.jj_module_entries_versions_truncate();
 
 
 --
@@ -10642,10 +11348,38 @@ CREATE TRIGGER jj_module_entries_versions_update AFTER UPDATE ON public.module_b
 
 
 --
+-- Name: module_bill_process_deadlines jj_module_entries_versions_update; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER jj_module_entries_versions_update AFTER UPDATE ON public.module_bill_process_deadlines REFERENCING OLD TABLE AS old_rows NEW TABLE AS new_rows FOR EACH STATEMENT EXECUTE FUNCTION public.jj_module_entries_versions_update();
+
+
+--
 -- Name: module_bills jj_module_entries_versions_update; Type: TRIGGER; Schema: public; Owner: -
 --
 
 CREATE TRIGGER jj_module_entries_versions_update AFTER UPDATE ON public.module_bills REFERENCING OLD TABLE AS old_rows NEW TABLE AS new_rows FOR EACH STATEMENT EXECUTE FUNCTION public.jj_module_entries_versions_update();
+
+
+--
+-- Name: module_crop_seasons jj_module_entries_versions_update; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER jj_module_entries_versions_update AFTER UPDATE ON public.module_crop_seasons REFERENCING OLD TABLE AS old_rows NEW TABLE AS new_rows FOR EACH STATEMENT EXECUTE FUNCTION public.jj_module_entries_versions_update();
+
+
+--
+-- Name: module_crop_types jj_module_entries_versions_update; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER jj_module_entries_versions_update AFTER UPDATE ON public.module_crop_types REFERENCING OLD TABLE AS old_rows NEW TABLE AS new_rows FOR EACH STATEMENT EXECUTE FUNCTION public.jj_module_entries_versions_update();
+
+
+--
+-- Name: module_crops jj_module_entries_versions_update; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER jj_module_entries_versions_update AFTER UPDATE ON public.module_crops REFERENCING OLD TABLE AS old_rows NEW TABLE AS new_rows FOR EACH STATEMENT EXECUTE FUNCTION public.jj_module_entries_versions_update();
 
 
 --
@@ -10859,6 +11593,13 @@ CREATE TRIGGER jj_module_entries_versions_update AFTER UPDATE ON public.module_r
 
 
 --
+-- Name: module_seed_crops jj_module_entries_versions_update; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER jj_module_entries_versions_update AFTER UPDATE ON public.module_seed_crops REFERENCING OLD TABLE AS old_rows NEW TABLE AS new_rows FOR EACH STATEMENT EXECUTE FUNCTION public.jj_module_entries_versions_update();
+
+
+--
 -- Name: module_seed_distribution_target_list_5453661e jj_module_entries_versions_update; Type: TRIGGER; Schema: public; Owner: -
 --
 
@@ -10870,6 +11611,20 @@ CREATE TRIGGER jj_module_entries_versions_update AFTER UPDATE ON public.module_s
 --
 
 CREATE TRIGGER jj_module_entries_versions_update AFTER UPDATE ON public.module_seed_distribution_targets REFERENCING OLD TABLE AS old_rows NEW TABLE AS new_rows FOR EACH STATEMENT EXECUTE FUNCTION public.jj_module_entries_versions_update();
+
+
+--
+-- Name: module_seed_products jj_module_entries_versions_update; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER jj_module_entries_versions_update AFTER UPDATE ON public.module_seed_products REFERENCING OLD TABLE AS old_rows NEW TABLE AS new_rows FOR EACH STATEMENT EXECUTE FUNCTION public.jj_module_entries_versions_update();
+
+
+--
+-- Name: module_seed_varieties jj_module_entries_versions_update; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER jj_module_entries_versions_update AFTER UPDATE ON public.module_seed_varieties REFERENCING OLD TABLE AS old_rows NEW TABLE AS new_rows FOR EACH STATEMENT EXECUTE FUNCTION public.jj_module_entries_versions_update();
 
 
 --
@@ -10954,6 +11709,13 @@ CREATE TRIGGER jj_module_entries_versions_update AFTER UPDATE ON public.module_t
 --
 
 CREATE TRIGGER jj_module_entries_versions_update AFTER UPDATE ON public.module_trainings REFERENCING OLD TABLE AS old_rows NEW TABLE AS new_rows FOR EACH STATEMENT EXECUTE FUNCTION public.jj_module_entries_versions_update();
+
+
+--
+-- Name: module_units jj_module_entries_versions_update; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER jj_module_entries_versions_update AFTER UPDATE ON public.module_units REFERENCING OLD TABLE AS old_rows NEW TABLE AS new_rows FOR EACH STATEMENT EXECUTE FUNCTION public.jj_module_entries_versions_update();
 
 
 --
@@ -11188,10 +11950,38 @@ CREATE TRIGGER jj_module_entry_identity_delete AFTER DELETE ON public.module_bil
 
 
 --
+-- Name: module_bill_process_deadlines jj_module_entry_identity_delete; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER jj_module_entry_identity_delete AFTER DELETE ON public.module_bill_process_deadlines FOR EACH ROW EXECUTE FUNCTION public.jj_module_entry_identity_delete();
+
+
+--
 -- Name: module_bills jj_module_entry_identity_delete; Type: TRIGGER; Schema: public; Owner: -
 --
 
 CREATE TRIGGER jj_module_entry_identity_delete AFTER DELETE ON public.module_bills FOR EACH ROW EXECUTE FUNCTION public.jj_module_entry_identity_delete();
+
+
+--
+-- Name: module_crop_seasons jj_module_entry_identity_delete; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER jj_module_entry_identity_delete AFTER DELETE ON public.module_crop_seasons FOR EACH ROW EXECUTE FUNCTION public.jj_module_entry_identity_delete();
+
+
+--
+-- Name: module_crop_types jj_module_entry_identity_delete; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER jj_module_entry_identity_delete AFTER DELETE ON public.module_crop_types FOR EACH ROW EXECUTE FUNCTION public.jj_module_entry_identity_delete();
+
+
+--
+-- Name: module_crops jj_module_entry_identity_delete; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER jj_module_entry_identity_delete AFTER DELETE ON public.module_crops FOR EACH ROW EXECUTE FUNCTION public.jj_module_entry_identity_delete();
 
 
 --
@@ -11405,6 +12195,13 @@ CREATE TRIGGER jj_module_entry_identity_delete AFTER DELETE ON public.module_rol
 
 
 --
+-- Name: module_seed_crops jj_module_entry_identity_delete; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER jj_module_entry_identity_delete AFTER DELETE ON public.module_seed_crops FOR EACH ROW EXECUTE FUNCTION public.jj_module_entry_identity_delete();
+
+
+--
 -- Name: module_seed_distribution_target_list_5453661e jj_module_entry_identity_delete; Type: TRIGGER; Schema: public; Owner: -
 --
 
@@ -11416,6 +12213,20 @@ CREATE TRIGGER jj_module_entry_identity_delete AFTER DELETE ON public.module_see
 --
 
 CREATE TRIGGER jj_module_entry_identity_delete AFTER DELETE ON public.module_seed_distribution_targets FOR EACH ROW EXECUTE FUNCTION public.jj_module_entry_identity_delete();
+
+
+--
+-- Name: module_seed_products jj_module_entry_identity_delete; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER jj_module_entry_identity_delete AFTER DELETE ON public.module_seed_products FOR EACH ROW EXECUTE FUNCTION public.jj_module_entry_identity_delete();
+
+
+--
+-- Name: module_seed_varieties jj_module_entry_identity_delete; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER jj_module_entry_identity_delete AFTER DELETE ON public.module_seed_varieties FOR EACH ROW EXECUTE FUNCTION public.jj_module_entry_identity_delete();
 
 
 --
@@ -11500,6 +12311,13 @@ CREATE TRIGGER jj_module_entry_identity_delete AFTER DELETE ON public.module_tra
 --
 
 CREATE TRIGGER jj_module_entry_identity_delete AFTER DELETE ON public.module_trainings FOR EACH ROW EXECUTE FUNCTION public.jj_module_entry_identity_delete();
+
+
+--
+-- Name: module_units jj_module_entry_identity_delete; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER jj_module_entry_identity_delete AFTER DELETE ON public.module_units FOR EACH ROW EXECUTE FUNCTION public.jj_module_entry_identity_delete();
 
 
 --
@@ -11706,10 +12524,38 @@ CREATE TRIGGER jj_module_entry_prepare BEFORE INSERT OR UPDATE ON public.module_
 
 
 --
+-- Name: module_bill_process_deadlines jj_module_entry_prepare; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER jj_module_entry_prepare BEFORE INSERT OR UPDATE ON public.module_bill_process_deadlines FOR EACH ROW EXECUTE FUNCTION public.jj_module_entry_prepare();
+
+
+--
 -- Name: module_bills jj_module_entry_prepare; Type: TRIGGER; Schema: public; Owner: -
 --
 
 CREATE TRIGGER jj_module_entry_prepare BEFORE INSERT OR UPDATE ON public.module_bills FOR EACH ROW EXECUTE FUNCTION public.jj_module_entry_prepare();
+
+
+--
+-- Name: module_crop_seasons jj_module_entry_prepare; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER jj_module_entry_prepare BEFORE INSERT OR UPDATE ON public.module_crop_seasons FOR EACH ROW EXECUTE FUNCTION public.jj_module_entry_prepare();
+
+
+--
+-- Name: module_crop_types jj_module_entry_prepare; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER jj_module_entry_prepare BEFORE INSERT OR UPDATE ON public.module_crop_types FOR EACH ROW EXECUTE FUNCTION public.jj_module_entry_prepare();
+
+
+--
+-- Name: module_crops jj_module_entry_prepare; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER jj_module_entry_prepare BEFORE INSERT OR UPDATE ON public.module_crops FOR EACH ROW EXECUTE FUNCTION public.jj_module_entry_prepare();
 
 
 --
@@ -11923,6 +12769,13 @@ CREATE TRIGGER jj_module_entry_prepare BEFORE INSERT OR UPDATE ON public.module_
 
 
 --
+-- Name: module_seed_crops jj_module_entry_prepare; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER jj_module_entry_prepare BEFORE INSERT OR UPDATE ON public.module_seed_crops FOR EACH ROW EXECUTE FUNCTION public.jj_module_entry_prepare();
+
+
+--
 -- Name: module_seed_distribution_target_list_5453661e jj_module_entry_prepare; Type: TRIGGER; Schema: public; Owner: -
 --
 
@@ -11934,6 +12787,20 @@ CREATE TRIGGER jj_module_entry_prepare BEFORE INSERT OR UPDATE ON public.module_
 --
 
 CREATE TRIGGER jj_module_entry_prepare BEFORE INSERT OR UPDATE ON public.module_seed_distribution_targets FOR EACH ROW EXECUTE FUNCTION public.jj_module_entry_prepare();
+
+
+--
+-- Name: module_seed_products jj_module_entry_prepare; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER jj_module_entry_prepare BEFORE INSERT OR UPDATE ON public.module_seed_products FOR EACH ROW EXECUTE FUNCTION public.jj_module_entry_prepare();
+
+
+--
+-- Name: module_seed_varieties jj_module_entry_prepare; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER jj_module_entry_prepare BEFORE INSERT OR UPDATE ON public.module_seed_varieties FOR EACH ROW EXECUTE FUNCTION public.jj_module_entry_prepare();
 
 
 --
@@ -12018,6 +12885,13 @@ CREATE TRIGGER jj_module_entry_prepare BEFORE INSERT OR UPDATE ON public.module_
 --
 
 CREATE TRIGGER jj_module_entry_prepare BEFORE INSERT OR UPDATE ON public.module_trainings FOR EACH ROW EXECUTE FUNCTION public.jj_module_entry_prepare();
+
+
+--
+-- Name: module_units jj_module_entry_prepare; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER jj_module_entry_prepare BEFORE INSERT OR UPDATE ON public.module_units FOR EACH ROW EXECUTE FUNCTION public.jj_module_entry_prepare();
 
 
 --
@@ -12238,6 +13112,14 @@ ALTER TABLE ONLY public.farmer_news_views
 
 
 --
+-- Name: farmer_procurement_requests fk_rails_54b96622c7; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.farmer_procurement_requests
+    ADD CONSTRAINT fk_rails_54b96622c7 FOREIGN KEY (farmer_app_login_id) REFERENCES public.farmer_app_logins(id);
+
+
+--
 -- Name: jj_quiz_questions fk_rails_5bbd4693d0; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -12356,6 +13238,9 @@ ALTER TABLE ONLY public.farmer_news_views
 SET search_path TO "$user", public;
 
 INSERT INTO "schema_migrations" (version) VALUES
+('20261226140000'),
+('20261226130000'),
+('20261226120000'),
 ('20261224150000'),
 ('20261224140000'),
 ('20261224130000'),

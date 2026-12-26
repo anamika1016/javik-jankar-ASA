@@ -6,7 +6,7 @@
     <% file_url = attachment_farmer_chatroom_path(room, message_id: message.id, attachment_id: file.id) %>
     <% if message.attachment_kind(file) == "image" %>
       <%= link_to file_url, target: "_blank", rel: "noopener", data: { turbo: false } do %>
-        <%= image_tag file_url, alt: file.filename.to_s, class: "support-photo", loading: "lazy" %>
+        <%= image_tag file_url, alt: file.filename.to_s, class: "support-photo", loading: "lazy", decoding: "async" %>
       <% end %>
     <% else %>
       <audio controls preload="none" class="support-audio"><source src="<%= file_url %>" type="<%= file.content_type %>">Your browser cannot play this audio.</audio>

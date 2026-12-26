@@ -11,10 +11,10 @@ class SeedProductMasterTest < ActionDispatch::IntegrationTest
     [@fpo_a, @fpo_b].each_with_index do |fpo, index|
       Afl.new(fpo_name: fpo, fpo_id: "9#{index}").save!(validate: false)
     end
-    ModuleRecord.create!(module_slug: "seed-crop-master", data: { "seed_crop_name" => "Soybean", "status" => "Active" })
-    ModuleRecord.create!(module_slug: "seed-crop-master", data: { "seed_crop_name" => "Moong", "status" => "Active" })
-    ModuleRecord.create!(module_slug: "seed-variety-master", data: { "seed_crop" => "Soybean", "seed_variety_name" => "JS 9560", "status" => "Active" })
-    ModuleRecord.create!(module_slug: "seed-variety-master", data: { "seed_crop" => "Moong", "seed_variety_name" => "Virat", "status" => "Active" })
+    ModuleEntry.create!(module_slug: "seed-crop-master", data: { "seed_crop_name" => "Soybean", "status" => "Active" })
+    ModuleEntry.create!(module_slug: "seed-crop-master", data: { "seed_crop_name" => "Moong", "status" => "Active" })
+    ModuleEntry.create!(module_slug: "seed-variety-master", data: { "seed_crop" => "Soybean", "seed_variety_name" => "JS 9560", "status" => "Active" })
+    ModuleEntry.create!(module_slug: "seed-variety-master", data: { "seed_crop" => "Moong", "seed_variety_name" => "Virat", "status" => "Active" })
   end
 
   def product(overrides = {})
@@ -53,10 +53,10 @@ class SeedProductMasterTest < ActionDispatch::IntegrationTest
 
   test "a seed product saves with several FPOs, a photo and its show-to-farmer switches, and is listed" do
     photo = Rack::Test::UploadedFile.new(Rails.root.join("public/icon.png"), "image/png")
-    assert_difference("ModuleRecord.where(module_slug: 'seed-product-master').count", 1) do
+    assert_difference("ModuleEntry.where(module_slug: 'seed-product-master').count", 1) do
       post records_module_path("seed-product-master"), params: { module_record: product(product_photo_upload: photo) }
     end
-    record = ModuleRecord.where(module_slug: "seed-product-master").last
+    record = ModuleEntry.where(module_slug: "seed-product-master").last
     assert_equal [@fpo_a, @fpo_b], record.data["fpo"]
     assert_equal %w[1200 Active 300.50 Inactive], record.data.values_at("amount", "amount_status", "subsidy", "subsidy_status")
     assert record.data["product_photo_upload"].present?
@@ -70,22 +70,22 @@ class SeedProductMasterTest < ActionDispatch::IntegrationTest
   end
 
   test "required fields, numbers and duplicates are checked" do
-    assert_no_difference("ModuleRecord.where(module_slug: 'seed-product-master').count") do
+    assert_no_difference("ModuleEntry.where(module_slug: 'seed-product-master').count") do
       post records_module_path("seed-product-master"), params: { module_record: product(fpo: [""]) }
       post records_module_path("seed-product-master"), params: { module_record: product(seed_brand_name: "") }
       post records_module_path("seed-product-master"), params: { module_record: product(amount: "12abc") }
     end
     post records_module_path("seed-product-master"), params: { module_record: product }
-    assert_no_difference("ModuleRecord.where(module_slug: 'seed-product-master').count") do
+    assert_no_difference("ModuleEntry.where(module_slug: 'seed-product-master').count") do
       post records_module_path("seed-product-master"), params: { module_record: product(seed_brand_name: " mahabeej ") }
     end
-    assert_difference("ModuleRecord.where(module_slug: 'seed-product-master').count", 1) do
+    assert_difference("ModuleEntry.where(module_slug: 'seed-product-master').count", 1) do
       post records_module_path("seed-product-master"), params: { module_record: product(seed_brand_name: "Other Brand", amount: "", subsidy: "") }
     end
   end
 
   test "editing keeps the chosen FPOs selected and the photo when no new one is sent" do
-    record = ModuleRecord.create!(module_slug: "seed-product-master", data: product.transform_keys(&:to_s).merge("fpo" => [@fpo_b], "product_photo_upload" => "/uploads/module_records/old.png"))
+    record = ModuleEntry.create!(module_slug: "seed-product-master", data: product.transform_keys(&:to_s).merge("fpo" => [@fpo_b], "product_photo_upload" => "/uploads/module_records/old.png"))
     get edit_module_record_path("seed-product-master", record)
     assert_response :success
     assert_select "select[name='module_record[fpo][]'] option[selected]", text: @fpo_b
@@ -100,7 +100,7 @@ class SeedProductMasterTest < ActionDispatch::IntegrationTest
 
   test "the show-to-farmer tick boxes save Active when ticked and Inactive when not" do
     post records_module_path("seed-product-master"), params: { module_record: product(amount_status: %w[Inactive Active], subsidy_status: "Inactive") }
-    record = ModuleRecord.where(module_slug: "seed-product-master").last
+    record = ModuleEntry.where(module_slug: "seed-product-master").last
     assert_equal %w[Active Inactive], record.data.values_at("amount_status", "subsidy_status")
 
     get edit_module_record_path("seed-product-master", record)
@@ -110,7 +110,7 @@ class SeedProductMasterTest < ActionDispatch::IntegrationTest
 
   test "amount and subsidy are not shown to farmers unless ticked" do
     post records_module_path("seed-product-master"), params: { module_record: product.except(:amount_status, :subsidy_status) }
-    record = ModuleRecord.where(module_slug: "seed-product-master").last
+    record = ModuleEntry.where(module_slug: "seed-product-master").last
     assert_equal %w[Inactive Inactive], record.data.values_at("amount_status", "subsidy_status")
   end
 end

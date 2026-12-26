@@ -18,7 +18,7 @@ class SeedMastersTest < ActionDispatch::IntegrationTest
     post records_module_path("seed-crop-master"), params: { module_record: { seed_crop_name: "Soybean", status: "Active" } }
     post records_module_path("seed-crop-master"), params: { module_record: { seed_crop_name: "मक्का", status: "Active" } }
     post records_module_path("seed-crop-master"), params: { module_record: { seed_crop_name: "Old Seed", status: "Inactive" } }
-    assert_equal 3, ModuleRecord.where(module_slug: "seed-crop-master").count
+    assert_equal 3, ModuleEntry.where(module_slug: "seed-crop-master").count
 
     get module_path("seed-crop-master")
     rows = css_select("table tbody tr").map { |tr| tr.text.squish }
@@ -33,7 +33,7 @@ class SeedMastersTest < ActionDispatch::IntegrationTest
     assert_includes options, "मक्का"
     assert_not_includes options, "Old Seed"
 
-    assert_difference("ModuleRecord.where(module_slug: 'seed-variety-master').count", 1) do
+    assert_difference("ModuleEntry.where(module_slug: 'seed-variety-master').count", 1) do
       post records_module_path("seed-variety-master"), params: { module_record: { seed_crop: "Soybean", seed_variety_name: "JS 9560", status: "Active" } }
     end
     get module_path("seed-variety-master")
@@ -42,19 +42,19 @@ class SeedMastersTest < ActionDispatch::IntegrationTest
 
   test "seed masters reject blanks and duplicates" do
     post records_module_path("seed-crop-master"), params: { module_record: { seed_crop_name: "Soybean", status: "Active" } }
-    assert_no_difference("ModuleRecord.where(module_slug: 'seed-crop-master').count") do
+    assert_no_difference("ModuleEntry.where(module_slug: 'seed-crop-master').count") do
       post records_module_path("seed-crop-master"), params: { module_record: { seed_crop_name: " soybean ", status: "Active" } }
       post records_module_path("seed-crop-master"), params: { module_record: { seed_crop_name: "", status: "Active" } }
     end
 
     post records_module_path("seed-variety-master"), params: { module_record: { seed_crop: "Soybean", seed_variety_name: "JS 9560", status: "Active" } }
-    assert_no_difference("ModuleRecord.where(module_slug: 'seed-variety-master').count") do
+    assert_no_difference("ModuleEntry.where(module_slug: 'seed-variety-master').count") do
       post records_module_path("seed-variety-master"), params: { module_record: { seed_crop: "Soybean", seed_variety_name: "js 9560", status: "Active" } }
       post records_module_path("seed-variety-master"), params: { module_record: { seed_crop: "", seed_variety_name: "JS 2034", status: "Active" } }
     end
     # The same variety name under another seed crop is a different variety.
     post records_module_path("seed-crop-master"), params: { module_record: { seed_crop_name: "Moong", status: "Active" } }
-    assert_difference("ModuleRecord.where(module_slug: 'seed-variety-master').count", 1) do
+    assert_difference("ModuleEntry.where(module_slug: 'seed-variety-master').count", 1) do
       post records_module_path("seed-variety-master"), params: { module_record: { seed_crop: "Moong", seed_variety_name: "JS 9560", status: "Active" } }
     end
   end

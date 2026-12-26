@@ -4,25 +4,25 @@
     <div><p class="vrp-eyebrow">Farmer 360</p><h1>News Views</h1><p>Which farmers opened each news item, how often and when.</p></div>
     <%= link_to "Export Excel", export_farmer_news_views_path(**report_filters), class: "list-btn export" %>
   </div>
+  <div class="vv-stats fw-three-stats" aria-label="News readership summary">
+    <div class="vv-stat"><span class="vv-stat-icon" aria-hidden="true">↗</span><div><strong><%= number_with_delimiter(@total_views) %></strong><small>Total views</small></div></div>
+    <div class="vv-stat"><span class="vv-stat-icon" aria-hidden="true">♧</span><div><strong><%= number_with_delimiter(@farmers_count) %></strong><small>Farmers reached</small></div></div>
+    <div class="vv-stat"><span class="vv-stat-icon" aria-hidden="true">▤</span><div><strong><%= number_with_delimiter(@total_count) %></strong><small>Matching report rows</small></div></div>
+  </div>
+  <%= render "shared/farmer_report_filters", path: farmer_news_views_path, tab: @tab,
+    publication_label: "News", publication_key: :news_id, publications: @news_options,
+    selected: @news_id, from: @from, to: @to, search: @search %>
   <section class="module-card">
-    <p><strong><%= @total_views %></strong> views · <strong><%= @farmers_count %></strong> farmers</p>
-    <%= form_with url: farmer_news_views_path, method: :get, local: true, data: { turbo: false } do %>
-      <%= hidden_field_tag :tab, @tab %>
-      <label>News <%= select_tag :news_id, options_for_select([["All news", ""]] + @news_options, @news_id) %></label>
-      <label>From <%= date_field_tag :from, @from %></label>
-      <label>To <%= date_field_tag :to, @to %></label>
-      <label>Search <%= search_field_tag :q, @search %></label>
-      <button type="submit" class="list-btn active">Apply</button>
-      <%= link_to "Clear", farmer_news_views_path, class: "list-btn" %>
-    <% end %>
-  </section>
-  <section class="module-card">
+    <div class="fw-section-heading"><div><h2>Readership records</h2><p>Explore publications, individual farmers and every opening.</p></div><span class="record-count"><%= @total_count %> records</span></div>
     <nav class="fc-tabs" aria-label="Report view">
       <% [["news", "News"], ["farmers", "Farmers"], ["views", "All views"]].each do |tab, label| %>
-        <%= link_to label, farmer_news_views_path(**report_filters.merge(tab: tab, page: nil)), class: "fc-tab #{'is-active' if @tab == tab}" %>
+        <%= link_to label, farmer_news_views_path(**report_filters.merge(tab: tab, page: nil)), class: "fc-tab #{'is-active' if @tab == tab}", aria: { current: (@tab == tab ? "page" : nil) } %>
       <% end %>
     </nav>
-    <% if @records.empty? %><p>No news views recorded yet. The app must report news openings.</p><% else %>
+    <% if @records.empty? %>
+      <%= render "shared/farmer_workspace_empty", icon: "↗", title: "No news views recorded yet",
+        description: "Farmer news openings will appear here once reported by the app. Try clearing filters to see all activity." %>
+    <% else %>
       <div class="table-shell"><table class="module-table compact-table">
         <thead><tr><th>News</th><th>Farmer</th><% if @tab == "views" %><th>State / District / Block / Gram Panchayat / Village / FCO / TO</th><th>Viewed At</th><th>Device</th><% else %><th>Views</th><th>Last Viewed</th><% end %></tr></thead>
         <tbody><% @records.each do |row| %>
