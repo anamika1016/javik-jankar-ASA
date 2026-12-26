@@ -2,7 +2,8 @@
       <% full_saved_record_slugs = ["state-master", "district-master", "block-master", "gram-panchayat-master", "village-master", "person-type", "seed-product-master"] %>
       <% saved_record_fields = saved_record_fields.first(4) unless full_saved_record_slugs.include?(@slug) || @slug == "jeevika-jankar-transfer-list" %>
       <% server_paginated_master_list = defined?(@module_records_total_count) %>
-      <% saved_records_url = ->(**options) { @record.present? ? edit_module_record_path(@slug, @record, **options) : module_path(@slug, **options) } %>
+      <% edit_slug = ModulesController::RECORD_SOURCE_SLUGS.fetch(@slug, @slug) %>
+      <% saved_records_url = ->(**options) { @record.present? ? edit_module_record_path(edit_slug, @record, **options) : module_path(@slug, **options) } %>
       <% if server_paginated_master_list %><turbo-frame id="module_saved_records_page" target="_top"><% end %>
       <section class="module-card">
         <div class="module-card-header">
@@ -64,7 +65,7 @@
                     <td><span class="status-pill <%= record.data["status"] == "Inactive" ? "inactive" : "active" %>"><%= record.data["status"].presence || "Active" %></span></td>
                     <td>
                       <div class="table-actions">
-                        <%= link_to "Edit", edit_module_record_path(@slug, record), class: "table-action" %>
+                        <%= link_to "Edit", edit_module_record_path(edit_slug, record), class: "table-action" %>
                         <%# See the master-table note above: method links retain the
                             same routes/actions while avoiding two forms per row. %>
                         <%= link_to(record.data["status"] == "Inactive" ? "Activate" : "Deactivate", toggle_module_record_path(@slug, record), class: "table-action", data: { turbo_method: :patch }) %>
