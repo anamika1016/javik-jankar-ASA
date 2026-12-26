@@ -41,7 +41,8 @@ module Api
         if farmer.blank?
           lookup = FarmerRegisterLookup.by_mobile(otp_request.mobile_no)
           unless lookup.found?
-            return render_error("Farmer record could not be read. Please try again.", status: :not_found)
+            return render_error(lookup.error.presence || "Farmer record could not be read. Please try again.",
+              status: lookup.http_status || :not_found)
           end
 
           farmer = lookup.farmer
@@ -77,7 +78,7 @@ module Api
         return render_error("Unauthorized. Please login again.", status: :unauthorized) unless login
 
         lookup = FarmerRegisterLookup.by_mobile(login.mobile_no)
-        return render_error(lookup.error, status: :not_found) unless lookup.found?
+        return render_error(lookup.error, status: lookup.http_status || :not_found) unless lookup.found?
 
         render json: {
           success: true,
@@ -108,7 +109,7 @@ module Api
 
         identifier_type = mobile_no.present? ? "mobile" : "aadhaar"
         lookup = mobile_no.present? ? FarmerRegisterLookup.by_mobile(mobile_no) : FarmerRegisterLookup.by_aadhaar(aadhaar_no)
-        return render_error(lookup.error, status: :not_found) unless lookup.found?
+        return render_error(lookup.error, status: lookup.http_status || :not_found) unless lookup.found?
 
         farmer = lookup.farmer
         # Held to the same rule as typed input: the register has rows with

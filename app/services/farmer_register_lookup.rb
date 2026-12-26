@@ -23,7 +23,7 @@ class FarmerRegisterLookup
   # remembering the miss briefly stops a retrying app from hammering it.
   MISS_CACHE_TTL = 30.seconds
 
-  Result = Struct.new(:farmer, :error, keyword_init: true) do
+  Result = Struct.new(:farmer, :error, :http_status, keyword_init: true) do
     def found?
       farmer.present?
     end
@@ -88,7 +88,7 @@ class FarmerRegisterLookup
   def fetch
     response = get(uri)
     unless response.is_a?(Net::HTTPSuccess)
-      return Result.new(error: "Farmer register is not responding right now.")
+      return Result.new(error: "Farmer register is temporarily unavailable. Please try again later.", http_status: :service_unavailable)
     end
 
     payload = JSON.parse(response.body)
@@ -98,10 +98,13 @@ class FarmerRegisterLookup
     end
 
     Result.new(farmer: farmer)
+  rescue AsaApiClient::AuthenticationError => error
+    Rails.logger.warn("Farmer register authentication failed (#{error.class})")
+    Result.new(error: "Farmer register authentication is unavailable. Please contact support.", http_status: :service_unavailable)
   rescue StandardError => error
     # The identifier is not logged: it is an Aadhaar or a personal mobile.
     Rails.logger.warn("Farmer register lookup failed: #{error.class} - #{error.message}")
-    Result.new(error: "Farmer register is not reachable right now.")
+    Result.new(error: "Farmer register is not reachable right now.", http_status: :service_unavailable)
   end
 
   # The identifier is hashed rather than placed in the key, so an Aadhaar
@@ -125,9 +128,6 @@ class FarmerRegisterLookup
   end
 
   def get(uri)
-    Net::HTTP.start(uri.hostname, uri.port, use_ssl: uri.scheme == "https",
-      open_timeout: OPEN_TIMEOUT, read_timeout: READ_TIMEOUT) do |http|
-      http.get(uri.request_uri)
-    end
+    AsaApiClient.get(uri, open_timeout: OPEN_TIMEOUT, read_timeout: READ_TIMEOUT)
   end
 end
