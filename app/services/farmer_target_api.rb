@@ -12,6 +12,14 @@ class FarmerTargetApi
     photo_close_up_view
     photo_long_shot
   ].freeze
+  LEGACY_TRAINING_PHOTO_UPLOAD_KEYS = %w[
+    opening_introduction_photo_trainer
+    opening_introduction_photo
+    training_major_work_indicator_photo_trainer
+    training_major_work_indicator_photo
+    farmer_interaction_photo
+    wide_group_photo
+  ].freeze
   OTHER_TARGET_SLUGS = %w[seed-distribution-target papl360-target other-target other-target-with-farmer].freeze
   TARGET_SLUGS = (%w[training-form add-farmer-form] + OTHER_TARGET_SLUGS).freeze
 
@@ -631,6 +639,7 @@ class FarmerTargetApi
   end
 
   def normalize_training_form_data(data)
+    normalize_training_form_aliases!(data)
     stamp_target_record_creator!(data)
     trainer_name, trainer_contact = training_trainer_defaults
     data["trainer_name"] = trainer_name if data["trainer_name"].blank? && trainer_name.present?
@@ -957,10 +966,16 @@ class FarmerTargetApi
   def filtered_training_target_scope
     scope = training_target_scope
     filters = @training_mapping_filters || {}
+    selected_target_id = filters["target_mapping_id"].presence
     { "month" => %w[month_name], "ics" => %w[ics_name ics_id],
       "village" => %w[village_name village_id], "main_activity" => %w[main_activity_name],
       "sub_activity" => %w[activity_name], "fco_id" => %w[fco_id],
       "fco_name" => %w[fco_name], "target_mapping_id" => %w[id] }.each do |key, columns|
+      # A target id is the user's concrete selection. The app also echoes the
+      # grouped label (which may contain several sub activities), so applying
+      # that label as an exact SQL filter would throw the selected target away.
+      next if selected_target_id.present? && key != "target_mapping_id"
+
       value = filters[key].presence
       value ||= filters["fpo_id"] if key == "fco_id"
       value ||= filters["fpo_name"] if key == "fco_name"
@@ -1459,6 +1474,16 @@ class FarmerTargetApi
   end
 
   def training_target_match(data)
+    # The mobile form sends the selected target id. Prefer that authoritative
+    # choice over reconstructing a mapping from display labels: a grouped
+    # mapping can contain several villages or sub activities whose rendered
+    # text is not byte-for-byte identical to the value sent by the client.
+    explicit_id = data["target_mapping_id"].presence || Array(data["target_mapping_ids"]).compact_blank.first
+    if explicit_id.present?
+      explicit = training_target_mappings.find { |mapping| mapping[:target_mapping_id].to_s == explicit_id.to_s }
+      return explicit if explicit
+    end
+
     selected_month = normalize_text(data["month"])
     selected_ics = normalize_text(data["ics_name"].presence || data["ics_block"].presence || data["ics"])
     selected_village = normalize_text(data["village_name"].presence || data["gram_name"].presence || data["village"])
@@ -1476,6 +1501,69 @@ class FarmerTargetApi
 
   def normalized_text_values(value)
     Array(value).flatten.map { |item| normalize_text(item) }.reject(&:blank?).uniq
+  end
+
+  # React Native builds in the field still send names from the original web
+  # form. Keep accepting those names while storing the canonical API shape.
+  # This is deliberately done before target matching and validation so the
+  # same request follows the same path as a current client request.
+  def normalize_training_form_aliases!(data)
+    aliases = {
+      "ics_block" => %w[ics_name],
+      "gram_name" => %w[village_name],
+      "fco_name" => %w[trainee_department department fcoc_name],
+      "external_input" => %w[internal_inspector_name],
+      "farmer_count" => %w[afl_farmer_count],
+      "training_register_upload" => %w[evidence_documentation_pdf],
+      "selected_farmer_ids" => %w[farmer_ids]
+    }
+
+    aliases.each do |canonical, legacy_keys|
+      next if data[canonical].present?
+
+      source = legacy_keys.find { |key| data[key].present? }
+      data[canonical] = data[source] if source
+    end
+
+    data["target_mapping_id"] ||= normalized_id_values(data["target_mapping_ids"]).first
+    data["selected_farmer_ids"] = normalized_id_values(data["selected_farmer_ids"])
+
+    {
+      "photo_front_view" => %w[opening_introduction_photo_trainer opening_introduction_photo],
+      "photo_back_view" => %w[training_major_work_indicator_photo_trainer training_major_work_indicator_photo],
+      "photo_close_up_view" => %w[farmer_interaction_photo],
+      "photo_long_shot" => %w[wide_group_photo]
+    }.each do |canonical, legacy_keys|
+      values = upload_values(data[canonical])
+      legacy_keys.each { |key| values.concat(upload_values(data[key])) }
+      data[canonical] = values.compact_blank.uniq if values.any?
+    end
+
+    data
+  end
+
+  def normalized_id_values(value)
+    values = if value.is_a?(String) && value.strip.start_with?("[")
+      JSON.parse(value)
+    elsif value.is_a?(Hash) || value.is_a?(ActionController::Parameters)
+      value.to_h.values
+    else
+      value
+    end
+    Array(values).flatten.map(&:to_s).map(&:strip).reject(&:blank?).uniq
+  rescue JSON::ParserError
+    Array(value).map(&:to_s).map(&:strip).reject(&:blank?).uniq
+  end
+
+  def upload_values(value)
+    case value
+    when Hash, ActionController::Parameters
+      value.to_h.values.flat_map { |item| upload_values(item) }
+    when Array
+      value.flat_map { |item| upload_values(item) }
+    else
+      [value]
+    end
   end
 
   def seed_distribution_target_match(data)
@@ -1730,12 +1818,26 @@ class FarmerTargetApi
     activity_settings = main_activity_settings
 
     @pending_training_completed_farmer_ids = []
+    selected_target_id = data["target_mapping_id"].presence
     training_target_scope.each_with_object([]) do |target, ids|
       activity_setting = activity_settings[normalize_text(target.main_activity_name)] || {}
       # The farmers a training save may claim belong to Training targets only.
       # An Other target sharing the month, village and activity names keeps its
       # farmers on its own screen.
       next if activity_setting.present? && !training_main_activity_type?(activity_setting[:main_activity_type])
+
+      # Grouped mobile labels can join several sub activities with commas, so
+      # comparing that label to one raw TargetMapping row would remove every
+      # farmer. Once an explicit target id is present, use that target directly.
+      if selected_target_id.present?
+        next unless target.id.to_s == selected_target_id.to_s
+
+        farmer_ids = Array(target.afl_ids).map(&:to_s).reject(&:blank?).uniq
+        completed_ids = completed_training_farmer_ids_for(target, farmer_ids)
+        @pending_training_completed_farmer_ids.concat(completed_ids)
+        ids.concat(farmer_ids - completed_ids)
+        next
+      end
 
       target_main_activity_type = normalize_text(activity_setting[:main_activity_type].presence || "Training")
       next if normalize_text(target.month_name) != selected_month
@@ -2057,7 +2159,9 @@ class FarmerTargetApi
     return [] unless @module_slug == "training-form"
 
     raw = raw_attrs.respond_to?(:to_unsafe_h) ? raw_attrs.to_unsafe_h : Hash(raw_attrs)
-    uploads = TRAINING_PHOTO_UPLOAD_KEYS.flat_map { |key| Array(raw[key] || raw[key.to_sym]) }.compact_blank
+    uploads = (TRAINING_PHOTO_UPLOAD_KEYS + LEGACY_TRAINING_PHOTO_UPLOAD_KEYS)
+      .flat_map { |key| upload_values(raw[key] || raw[key.to_sym]) }
+      .compact_blank
     uploads.each_with_object([]) do |upload, errors|
       next unless upload.respond_to?(:original_filename)
 

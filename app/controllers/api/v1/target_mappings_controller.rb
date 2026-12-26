@@ -133,6 +133,9 @@ module Api
 
         {
           id: mapping.id,
+          # Keep an explicit name for clients that use the same payload to
+          # open a Training Form. `id` remains for older clients.
+          target_mapping_id: mapping.id,
           target_mapping_ids: batch.map(&:id),
           jeevika_jankar_id: mapping.vrp_id,
           jeevika_jankar_name: mapping.vrp&.name,

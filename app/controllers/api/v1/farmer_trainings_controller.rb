@@ -171,6 +171,15 @@ module Api
       end
 
       def filter_form_mappings(mappings)
+        # Once a target id has been selected it is the source of truth. Mobile
+        # clients echo the grouped activity label (which may contain several
+        # sub activities), and comparing that label to one raw mapping row
+        # would hide the very target the user selected.
+        if params[:target_mapping_id].present?
+          selected_id = params[:target_mapping_id].to_s
+          return mappings.select { |mapping| mapping[:target_mapping_id].to_s == selected_id }
+        end
+
         mappings.select do |mapping|
           filter_matches?(mapping[:month], params[:month]) &&
             filter_matches?(mapping[:main_activity_type], params[:main_activity_type]) &&

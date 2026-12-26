@@ -50,6 +50,10 @@ module Api
         result = farmer_target_api.create(attrs)
 
         unless result[:success]
+          Rails.logger.warn(
+            "Farmer target create rejected resource=#{self.class::RESOURCE_KEY} " \
+            "errors=#{Array(result[:errors]).join(' | ')}"
+          )
           return render json: {
             success: false,
             message: "#{self.class::RESOURCE_TITLE} save failed.",
