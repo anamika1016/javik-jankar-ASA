@@ -14,6 +14,40 @@ module Api
         render json: { success: true, request: payload(own_requests.find(params[:id])) }
       end
 
+      # The farmer may edit only their own request. Omitted fields keep their
+      # saved values, including the catalogue and location snapshot.
+      def update
+        row = own_requests.find(params[:id])
+        input = params[:request].is_a?(ActionController::Parameters) ? params[:request] : params
+        locations = location_values(input, base: row.attributes.slice(*FarmerProcurementRequest::LOCATION_FIELDS, "state_name"))
+        return if performed?
+
+        attributes = input.permit(:quantity, :unit, :delivery_location, :additional_note, :quality_grade, :expected_price)
+        row.assign_attributes(attributes)
+        row.assign_attributes(locations)
+        row.uploads = input[:crop_images] if input.key?(:crop_images)
+
+        catalogue_keys = %i[crop_season_id crop_type_id crop_id seed_crop_id seed_variety_id seed_product_id]
+        if catalogue_keys.any? { |key| input.key?(key) }
+          row.catalogue_details = form_catalogue(input).snapshot
+          if row.catalogue_details.empty?
+            return render json: { success: false, message: "Select a crop or seed product before updating." }, status: :unprocessable_entity
+          end
+        end
+
+        if row.save
+          render json: { success: true, message: "Request updated successfully.", request: payload(row) }
+        else
+          render json: { success: false, message: row.errors.full_messages.to_sentence, errors: row.errors.full_messages }, status: :unprocessable_entity
+        end
+      end
+
+      def destroy
+        row = own_requests.find(params[:id])
+        row.destroy!
+        render json: { success: true, message: "Request deleted successfully.", id: row.id }
+      end
+
       # Initial values come from this farmer, never from another user's id.
       # Refresh options with the current selections after changing a parent.
       def form_options
@@ -69,13 +103,13 @@ module Api
         @login.attributes.slice(*FarmerProcurementRequest::LOCATION_FIELDS, "state_name")
       end
 
-      def location_values(input)
+      def location_values(input, base: nil)
         fields = FarmerProcurementRequest::LOCATION_FIELDS
         if @login.state_id.present? && input[:state_id].present? && input[:state_id].to_s.strip != @login.state_id
           render json: { success: false, message: "State must match the logged-in farmer's state." }, status: :unprocessable_entity
           return
         end
-        values = profile_locations
+        values = base || profile_locations
         parent_changed = false
         fields.each do |field|
           # A changed district/block clears inherited children, so an old

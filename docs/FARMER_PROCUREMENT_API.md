@@ -279,6 +279,40 @@ When records exist, `requests` contains saved objects with the same fields as th
 
 The detail example above is abbreviated; the actual `request` has all fields shown in section 6. Use the matching seed URL for seed requests. Another farmer's ID or a wrong request kind returns 404.
 
+## 8. Edit and delete from the app
+
+The farmer can change or remove only their own request. Use the same collection URL and request ID:
+
+```http
+PATCH /api/v1/farmer/sell-crop-requests/:id
+PUT   /api/v1/farmer/sell-crop-requests/:id
+DELETE /api/v1/farmer/sell-crop-requests/:id
+
+PATCH /api/v1/farmer/seed-purchase-requests/:id
+PUT   /api/v1/farmer/seed-purchase-requests/:id
+DELETE /api/v1/farmer/seed-purchase-requests/:id
+```
+
+PATCH and PUT accept the same JSON fields as POST. Send only changed fields; omitted quantity, note, location and catalogue values stay unchanged. To change the selected catalogue, send the complete matching hierarchy again (`crop_season_id`, `crop_type_id`, `crop_id` for crop; `seed_crop_id`, `seed_variety_id`, `seed_product_id` for seed). A parent without a final crop/product returns 422. Sending a changed parent clears its child location fields when those children are omitted. `crop_images[]` in multipart replaces attached crop images; omit it to keep existing images.
+
+Successful edit returns HTTP 200:
+
+```json
+{
+  "success": true,
+  "message": "Request updated successfully.",
+  "request": { "id": 42, "quantity": "12.0", "status": "Submitted" }
+}
+```
+
+Successful delete returns HTTP 200:
+
+```json
+{ "success": true, "message": "Request deleted successfully.", "id": 42 }
+```
+
+Another farmer's request, a wrong request kind or an already deleted request returns HTTP 404. After delete, remove the item from the app list and refresh from GET if the request was in flight.
+
 ### JavaScript integration example
 
 ```javascript
@@ -330,7 +364,7 @@ const myRequests = await procurementApi(baseUrl, farmerToken, path);
 const detail = await procurementApi(baseUrl, farmerToken, `${path}/${submitted.request.id}`);
 ```
 
-## 8. Errors
+## 9. Errors
 
 | HTTP | Meaning | Frontend behavior |
 | --- | --- | --- |
@@ -350,7 +384,7 @@ Example validation response:
 
 Some 422 responses have a message without `errors`. Unauthorized responses include `error` (`missing_token`, `wrong_token_type` or `invalid_token`). A request cannot specify another farmer as owner.
 
-## 9. Web verification and deployment
+## 10. Web verification and deployment
 
 After a successful app POST, sign into the staff web app:
 

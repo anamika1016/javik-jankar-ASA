@@ -2,22 +2,10 @@ class FarmerProcurementRequestsController < ApplicationController
   before_action :authorize_requests
 
   def index
-    @kind = params[:kind] == "crop_sale" ? "crop_sale" : "seed_purchase"
+    @kind = request_kind
     @title = @kind == "seed_purchase" ? "Seed Purchase Requests" : "Sell Crop Requests"
     @page = [params[:page].to_i, 1].max
-    @filters = params.permit(*FarmerProcurementRequest::LOCATION_FIELDS).to_h.transform_values { |value| value.to_s.strip }
-    scope = FarmerProcurementRequest.where(request_kind: @kind)
-    @location_choices = {}
-    filtered = scope
-    FarmerProcurementRequest::LOCATION_FIELDS.each do |field|
-      @location_choices[field] = if field == "state_id"
-        filtered.where.not(state_id: [nil, ""]).distinct.pluck(:state_name, :state_id).map { |name, id| [name.presence || id, id] }.sort
-      else
-        filtered.where.not(field => [nil, ""]).distinct.order(field).pluck(field).map { |value| [value, value] }
-      end
-      filtered = filtered.where(field => @filters[field]) if @filters[field].present?
-    end
-    return render json: { success: true, options: @location_choices } if request.format.json?
+    filtered = FarmerProcurementRequest.where(request_kind: @kind)
 
     @search = params[:q].to_s.strip.first(150)
     if @search.present?
@@ -37,7 +25,49 @@ class FarmerProcurementRequestsController < ApplicationController
     @requests = @requests.first(50)
   end
 
+  def edit
+    @kind = request_kind
+    @title = @kind == "seed_purchase" ? "Edit Seed Purchase Request" : "Edit Sell Crop Request"
+    @request = request_scope.find(params[:id])
+  end
+
+  def update
+    @kind = request_kind
+    @request = request_scope.find(params[:id])
+    if @request.update(request_params)
+      redirect_to request_index_path, notice: "Request ##{@request.id} updated."
+    else
+      @title = @kind == "seed_purchase" ? "Edit Seed Purchase Request" : "Edit Sell Crop Request"
+      render :edit, status: :unprocessable_entity
+    end
+  end
+
+  def destroy
+    request_scope.find(params[:id]).destroy!
+    redirect_to request_index_path, notice: "Request deleted."
+  end
+
   private
+
+  def request_kind
+    params[:kind].to_s == "crop_sale" || request.path.include?("sell-crop-requests") ? "crop_sale" : "seed_purchase"
+  end
+
+  def request_scope
+    FarmerProcurementRequest.where(request_kind: request_kind)
+  end
+
+  def request_index_path
+    request_kind == "crop_sale" ? sell_crop_requests_path : seed_purchase_requests_path
+  end
+
+  def request_params
+    params.require(:farmer_procurement_request).permit(
+      :quantity, :unit, :delivery_location, :additional_note, :quality_grade,
+      :expected_price, :state_id, :state_name, :district_name, :block_name,
+      :gram_panchayat_name, :village_name
+    )
+  end
 
   def authorize_requests
     keys = helpers.allowed_sidebar_keys

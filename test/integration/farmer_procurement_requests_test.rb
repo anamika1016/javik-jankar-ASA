@@ -209,6 +209,34 @@ class FarmerProcurementRequestsTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test "farmer can edit and delete only their own seed and crop requests" do
+    %w[seed-purchase-requests sell-crop-requests].each do |path|
+      post "/api/v1/farmer/#{path}", params: @fields, headers: @headers, as: :json
+      assert_response :created
+      id = response.parsed_body.dig("request", "id")
+      original_catalogue = response.parsed_body.dig("request", "catalogue_details")
+
+      patch "/api/v1/farmer/#{path}/#{id}", params: @fields.merge(quantity: "12", additional_note: "Updated by farmer", district_name: "Updated district"), headers: @headers, as: :json
+      assert_response :success
+      updated = response.parsed_body["request"]
+      assert_equal "12.0", updated["quantity"]
+      assert_equal "Updated by farmer", updated["additional_note"]
+      assert_equal "Updated district", updated["district_name"]
+      assert_nil updated["block_name"]
+      assert_equal original_catalogue, updated["catalogue_details"]
+
+      other = FarmerAppLogin.create!(full_name: "Other farmer")
+      other_headers = { "Authorization" => "Bearer #{FarmerApiToken.encode(other)}" }
+      patch "/api/v1/farmer/#{path}/#{id}", params: { quantity: "99" }, headers: other_headers, as: :json
+      assert_response :not_found
+      delete "/api/v1/farmer/#{path}/#{id}", headers: other_headers
+      assert_response :not_found
+      delete "/api/v1/farmer/#{path}/#{id}", headers: @headers
+      assert_response :success
+      assert_not FarmerProcurementRequest.exists?(id)
+    end
+  end
+
   test "web shows submitted details in the corresponding menus" do
     post "/api/v1/farmer/seed-purchase-requests", params: @fields, headers: @headers, as: :json
     assert_response :created
@@ -225,7 +253,14 @@ class FarmerProcurementRequestsTest < ActionDispatch::IntegrationTest
     assert_select "dd", text: "Test Village"
     assert_select ".procurement-stats .procurement-stat", count: 4
     assert_select "details summary", text: "View details"
-    assert_select "select[name='state_id']"
+    assert_select ".procurement-row-actions a", text: "Edit"
+    assert_select ".procurement-row-actions button", text: "Delete"
+    assert_select "select[name='state_id']", count: 0
+    assert_select "select[name='district_name']", count: 0
+    assert_select "select[name='block_name']", count: 0
+    assert_select "select[name='gram_panchayat_name']", count: 0
+    assert_select "select[name='village_name']", count: 0
+    assert_select "input[name='q']"
     get seed_purchase_requests_path(q: "Nobody matches")
     assert_response :success
     assert_select ".procurement-empty h3", text: "No matching requests"
@@ -234,13 +269,36 @@ class FarmerProcurementRequestsTest < ActionDispatch::IntegrationTest
     assert_select "dd", text: "Procurement Farmer"
     get seed_purchase_requests_path(state_id: "1")
     assert_response :success
-    assert_select "dd", text: "Procurement Farmer", count: 0
-    get seed_purchase_requests_path(format: :json, state_id: "9")
-    assert_response :success
-    assert_includes response.parsed_body.dig("options", "district_name"), ["Lucknow", "Lucknow"]
+    assert_select "dd", text: "Procurement Farmer"
     get sell_crop_requests_path
     assert_response :success
     assert_select "dd", text: "Procurement Farmer", count: 0
     assert_select ".procurement-empty h3", text: "No requests yet"
+  end
+
+  test "web edit and delete actions update and remove the saved request" do
+    post "/api/v1/farmer/sell-crop-requests", params: @fields, headers: @headers, as: :json
+    id = response.parsed_body.dig("request", "id")
+    admin = User.create!(user_name: "procurement_edit_admin", password: "secret", first_name: "Admin", user_type: "admin", status: "Active")
+    post login_path, params: { login: admin.user_name, password: "secret" }
+
+    get edit_sell_crop_request_path(id)
+    assert_response :success
+    assert_select "form[action='#{sell_crop_request_path(id)}']"
+    assert_select "input[name='farmer_procurement_request[quantity]']"
+
+    patch sell_crop_request_path(id), params: { farmer_procurement_request: {
+      quantity: "15", unit: "Kg", delivery_location: "Updated delivery", additional_note: "Web edit",
+      district_name: "Edited district", block_name: "Edited block", gram_panchayat_name: "Edited GP", village_name: "Edited village"
+    } }
+    assert_redirected_to sell_crop_requests_path
+    row = FarmerProcurementRequest.find(id)
+    assert_equal BigDecimal("15"), row.quantity
+    assert_equal "Web edit", row.additional_note
+    assert_equal "Edited village", row.village_name
+
+    delete sell_crop_request_path(id)
+    assert_redirected_to sell_crop_requests_path
+    assert_not FarmerProcurementRequest.exists?(id)
   end
 end

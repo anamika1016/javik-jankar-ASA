@@ -248,6 +248,30 @@
             ],
             "url": "{{base_url}}/api/v1/farmer/seed-purchase-requests/{{seed_request_id}}"
           }
+        },
+        {
+          "name": "Edit request",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              { "key": "Accept", "value": "application/json" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "url": "{{base_url}}/api/v1/farmer/seed-purchase-requests/{{seed_request_id}}",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"quantity\": \"12\",\n  \"additional_note\": \"Updated from app\"\n}",
+              "options": { "raw": { "language": "json" } }
+            }
+          }
+        },
+        {
+          "name": "Delete request",
+          "request": {
+            "method": "DELETE",
+            "header": [{ "key": "Accept", "value": "application/json" }],
+            "url": "{{base_url}}/api/v1/farmer/seed-purchase-requests/{{seed_request_id}}"
+          }
         }
       ]
     },
@@ -412,6 +436,30 @@
                 "value": "application/json"
               }
             ],
+            "url": "{{base_url}}/api/v1/farmer/sell-crop-requests/{{crop_request_id}}"
+          }
+        },
+        {
+          "name": "Edit request",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              { "key": "Accept", "value": "application/json" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "url": "{{base_url}}/api/v1/farmer/sell-crop-requests/{{crop_request_id}}",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"quantity\": \"12\",\n  \"quality_grade\": \"Grade A\",\n  \"additional_note\": \"Updated from app\"\n}",
+              "options": { "raw": { "language": "json" } }
+            }
+          }
+        },
+        {
+          "name": "Delete request",
+          "request": {
+            "method": "DELETE",
+            "header": [{ "key": "Accept", "value": "application/json" }],
             "url": "{{base_url}}/api/v1/farmer/sell-crop-requests/{{crop_request_id}}"
           }
         },

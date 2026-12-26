@@ -1,6 +1,12 @@
 Rails.application.routes.draw do
   get "seed-purchase-requests", to: "farmer_procurement_requests#index", defaults: { kind: "seed_purchase" }, as: :seed_purchase_requests
   get "sell-crop-requests", to: "farmer_procurement_requests#index", defaults: { kind: "crop_sale" }, as: :sell_crop_requests
+  get "seed-purchase-requests/:id/edit", to: "farmer_procurement_requests#edit", defaults: { kind: "seed_purchase" }, as: :edit_seed_purchase_request
+  patch "seed-purchase-requests/:id", to: "farmer_procurement_requests#update", defaults: { kind: "seed_purchase" }, as: :seed_purchase_request
+  delete "seed-purchase-requests/:id", to: "farmer_procurement_requests#destroy", defaults: { kind: "seed_purchase" }
+  get "sell-crop-requests/:id/edit", to: "farmer_procurement_requests#edit", defaults: { kind: "crop_sale" }, as: :edit_sell_crop_request
+  patch "sell-crop-requests/:id", to: "farmer_procurement_requests#update", defaults: { kind: "crop_sale" }, as: :sell_crop_request
+  delete "sell-crop-requests/:id", to: "farmer_procurement_requests#destroy", defaults: { kind: "crop_sale" }
   resources :training_edit_approvals, only: %i[index show update]
   get "farmer360", to: "farmer360#index", as: :farmer360
   resources :farmer_faqs, path: "farmer-faqs", only: [:index, :create, :edit, :update, :destroy] do
@@ -68,8 +74,8 @@ Rails.application.routes.draw do
       get "accepted-agreements/:id", to: "accepted_agreements#show"
       get "farmer/seed-purchase-requests/form-options", to: "farmer_procurement_requests#form_options"
       get "farmer/sell-crop-requests/form-options", to: "farmer_procurement_requests#form_options"
-      resources :seed_purchase_requests, path: "farmer/seed-purchase-requests", controller: "farmer_procurement_requests", only: [:index, :show, :create]
-      resources :sell_crop_requests, path: "farmer/sell-crop-requests", controller: "farmer_procurement_requests", only: [:index, :show, :create]
+      resources :seed_purchase_requests, path: "farmer/seed-purchase-requests", controller: "farmer_procurement_requests", only: [:index, :show, :create, :update, :destroy]
+      resources :sell_crop_requests, path: "farmer/sell-crop-requests", controller: "farmer_procurement_requests", only: [:index, :show, :create, :update, :destroy]
       # Crop masters for the app's dropdowns.
       get "crop-seasons", to: "crops#seasons"
       get "crop-types", to: "crops#types"

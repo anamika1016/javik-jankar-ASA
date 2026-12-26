@@ -1,0 +1,54 @@
+<% content_for :title, @title %>
+<section class="module-page procurement-page">
+  <header class="module-hero procurement-hero">
+    <div>
+      <p class="vrp-eyebrow">FARMER PROCUREMENT</p>
+      <h1><%= @title %></h1>
+      <p>Update the farmer's submitted details. The original request ID and submission time stay unchanged.</p>
+    </div>
+    <%= link_to "Back to requests", (@kind == "seed_purchase" ? seed_purchase_requests_path : sell_crop_requests_path), class: "procurement-button secondary" %>
+  </header>
+
+  <section class="module-card procurement-edit-card">
+    <div class="procurement-section-heading">
+      <div><h2>Request #<%= @request.id %></h2><p><%= @request.farmer_app_login.full_name.presence || "Farmer" %> · <%= @request.farmer_app_login.masked_mobile %></p></div>
+      <span class="procurement-status"><%= @request.status %></span>
+    </div>
+
+    <%= form_with model: @request, url: (@kind == "seed_purchase" ? seed_purchase_request_path(@request) : sell_crop_request_path(@request)), method: :patch, local: true, data: { turbo: false }, class: "procurement-edit-form" do |form| %>
+      <% if @request.errors.any? %>
+        <div class="procurement-form-errors"><strong>Please correct the following:</strong><%= @request.errors.full_messages.to_sentence %></div>
+      <% end %>
+      <div class="procurement-edit-grid">
+        <label class="farmer-field"><span>Quantity *</span><%= form.number_field :quantity, step: "0.001", min: "0.001", required: true %></label>
+        <label class="farmer-field"><span>Unit *</span><%= form.text_field :unit, required: true %></label>
+        <label class="farmer-field"><span>Quality / Grade</span><%= form.text_field :quality_grade %></label>
+        <label class="farmer-field"><span>Expected price per unit</span><%= form.number_field :expected_price, step: "0.01", min: "0" %></label>
+        <label class="farmer-field procurement-edit-wide"><span>Delivery location *</span><%= form.text_field :delivery_location, required: true %></label>
+        <label class="farmer-field procurement-edit-wide"><span>Additional note</span><%= form.text_area :additional_note, rows: 4 %></label>
+      </div>
+
+      <div class="procurement-edit-location">
+        <div class="procurement-section-heading"><div><h2>Saved farmer location</h2><p>These values are the location snapshot attached to this request.</p></div></div>
+        <div class="procurement-edit-grid">
+          <label class="farmer-field"><span>State</span><%= form.text_field :state_name, readonly: true %></label>
+          <label class="farmer-field"><span>District</span><%= form.text_field :district_name %></label>
+          <label class="farmer-field"><span>Block</span><%= form.text_field :block_name %></label>
+          <label class="farmer-field"><span>Gram Panchayat</span><%= form.text_field :gram_panchayat_name %></label>
+          <label class="farmer-field"><span>Village</span><%= form.text_field :village_name %></label>
+        </div>
+      </div>
+
+      <div class="procurement-edit-catalogue">
+        <h2>Selected catalogue</h2>
+        <p><%= @request.catalogue_details.values_at("crop_season", "crop_type", "name", "seed_crop", "seed_variety", "seed_brand_name").compact_blank.join(" · ").presence || "General enquiry" %></p>
+        <small>Catalogue selections are kept from the farmer app submission. Change them from the app using the edit API.</small>
+      </div>
+
+      <div class="procurement-edit-actions">
+        <%= link_to "Cancel", (@kind == "seed_purchase" ? seed_purchase_requests_path : sell_crop_requests_path), class: "procurement-button secondary" %>
+        <%= form.submit "Save changes", class: "procurement-button" %>
+      </div>
+    <% end %>
+  </section>
+</section>
