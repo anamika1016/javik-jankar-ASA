@@ -8,12 +8,14 @@ class FarmerCommentsController < ApplicationController
   ACCESS_KEY = FarmerChatroomsController::MODERATOR_KEY
 
   before_action :authorize_moderator
-  before_action :load_comment, only: %i[unpublish destroy voice photo]
+  before_action :load_comment, only: %i[publish unpublish destroy voice photo]
 
   def index
     @search = params[:q].to_s.strip
+    @state_filter = params[:state].to_s.strip
     @page = [params[:page].to_i, 1].max
     scope = FarmerComment.kept.top_level.where(visibility: "public").includes(:farmer_app_login, farmer_chat_message: { farmer_chatroom: :farmer_app_login }).with_attached_voice.with_attached_photos
+    scope = scope.left_joins(:farmer_app_login).where(farmer_app_logins: { state_id: @state_filter }) if @state_filter.present?
     if @search.present?
       term = "%#{FarmerComment.sanitize_sql_like(@search)}%"
       scope = scope.where("farmer_comments.body ILIKE :t OR farmer_comments.author_name ILIKE :t OR farmer_comments.context_title ILIKE :t", t: term)

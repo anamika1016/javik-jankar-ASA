@@ -24,10 +24,13 @@
   <div class="fc-toolbar">
     <span class="fc-count"><%= pluralize(@total, "public post") %></span>
     <%= button_to "🌐 Make all public", publish_all_farmer_comments_path, method: :post, class: "fc-btn fc-btn-primary", form_class: "fc-inline", data: { turbo: false }, form: { onsubmit: "return confirm('Saare private posts aur replies farmer app mein public kar dein?')" } %>
-    <%= form_with url: farmer_comments_path, method: :get, local: true, data: { turbo: false }, html: { class: "fc-search" } do %>
-      <span aria-hidden="true">⌕</span>
-      <input type="search" name="q" value="<%= @search %>" placeholder="Naam, sawaal ya video dhundhein…" aria-label="Search public posts">
-      <% if @search.present? %><%= link_to "✕", farmer_comments_path, class: "fc-search-clear", aria: { label: "Clear search" } %><% end %>
+    <%= form_with url: farmer_comments_path, method: :get, local: true, data: { turbo: false }, html: { class: "fc-filter" } do %>
+      <select name="state" aria-label="Filter by state">
+        <option value="">All states</option>
+        <% FarmerLocations.state_options.each do |name, id| %><option value="<%= id %>" <%= "selected" if @state_filter == id.to_s %>><%= name %></option><% end %>
+      </select>
+      <input type="search" name="q" value="<%= @search %>" placeholder="Search farmer/video…" aria-label="Search public posts">
+      <button class="fc-btn fc-btn-ghost" type="submit">Filter</button>
     <% end %>
   </div>
 
