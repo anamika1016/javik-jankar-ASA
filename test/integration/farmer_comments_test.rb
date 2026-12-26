@@ -128,4 +128,42 @@ class FarmerCommentsTest < ActionDispatch::IntegrationTest
     get "/api/v1/farmer/comments"
     assert_response :unauthorized
   end
+
+  test "a comment from the app under a video goes into the farmer's chat, then public from there" do
+    video = FarmerVideo.create!(title: "Organic farming", video_url: "https://www.youtube.com/watch?v=abcdefgh", status: "Active")
+    voice = Rack::Test::UploadedFile.new(StringIO.new("aud"), "audio/mp4", original_filename: "note.m4a")
+    post "/api/v1/farmer/comments", params: { body: "Video ka sawaal", video_id: video.id, voice: voice }, headers: @headers
+    assert_response :created
+    json = JSON.parse(response.body)["comment"]
+    assert_equal ["private", true], json.values_at("visibility", "mine")
+    assert json["voice_url"].present?
+
+    message = @room.messages.last
+    assert_equal ["farmer", "Video ka sawaal", "video", video.id], message.values_at(:sender_type, :body, :source_type, :source_id)
+    assert message.attachments.attached?
+    assert_empty feed(@other_headers, video_id: video.id)["comments"], "private until a moderator makes it public"
+
+    sign_in("admin")
+    post publish_message_farmer_chatroom_path(@room, message_id: message.id)
+    posts = feed(@other_headers, video_id: video.id)["comments"]
+    assert_equal ["Video ka sawaal"], posts.map { |p| p["body"] }
+    assert posts.first["voice_url"].present?
+  end
+
+  test "a farmer with no chat yet gets one when commenting, and a blocked farmer cannot comment" do
+    newcomer = FarmerAppLogin.create!(full_name: "New Farmer", state_id: "1", state_name: "MP")
+    headers = { "Authorization" => "Bearer #{FarmerApiToken.encode(newcomer)}" }
+    post "/api/v1/farmer/comments", params: { body: "Pehla sawaal" }, headers: headers
+    assert_response :created
+    assert_equal ["Pehla sawaal"], FarmerChatroom.find_by(farmer_app_login_id: newcomer.id).messages.map(&:body)
+
+    FarmerCommentBlock.create!(farmer_app_login_id: newcomer.id)
+    post "/api/v1/farmer/comments", params: { body: "Again" }, headers: headers
+    assert_response :forbidden
+  end
+
+  test "an empty comment is refused" do
+    post "/api/v1/farmer/comments", params: { body: " " }, headers: @headers
+    assert_response :unprocessable_entity
+  end
 end

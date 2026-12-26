@@ -1,8 +1,9 @@
 # Farmer Public Section API (YouTube-style comments)
 
 Farmers ask questions in the existing support chat
-(`/api/v1/farmer/chatrooms`, see FARMER_SUPPORT_API.md). That chat stays
-**private**. A moderator can make a farmer's message — and the support
+(`/api/v1/farmer/chatrooms`, see FARMER_SUPPORT_API.md) or through the
+comment box (`POST /api/v1/farmer/comments`, below), which posts into the
+same chat. That chat stays **private**. A moderator can make a farmer's message — and the support
 answer to it — **public** from the web **Farmer Chatroom**; it then appears
 in every farmer's public section, like YouTube comments. The moderator can
 make it private again at any time.
@@ -59,6 +60,39 @@ support answers), oldest first. A question asked through
 
 `voice_url` and `photo_urls` need the farmer token too: download with the
 header, then play/show the local file.
+
+## Post a comment or question (text, voice, photo)
+
+```
+POST /api/v1/farmer/comments
+```
+
+Send `multipart/form-data` (or JSON for text only):
+
+- `body`: the text (optional when a voice/photo is sent)
+- `voice`: the voice note file (also accepted: `voice_note`, `audio`, `audio_file`)
+- `image`: a photo (also accepted: `image_file`, `attachments[]`)
+- `video_id` / `faq_id` / `news_id`: what the comment is about (omit for a general question)
+- `parent_id`: optional, the public post being replied to
+
+The comment goes into the farmer's support chat as a private message, with
+the video/FAQ it is about. A moderator answers and can make it public from
+the web Farmer Chatroom; then it shows in this public section. Success
+(201) returns `comment` with `visibility: "private"`,
+`status: "Private (pending review)"`, `mine: true` and `voice_url` /
+`photo_urls` (download with the farmer token). Blocked farmer: `403`,
+`"error": "blocked"`. Empty comment: `422`.
+
+Voice: M4A/AAC is preferred (plays everywhere); MP3, Ogg, WAV, WebM, AMR,
+3GP are also accepted. Up to 10 MB.
+
+## Playing voice notes
+
+All `voice_url` / attachment URLs need `Authorization: Bearer <farmer_token>`.
+Download the file with the header to app storage, then play the local file.
+A player given the URL directly (without the header) gets 401 and plays
+nothing. Voice recorded on the web is M4A (or WebM in some browsers); use a
+player that supports both (e.g. ExoPlayer / expo-av on Android).
 
 ## Blocked flag in the chat
 

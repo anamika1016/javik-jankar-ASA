@@ -13,6 +13,10 @@ module Api
       rescue_from ActiveRecord::RecordNotFound do
         render json: { success: false, message: "Post or content not found." }, status: :not_found
       end
+      rescue_from ActiveRecord::RecordInvalid do |error|
+        errors = error.record.errors.full_messages
+        render json: { success: false, message: errors.to_sentence, errors: errors }, status: :unprocessable_entity
+      end
 
       # Newest posts first, each with its public replies oldest first.
       def index
@@ -27,6 +31,40 @@ module Api
           comments: posts.map { |post| payload(post, replies.fetch(post.id, [])) },
           next_before_id: posts.size == PAGE_SIZE ? posts.last.id : nil
         }
+      end
+
+      # A comment or question from the app (text, voice or photo). It goes into
+      # the farmer's support chat, private, with the video/FAQ it is about;
+      # a moderator answers it there and can make it public.
+      def create
+        if FarmerCommentBlock.blocked?(@login.id)
+          return render json: { success: false, error: "blocked", message: "Aapko comment karne se rok diya gaya hai." }, status: :forbidden
+        end
+
+        type, content = context
+        parent = params[:parent_id].present? ? public_posts.top_level.find(params[:parent_id]) : nil
+        if parent && content.nil? && CONTEXT_MODELS.key?(parent.context_type)
+          type = parent.context_type
+          content = CONTEXT_MODELS[type].find_by(id: parent.context_id)
+        end
+        source = content if %w[video faq].include?(type)
+        body = %i[body text comment message question].filter_map { |key| params[key].is_a?(String) ? params[key].strip.presence : nil }.first.to_s
+        body = "Reply to \"#{parent.body.to_s.truncate(60)}\": #{body}".strip if parent
+
+        message = nil
+        @login.with_lock do
+          room = FarmerChatroom.find_by(farmer_app_login_id: @login.id) ||
+            FarmerChatroom.new(farmer_app_login: @login, state_id: @login.state_id.presence, state_name: @login.state_name,
+              subject: content&.title.presence || "Comment")
+          room.status = "Open"
+          room.save!
+          message = room.messages.create!(sender_type: "farmer", sender_name: @login.full_name.presence || "Farmer",
+            body: body, uploads: uploads, topic: content&.title,
+            source_type: source ? type : nil, source_id: source&.id, source_title: source&.title)
+        end
+
+        render json: { success: true, message: "Comment bhej diya gaya. Moderator ke public karne tak ye sirf aapko dikhega.",
+          comment: pending_payload(message, type, content) }, status: :created
       end
 
       def voice
@@ -61,6 +99,25 @@ module Api
           return [type, visible.find(id)]
         end
         [nil, nil]
+      end
+
+      UPLOAD_KEYS = %i[voice voice_note voice_file audio audio_file image image_file attachment file].freeze
+
+      def uploads
+        %i[attachments files images].flat_map { |key| Array(params[key]) } + UPLOAD_KEYS.filter_map { |key| params[key].presence }
+      end
+
+      def pending_payload(message, type, content)
+        files = message.attachments.map do |file|
+          { kind: message.attachment_kind(file), url: api_v1_farmer_chat_attachment_url(id: message.farmer_chatroom_id, message_id: message.id, attachment_id: file.id) }
+        end
+        {
+          id: message.id, chat_message_id: message.id, parent_id: nil, author_type: "farmer", author_name: message.sender_name,
+          body: message.body, voice_url: files.find { |file| file[:kind] == "audio" }&.dig(:url),
+          photo_urls: files.select { |file| file[:kind] == "image" }.map { |file| file[:url] },
+          visibility: "private", status: "Private (pending review)", mine: true,
+          context_type: type, context_id: content&.id, context_title: content&.title, created_at: message.created_at, replies: []
+        }
       end
 
       def send_file_inline(file)

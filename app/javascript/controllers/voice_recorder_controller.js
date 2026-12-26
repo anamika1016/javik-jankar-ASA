@@ -45,7 +45,8 @@ export default class extends Controller {
       return
     }
     this.removeRecordedFile()
-    const type = ["audio/webm", "audio/ogg", "audio/mp4"].find(candidate => MediaRecorder.isTypeSupported?.(candidate)) || ""
+    // M4A (AAC) first: phones play it everywhere; WebM is the fallback.
+    const type = ["audio/mp4;codecs=mp4a.40.2", "audio/mp4", "audio/webm;codecs=opus", "audio/webm", "audio/ogg"].find(candidate => MediaRecorder.isTypeSupported?.(candidate)) || ""
     this.chunks = []
     this.cancelled = false
     this.recorder = new MediaRecorder(this.stream, type ? { mimeType: type } : undefined)

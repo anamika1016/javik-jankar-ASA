@@ -1,7 +1,7 @@
 class FarmerChatMessage < ApplicationRecord
   MAX_ATTACHMENT_SIZE = 10.megabytes
   IMAGE_TYPES = %w[image/jpeg image/png image/webp image/gif].freeze
-  AUDIO_TYPES = %w[audio/mpeg audio/mp4 audio/aac audio/ogg audio/wav audio/x-wav audio/webm audio/amr audio/3gpp video/webm].freeze
+  AUDIO_TYPES = %w[audio/mpeg audio/mp4 audio/x-m4a audio/m4a audio/aac audio/ogg audio/wav audio/x-wav audio/webm audio/amr audio/3gpp video/webm video/mp4].freeze
 
   has_many_attached :attachments
   has_many :push_messages, class_name: "FarmerPushMessage", as: :notifiable, dependent: :destroy

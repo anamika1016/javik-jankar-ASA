@@ -116,6 +116,7 @@ Rails.application.routes.draw do
       get "farmer/chatrooms/:id/messages/:message_id/attachments/:attachment_id", to: "farmer_support#attachment", as: :farmer_chat_attachment
       # Public section: chat questions and answers a moderator made public.
       get "farmer/comments", to: "farmer_comments#index"
+      post "farmer/comments", to: "farmer_comments#create"
       get "farmer/comments/:id/voice", to: "farmer_comments#voice", as: :farmer_comment_voice
       get "farmer/comments/:id/photos/:photo_id", to: "farmer_comments#photo", as: :farmer_comment_photo
       # Bank account verification through Zoop (farmer or staff token).
