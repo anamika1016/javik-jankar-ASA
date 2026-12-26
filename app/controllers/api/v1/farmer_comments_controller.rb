@@ -129,7 +129,9 @@ module Api
         {
           id: message.id, chat_message_id: message.id, parent_id: nil, author_type: "farmer", author_name: message.sender_name,
           body: message.body, voice_url: files.find { |file| file[:kind] == "audio" }&.dig(:url),
+          audio_url: files.find { |file| file[:kind] == "audio" }&.dig(:url),
           photo_urls: files.select { |file| file[:kind] == "image" }.map { |file| file[:url] },
+          image_url: files.find { |file| file[:kind] == "image" }&.dig(:url),
           visibility: "private", status: "Private (pending review)", mine: true,
           context_type: type, context_id: content&.id, context_title: content&.title, created_at: message.created_at, replies: []
         }
@@ -174,7 +176,9 @@ module Api
           author_name: post.author_type == "staff" ? "ASA Support" : post.author_name,
           body: post.body,
           voice_url: post.voice.attached? ? api_v1_farmer_comment_voice_url(post) : nil,
+          audio_url: post.voice.attached? ? api_v1_farmer_comment_voice_url(post) : nil,
           photo_urls: post.photos.map { |photo| api_v1_farmer_comment_photo_url(post, photo_id: photo.id) },
+          image_url: post.photos.first ? api_v1_farmer_comment_photo_url(post, photo_id: post.photos.first.id) : nil,
           mine: post.farmer_app_login_id.present? && post.farmer_app_login_id == @login.id,
           context_type: post.context_type, context_id: post.context_id, context_title: post.context_title,
           created_at: post.created_at,

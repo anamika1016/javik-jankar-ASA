@@ -15854,8 +15854,8 @@ html[data-dashboard-switching] .turbo-progress-bar { display: none !important; }
 
 .chat-message-menu {
   position: absolute;
-  top: 8px;
-  right: 8px;
+  top: 6px;
+  right: 6px;
   z-index: 3;
 }
 
@@ -15864,16 +15864,20 @@ html[data-dashboard-switching] .turbo-progress-bar { display: none !important; }
   width: 28px;
   height: 28px;
   place-items: center;
+  border: 1px solid #c9d8cf;
   border-radius: 50%;
-  color: #5f7468;
+  background: #ffffff;
+  box-shadow: 0 2px 7px rgba(31, 57, 43, 0.22);
+  color: #173c2b;
   cursor: pointer;
-  font-size: 20px;
+  font-size: 23px;
+  font-weight: 800;
   line-height: 1;
   list-style: none;
 }
 
 .chat-message-menu > summary::-webkit-details-marker { display: none; }
-.chat-message-menu > summary:hover { background: rgba(31, 122, 69, 0.1); }
+.chat-message-menu > summary:hover { background: #e8f5eb; transform: scale(1.08); }
 
 .chat-message-menu-items {
   position: absolute;

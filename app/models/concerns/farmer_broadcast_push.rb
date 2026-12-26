@@ -20,7 +20,7 @@ module FarmerBroadcastPush
   private
 
   def push_relevant_change?
-    active? && %w[state_id title description].any? { |field| saved_change_to_attribute?(field) }
+    active? && %w[state_id state_name title description].any? { |field| saved_change_to_attribute?(field) }
   end
 
   def queue_push_notification

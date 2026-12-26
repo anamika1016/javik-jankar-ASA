@@ -76,6 +76,10 @@ module FarmerBroadcast
   # the list does not have to call the master API to render a row.
   def normalise_state
     self.state_id = state_id.to_s.strip.presence
-    self.state_name = state_id.present? ? (state_name.presence || AsaLocationNames.state(state_id)) : nil
+    self.state_name = if state_id.present?
+      # Never retain the previous state's label when an edit changes only the
+      # ID. The label is display data and must follow the selected master ID.
+      AsaLocationNames.state(state_id).presence || state_name.presence
+    end
   end
 end
