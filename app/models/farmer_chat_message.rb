@@ -6,6 +6,7 @@ class FarmerChatMessage < ApplicationRecord
   has_many_attached :attachments
   has_many :push_messages, class_name: "FarmerPushMessage", as: :notifiable, dependent: :destroy
   belongs_to :farmer_chatroom, inverse_of: :messages, touch: true
+  has_one :deletion, class_name: "FarmerChatMessageDeletion", dependent: :destroy
   validates :sender_type, inclusion: { in: %w[farmer staff] }
   validates :sender_name, presence: true
   validates :body, presence: true, unless: -> { attachments.attached? }
@@ -25,6 +26,35 @@ class FarmerChatMessage < ApplicationRecord
     files = Array(files).reject(&:blank?)
     @invalid_upload = files.any? { |file| !file.is_a?(ActionDispatch::Http::UploadedFile) }
     self.attachments = files unless @invalid_upload
+  end
+
+  DELETED_TEXT = "🚫 Ye message delete kar diya gaya".freeze
+
+  def deleted?
+    deletion.present?
+  end
+
+  # Deletes the message for everyone, like WhatsApp: the text and files are
+  # removed for good, the message stays in the timeline as "deleted", and if
+  # it had been made public it leaves the public section too.
+  def delete_for_everyone!(by_type:, by_name:)
+    return deletion if deleted?
+
+    transaction do
+      FarmerComment.kept.where(farmer_chat_message_id: id).find_each { |post| post.soft_delete!(by: by_name.to_s.presence || by_type) }
+      create_deletion!(farmer_chatroom_id: farmer_chatroom_id, deleted_by_type: by_type, deleted_by_name: by_name)
+      update_columns(body: "", updated_at: Time.current)
+      farmer_chatroom.with_lock do
+        values = {}
+        values[:last_message_preview] = DELETED_TEXT if farmer_chatroom.messages.maximum(:id) == id
+        if sender_type == "farmer" && farmer_chatroom.pending_messages_count.positive? && farmer_chatroom.messages.where(sender_type: "staff").where("id > ?", id).none?
+          values[:pending_messages_count] = farmer_chatroom.pending_messages_count - 1
+        end
+        farmer_chatroom.update_columns(values) if values.any?
+      end
+    end
+    attachments.each(&:purge_later)
+    deletion
   end
 
   def attachment_kind(attachment)

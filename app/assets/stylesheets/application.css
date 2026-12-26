@@ -15787,3 +15787,27 @@ html[data-dashboard-switching] .turbo-progress-bar { display: none !important; }
   .procurement-edit-actions { justify-content: stretch; }
   .procurement-edit-actions > * { flex: 1; }
 }
+
+/* Farmer chat: delete for everyone */
+.support-message.is-deleted {
+  opacity: 0.75;
+}
+
+.chat-deleted-text {
+  margin: 8px 0 0;
+  color: #637078;
+  font-style: italic;
+}
+
+.chat-deleted-text small {
+  font-style: normal;
+}
+
+.chat-delete-btn {
+  margin-top: 6px;
+  color: #a3271b;
+}
+
+.chat-delete-btn:hover {
+  background: #fde4e1;
+}

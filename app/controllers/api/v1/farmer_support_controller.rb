@@ -69,7 +69,7 @@ module Api
       end
 
       def render_timeline(room)
-        messages = room.messages.with_attached_attachments
+        messages = room.messages.with_attached_attachments.includes(:deletion)
         if params[:after_id].present?
           messages = messages.where("id > ?", params[:after_id].to_i).limit(100).to_a
         else
@@ -83,6 +83,9 @@ module Api
           end
         end
         render json: { success: true, chatroom: room_payload(room), blocked: blocked?,
+          # Messages deleted for everyone (latest 200), so an open chat can
+          # replace ones it already shows.
+          deleted_message_ids: FarmerChatMessageDeletion.where(farmer_chatroom_id: room.id).order(id: :desc).limit(200).pluck(:farmer_chat_message_id),
           messages: messages.map { |message| message_payload(message) },
           next_after_id: messages.last&.id || params[:after_id]&.to_i, next_before_id: messages.first&.id }
       end
@@ -99,6 +102,18 @@ module Api
           message = room.messages.create!(message_attributes(query_source))
           render json: { success: true, message: message_payload(message) }, status: :created
         end
+      end
+
+      # Delete for everyone: a farmer can delete their own messages.
+      def destroy_message
+        room = find_own_room
+        message = room.messages.find(params[:message_id])
+        unless message.sender_type == "farmer"
+          return render json: { success: false, message: "Aap sirf apna bheja hua message delete kar sakte hain." }, status: :forbidden
+        end
+
+        message.delete_for_everyone!(by_type: "farmer", by_name: @login.full_name)
+        render json: { success: true, message: message_payload(message.reload) }
       end
 
       def attachment
@@ -161,6 +176,12 @@ module Api
       end
 
       def message_payload(message)
+        if message.deleted?
+          return message.slice(:id, :sender_type, :sender_name, :topic, :source_type, :source_id, :source_title, :created_at).merge(
+            "body" => FarmerChatMessage::DELETED_TEXT, "deleted" => true, "deleted_by" => message.deletion.deleted_by_type,
+            "attachments" => [], "image_url" => nil, "audio_url" => nil)
+        end
+
         files = message.attachments.map { |file|
           { id: file.id, kind: message.attachment_kind(file), filename: file.filename.to_s,
             content_type: file.content_type, byte_size: file.byte_size,
@@ -168,7 +189,7 @@ module Api
         }
         message.slice(:id, :sender_type, :sender_name, :body, :topic, :source_type, :source_id, :source_title, :created_at).merge(
           "attachments" => files, "image_url" => files.find { |file| file[:kind] == "image" }&.dig(:url),
-          "audio_url" => files.find { |file| file[:kind] == "audio" }&.dig(:url))
+          "audio_url" => files.find { |file| file[:kind] == "audio" }&.dig(:url), "deleted" => false)
       end
 
       def message_body

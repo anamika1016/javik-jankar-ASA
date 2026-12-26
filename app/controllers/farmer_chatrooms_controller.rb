@@ -62,7 +62,7 @@ class FarmerChatroomsController < ApplicationController
   end
 
   def load_messages
-    messages = @room.messages.with_attached_attachments
+    messages = @room.messages.with_attached_attachments.includes(:deletion)
     if params[:after_id].present?
       @messages = messages.where("id > ?", params[:after_id].to_i).limit(100).to_a
     else
@@ -122,6 +122,19 @@ class FarmerChatroomsController < ApplicationController
     message = room.messages.find(params[:message_id])
     FarmerComment.where(farmer_chat_message_id: message.id).find_each(&:unpublish!)
     redirect_to farmer_chatroom_path(room), notice: "Message private kar diya gaya."
+  end
+
+  # Delete for everyone. Staff can delete staff messages; a moderator can also
+  # delete a farmer's message.
+  def destroy_message
+    room = FarmerChatroom.resolve(params[:id])
+    message = room.messages.find(params[:message_id])
+    unless message.sender_type == "staff" || chat_moderator?
+      return redirect_to farmer_chatroom_path(room), alert: "Farmer ka message sirf moderator delete kar sakta hai."
+    end
+
+    message.delete_for_everyone!(by_type: "staff", by_name: moderator_name)
+    redirect_to farmer_chatroom_path(room), notice: "Message sabke liye delete kar diya gaya."
   end
 
   def block

@@ -19,6 +19,7 @@ Rails.application.routes.draw do
     get "messages/:message_id/attachments/:attachment_id", on: :member, action: :attachment, as: :attachment
     # Moderation: make a message public/private, block or unblock the farmer.
     post "messages/:message_id/publish", on: :member, action: :publish_message, as: :publish_message
+    post "messages/:message_id/delete", on: :member, action: :destroy_message, as: :destroy_message
     post "messages/:message_id/unpublish", on: :member, action: :unpublish_message, as: :unpublish_message
     post :block, on: :member
     post :unblock, on: :member
@@ -113,6 +114,7 @@ Rails.application.routes.draw do
       get "farmer/chatrooms/:id", to: "farmer_support#show"
       post "farmer/chatrooms/:id/messages", to: "farmer_support#reply"
       get "farmer/chatrooms/:id/messages", to: "farmer_support#show"
+      delete "farmer/chatrooms/:id/messages/:message_id", to: "farmer_support#destroy_message"
       get "farmer/chatrooms/:id/messages/:message_id/attachments/:attachment_id", to: "farmer_support#attachment", as: :farmer_chat_attachment
       # Public section: chat questions and answers a moderator made public.
       get "farmer/comments", to: "farmer_comments#index"

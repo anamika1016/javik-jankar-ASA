@@ -64,6 +64,8 @@ class FarmerComment < ApplicationRecord
   # staff message becomes a reply under the latest public farmer message
   # before it in the same chat. Returns the post, or raises with a reason.
   def self.publish_chat_message!(message, by:)
+    raise ArgumentError, "Delete kiya gaya message public nahi ho sakta." if message.deleted?
+
     existing = find_by(farmer_chat_message_id: message.id)
     if existing
       existing.update!(visibility: "public", published_at: Time.current, published_by: by, deleted_at: nil, deleted_by: nil)

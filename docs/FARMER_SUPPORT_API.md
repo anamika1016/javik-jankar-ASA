@@ -106,3 +106,28 @@ Notifications contain no private answer text. Delivery attempts are recorded in 
 401: invalid/missing farmer token. 404: inaccessible room/content/file. 422: invalid/oversized/empty message or unsupported/missing file. Errors include `success:false`, a readable `message`, and validation `errors` where applicable. The supplied production-log excerpt shows successful text submission and one immediate chat GET; it does not show a chat media upload or later chat polling, so it cannot establish successful photo/voice transmission or automatic mobile refresh.
 
 Local automated checks cover duplicate merge with media preservation, old room links, repeated opens, pending counts, initial/latest history, private media downloads, FAQ/video context, staff replies and targeted notifications. Actual phone behavior still depends on the client following this contract.
+
+## Delete for everyone
+
+Like WhatsApp's "Delete for everyone".
+
+- Farmer deletes their own message:
+
+  ```
+  DELETE /api/v1/farmer/chatrooms/:id/messages/:message_id
+  Authorization: Bearer <farmer_token>
+  ```
+
+  200 returns the message as deleted. A farmer can delete only messages they
+  sent (`403` for a support message).
+- Support staff delete from the web Farmer Chatroom (🗑 Delete for everyone).
+  Admins and moderators can delete any message, including a farmer's.
+
+A deleted message stays in the timeline with `"deleted": true`,
+`"body": "🚫 Ye message delete kar diya gaya"`, `"deleted_by": "farmer"|"staff"`
+and no attachments; its text and files are removed from the server and it
+leaves the public section. Every message now has a `deleted` flag.
+
+Timeline responses (`GET /api/v1/farmer/chat`, `/chatrooms/:id`) include
+`deleted_message_ids` (latest 200). While a chat is open, replace any shown
+message whose id is in that list with the deleted text.

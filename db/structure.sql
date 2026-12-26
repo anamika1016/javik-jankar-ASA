@@ -935,6 +935,40 @@ ALTER SEQUENCE public.farmer_app_logins_id_seq OWNED BY public.farmer_app_logins
 
 
 --
+-- Name: farmer_chat_message_deletions; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.farmer_chat_message_deletions (
+    id bigint NOT NULL,
+    farmer_chat_message_id bigint NOT NULL,
+    farmer_chatroom_id bigint NOT NULL,
+    deleted_by_type character varying NOT NULL,
+    deleted_by_name character varying,
+    created_at timestamp(6) without time zone NOT NULL,
+    updated_at timestamp(6) without time zone NOT NULL
+);
+
+
+--
+-- Name: farmer_chat_message_deletions_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.farmer_chat_message_deletions_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
+-- Name: farmer_chat_message_deletions_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+--
+
+ALTER SEQUENCE public.farmer_chat_message_deletions_id_seq OWNED BY public.farmer_chat_message_deletions.id;
+
+
+--
 -- Name: farmer_chat_messages; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -5366,6 +5400,13 @@ ALTER TABLE ONLY public.farmer_app_logins ALTER COLUMN id SET DEFAULT nextval('p
 
 
 --
+-- Name: farmer_chat_message_deletions id; Type: DEFAULT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.farmer_chat_message_deletions ALTER COLUMN id SET DEFAULT nextval('public.farmer_chat_message_deletions_id_seq'::regclass);
+
+
+--
 -- Name: farmer_chat_messages id; Type: DEFAULT; Schema: public; Owner: -
 --
 
@@ -5640,6 +5681,14 @@ ALTER TABLE ONLY public.farmer_app_login_events
 
 ALTER TABLE ONLY public.farmer_app_logins
     ADD CONSTRAINT farmer_app_logins_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: farmer_chat_message_deletions farmer_chat_message_deletions_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.farmer_chat_message_deletions
+    ADD CONSTRAINT farmer_chat_message_deletions_pkey PRIMARY KEY (id);
 
 
 --
@@ -6963,6 +7012,20 @@ CREATE INDEX index_farmer_app_logins_on_mobile_no ON public.farmer_app_logins US
 --
 
 CREATE INDEX index_farmer_app_logins_on_state_id ON public.farmer_app_logins USING btree (state_id);
+
+
+--
+-- Name: index_farmer_chat_deletions_on_message; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX index_farmer_chat_deletions_on_message ON public.farmer_chat_message_deletions USING btree (farmer_chat_message_id);
+
+
+--
+-- Name: index_farmer_chat_deletions_on_room; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX index_farmer_chat_deletions_on_room ON public.farmer_chat_message_deletions USING btree (farmer_chatroom_id);
 
 
 --
@@ -13238,6 +13301,7 @@ ALTER TABLE ONLY public.farmer_news_views
 SET search_path TO "$user", public;
 
 INSERT INTO "schema_migrations" (version) VALUES
+('20261226150000'),
 ('20261226140000'),
 ('20261226130000'),
 ('20261226120000'),
