@@ -17027,7 +17027,7 @@ class ModulesController < ApplicationController
     missing_ids = village_ids.reject { |village_id| @village_external_farmer_details_cache.key?(village_id) }
     return @village_external_farmer_details_cache if missing_ids.blank?
 
-    keys_by_village = missing_ids.index_with { |village_id| ["training-village-farmer-details", village_id] }
+    keys_by_village = missing_ids.index_with { |village_id| ["training-village-farmer-details-v2", village_id] }
     cached = Rails.cache.read_multi(*keys_by_village.values)
     unresolved = []
     keys_by_village.each do |village_id, cache_key|
@@ -17041,10 +17041,11 @@ class ModulesController < ApplicationController
     if unresolved.any?
       fetched_by_village = fetch_training_external_farmer_names(unresolved, nil, group_by_village: true)
       unresolved.each do |village_id|
-        @village_external_farmer_details_cache[village_id] = fetched_by_village[village_id.to_s] || {}
+        @village_external_farmer_details_cache[village_id] = fetched_by_village.fetch(village_id.to_s, {})
       end
       Rails.cache.write_multi(
-        unresolved.to_h { |village_id| [keys_by_village[village_id], @village_external_farmer_details_cache[village_id]] },
+        unresolved.select { |village_id| fetched_by_village.key?(village_id.to_s) }
+          .to_h { |village_id| [keys_by_village[village_id], @village_external_farmer_details_cache[village_id]] },
         expires_in: 5.minutes
       )
     end
@@ -17356,10 +17357,10 @@ class ModulesController < ApplicationController
             page = 1
             loop do
               uri.query = URI.encode_www_form(data_type: "detail", type: "village", village_id: vid, page: page, per_page: 500)
-              resp = Net::HTTP.start(uri.hostname, uri.port, use_ssl: true, open_timeout: 4, read_timeout: 12) { |http| http.get(uri.request_uri) }
-              break unless resp.is_a?(Net::HTTPSuccess)
+              resp = AsaApiClient.get(uri, open_timeout: 4, read_timeout: 12)
+              raise "ASA farmer detail request failed (HTTP #{resp.code})" unless resp.is_a?(Net::HTTPSuccess)
               payload = JSON.parse(resp.body)
-              break if payload["success"] == false
+              raise "ASA farmer detail request was rejected" if payload["success"] == false
               page_rows = Array(payload["data"])
               rows.concat(page_rows)
               break if page_rows.empty? || rows.size >= Integer(payload["count"])
@@ -17368,13 +17369,17 @@ class ModulesController < ApplicationController
             rows
           rescue StandardError => e
             Rails.logger.warn("Training external farmer fetch for village #{vid}: #{e.message}")
-            []
+            nil
           end
         end]
       end
       ActiveSupport::Dependencies.interlock.permit_concurrent_loads do
         threads.each do |vid, thread|
-          Array(thread.value).each do |row|
+          rows = thread.value
+          next if rows.nil?
+
+          result_by_village[vid.to_s] ||= {}
+          Array(rows).each do |row|
             farmer = row["farmer"].is_a?(Hash) ? row["farmer"] : row
             fid = (farmer["farmer_unique_id"].presence || farmer["id"].presence).to_s
             next if fid.blank?

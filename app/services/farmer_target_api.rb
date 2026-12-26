@@ -1673,7 +1673,7 @@ class FarmerTargetApi
     return {} if village_ids.blank?
 
     village_ids.each_with_object({}) do |village_id, memo|
-      cached = Rails.cache.fetch(["training-village-farmer-details", village_id], expires_in: 5.minutes) do
+      cached = Rails.cache.fetch(["training-village-farmer-details-v2", village_id], expires_in: 5.minutes, skip_nil: true) do
         fetch_external_village_farmers(village_id)
       end
       memo.merge!(cached || {})
@@ -1687,12 +1687,11 @@ class FarmerTargetApi
     loop do
       uri.query = URI.encode_www_form(data_type: "detail", type: "village",
         village_id: village_id, page: page, per_page: 500)
-      response = Net::HTTP.start(uri.hostname, uri.port, use_ssl: true, open_timeout: 4,
-        read_timeout: 12) { |http| http.get(uri.request_uri) }
-      break unless response.is_a?(Net::HTTPSuccess)
+      response = AsaApiClient.get(uri, open_timeout: 4, read_timeout: 12)
+      return nil unless response.is_a?(Net::HTTPSuccess)
 
       payload = JSON.parse(response.body)
-      break if payload["success"] == false
+      return nil if payload["success"] == false
 
       page_rows = Array(payload["data"])
       rows.concat(page_rows)
@@ -1716,7 +1715,7 @@ class FarmerTargetApi
     end
   rescue StandardError => error
     Rails.logger.warn("External village farmer fetch for village #{village_id}: #{error.class} - #{error.message}")
-    {}
+    nil
   end
 
   def pending_training_farmer_ids_for(data)

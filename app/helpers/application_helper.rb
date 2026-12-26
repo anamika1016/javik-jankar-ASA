@@ -420,6 +420,7 @@ module ApplicationHelper
         ["Farmer News", :route, :farmer_news_index_path],
         ["Farmer Videos", :route, :farmer_videos_path],
         ["Video Views", :route, :farmer_video_views_path],
+        ["News Views", :route, :farmer_news_views_path],
         ["Farmer FAQ", :route, :farmer_faqs_path],
         ["Farmer Chatroom", :route, :farmer_chatrooms_path],
         ["Public Posts", :route, :farmer_comments_path]
@@ -609,6 +610,7 @@ module ApplicationHelper
 
   def sidebar_access_name_keys(name)
     keys = [name.presence&.parameterize].compact
+    keys << "news-views" if name.to_s.strip == "Farmer News"
     keys << "vrp-approval-queue" if ["VRP Approval", "Jeevika Jankar Approval", "Jeevika Jankar Approval Queue"].include?(name.to_s.strip)
     keys << "vrp-approval" if ["VRP Approval Queue", "Jeevika Jankar Approval Queue"].include?(name.to_s.strip)
     if ["VRP Registration", "Jeevika Jankar Registration"].include?(name.to_s.strip)

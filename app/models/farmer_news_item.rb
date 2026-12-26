@@ -1,5 +1,6 @@
 # A news post shown in the Android farmer app.
 class FarmerNewsItem < ApplicationRecord
+  has_many :farmer_news_views, class_name: "FarmerNewsView", dependent: :destroy
   self.table_name = "farmer_news"
 
   include FarmerBroadcast

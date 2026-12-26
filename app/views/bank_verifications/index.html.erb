@@ -46,6 +46,7 @@
               <th>Date &amp; time</th>
               <th>ASA 360 ID</th>
               <th>Farmer</th>
+              <th>State / District / Block / Gram Panchayat / Village / FCO / TO</th>
               <th>Bank</th>
               <th>Account / IFSC</th>
               <th>Account holder (bank)</th>
@@ -62,6 +63,7 @@
                 <td><%= record.created_at.in_time_zone.strftime("%d/%m/%Y") %><br><small class="vv-muted"><%= record.created_at.in_time_zone.strftime("%I:%M %p") %></small></td>
                 <td><% if record.asa360_id.present? %><code class="bv-id"><%= record.asa360_id %></code><% else %><span class="vv-muted">-</span><% end %></td>
                 <td><span class="vv-strong"><%= record.farmer_name.presence || "-" %></span><% if record.mobile_no.present? %><br><small class="vv-muted"><%= record.mobile_no %></small><% end %></td>
+                <td><%= farmer_location_text(record.farmer_app_login) %></td>
                 <td><%= record.bank_name.presence || "-" %></td>
                 <td><span class="bv-mono"><%= record.account_number %></span><br><small class="vv-muted bv-mono"><%= record.ifsc %></small></td>
                 <td class="vv-strong"><%= record.account_holder_name.presence || "-" %></td>

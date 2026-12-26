@@ -103,6 +103,7 @@ module FarmerBroadcastAdmin
     {
       title: params.dig(record_param_key, :title).to_s.strip,
       state_id: selected_state_id,
+      **FarmerLocations::FIELDS.drop(1).to_h { |field| [field.to_sym, params.dig(record_param_key, field).to_s.strip.presence] },
       status: "Active",
       published_at: parse_published_at,
       # The session payload spells these "name" and "username"; reading
@@ -146,6 +147,6 @@ module FarmerBroadcastAdmin
   end
 
   def broadcast_state_options
-    @broadcast_state_options ||= AsaLocationNames.state_options
+    @broadcast_state_options ||= FarmerLocations.state_options
   end
 end

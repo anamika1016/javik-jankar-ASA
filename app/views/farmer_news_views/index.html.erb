@@ -1,0 +1,48 @@
+<% content_for :title, "News Views" %>
+<section class="module-page farmer-login-page">
+  <div class="module-hero">
+    <div><p class="vrp-eyebrow">Farmer 360</p><h1>News Views</h1><p>Which farmers opened each news item, how often and when.</p></div>
+    <%= link_to "Export Excel", export_farmer_news_views_path(**report_filters), class: "list-btn export" %>
+  </div>
+  <section class="module-card">
+    <p><strong><%= @total_views %></strong> views · <strong><%= @farmers_count %></strong> farmers</p>
+    <%= form_with url: farmer_news_views_path, method: :get, local: true, data: { turbo: false } do %>
+      <%= hidden_field_tag :tab, @tab %>
+      <label>News <%= select_tag :news_id, options_for_select([["All news", ""]] + @news_options, @news_id) %></label>
+      <label>From <%= date_field_tag :from, @from %></label>
+      <label>To <%= date_field_tag :to, @to %></label>
+      <label>Search <%= search_field_tag :q, @search %></label>
+      <button type="submit" class="list-btn active">Apply</button>
+      <%= link_to "Clear", farmer_news_views_path, class: "list-btn" %>
+    <% end %>
+  </section>
+  <section class="module-card">
+    <nav class="fc-tabs" aria-label="Report view">
+      <% [["news", "News"], ["farmers", "Farmers"], ["views", "All views"]].each do |tab, label| %>
+        <%= link_to label, farmer_news_views_path(**report_filters.merge(tab: tab, page: nil)), class: "fc-tab #{'is-active' if @tab == tab}" %>
+      <% end %>
+    </nav>
+    <% if @records.empty? %><p>No news views recorded yet. The app must report news openings.</p><% else %>
+      <div class="table-shell"><table class="module-table compact-table">
+        <thead><tr><th>News</th><th>Farmer</th><% if @tab == "views" %><th>State / District / Block / Gram Panchayat / Village / FCO / TO</th><th>Viewed At</th><th>Device</th><% else %><th>Views</th><th>Last Viewed</th><% end %></tr></thead>
+        <tbody><% @records.each do |row| %>
+          <tr>
+            <% if @tab == "views" %>
+              <td><%= row.farmer_news_item.title %></td><td><%= row.farmer_app_login.full_name %><br><%= row.farmer_app_login.masked_mobile %></td>
+              <td><%= ([row.farmer_app_login.state_name] + FarmerLocations::FIELDS.drop(1).map { |field| row.farmer_app_login.public_send(field) }).compact_blank.join(" / ") %></td>
+              <td><%= farmer_login_time(row.viewed_at) %></td><td><%= row.device %></td>
+            <% else %>
+              <td><%= link_to row.report_title, farmer_news_views_path(**report_filters.merge(news_id: row.news_id, tab: "farmers")) %></td>
+              <td><%= @tab == "farmers" ? row.report_farmer : "All farmers" %></td><td><%= row.view_count %></td><td><%= farmer_login_time(row.last_viewed_at) %></td>
+            <% end %>
+          </tr>
+        <% end %></tbody>
+      </table></div>
+    <% end %>
+    <nav class="fc-pagination" aria-label="Pages">
+      <%= link_to "Previous", farmer_news_views_path(**report_filters.merge(page: @page - 1)) if @page > 1 %>
+      <span>Page <%= @page %> of <%= @total_pages %> · <%= @total_count %> records</span>
+      <%= link_to "Next", farmer_news_views_path(**report_filters.merge(page: @page + 1)) if @page < @total_pages %>
+    </nav>
+  </section>
+</section>

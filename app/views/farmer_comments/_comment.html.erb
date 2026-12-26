@@ -11,6 +11,7 @@
       <span class="fc-pill is-public">Public</span>
     </div>
     <% if comment.body.present? %><p class="fc-body"><%= comment.body %></p><% end %>
+    <% unless reply %><p class="fc-time"><%= farmer_location_text(comment.farmer_app_login || room&.farmer_app_login) %></p><% end %>
     <% comment.photos.each do |photo| %>
       <%= link_to photo_farmer_comment_path(comment, photo_id: photo.id), target: "_blank", rel: "noopener" do %>
         <%= image_tag photo_farmer_comment_path(comment, photo_id: photo.id), alt: photo.filename.to_s, class: "fc-photo", loading: "lazy" %>

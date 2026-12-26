@@ -14207,6 +14207,16 @@ a.farmer-stat:hover {
   align-items: start;
 }
 
+/* The location component spans its parent before laying out its own fields. */
+.farmer-location-grid {
+  grid-column: 1 / -1;
+  width: 100%;
+  min-width: 0;
+}
+.farmer-location-grid select { box-sizing: border-box; }
+.farmer-location-message:empty { display: none; }
+.farmer-location-message { margin: 0; color: #9b352b; font-size: 0.85rem; }
+
 .farmer-form-grid .span-12 { grid-column: span 12; }
 .farmer-form-grid .span-6  { grid-column: span 6; }
 .farmer-form-grid .span-4  { grid-column: span 4; }

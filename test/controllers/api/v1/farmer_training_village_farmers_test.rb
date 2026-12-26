@@ -98,6 +98,32 @@ class Api::V1::FarmerTrainingVillageFarmersTest < ActionDispatch::IntegrationTes
     assert_not_includes body["target_mapping_ids"], other.id.to_s
   end
 
+  test "farmer and mapped farmer APIs resolve external names instead of id placeholders" do
+    remote_id = "MPJH-REMOTE-001"
+    target.update!(afl_ids: [remote_id])
+    original = AsaApiClient.method(:get)
+    AsaApiClient.define_singleton_method(:get) do |uri, **|
+      response = Net::HTTPOK.new("1.1", "200", "OK")
+      response.define_singleton_method(:body) do
+        { success: true, count: 1, data: [{ farmer: { farmer_unique_id: remote_id,
+          farmer_name: "Resolved Farmer", father_husband_name: "Resolved Father", tracenet_id: "TR-REMOTE" },
+          address: { village: "Khairi" } }] }.to_json
+      end
+      response
+    end
+    %w[farmers mapped-farmers].each do |endpoint|
+      get "/api/v1/farmer-trainings/#{endpoint}", params: filters, headers: auth_headers, as: :json
+      assert_response :success
+      key = endpoint == "farmers" ? "farmers" : "mapped_farmers"
+      row = response.parsed_body.fetch(key).find { |farmer| farmer["id"] == remote_id }
+      assert_equal "Resolved Farmer", row.fetch("farmer_name")
+      assert_equal "Resolved Father", row.fetch("father_name")
+      assert_equal "TR-REMOTE", row.fetch("tracenet_no")
+    end
+  ensure
+    AsaApiClient.define_singleton_method(:get, original) if original
+  end
+
   def filters
     { month: "October", ics: "Athner", village: "Khairi",
       main_activity: "Farmers' Training", sub_activity: "FFS" }

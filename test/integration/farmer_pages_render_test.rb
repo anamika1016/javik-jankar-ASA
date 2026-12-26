@@ -210,7 +210,8 @@ class FarmerPagesRenderTest < ActionDispatch::IntegrationTest
     assert_operator titles.index("JJ Exam"), :<, titles.index("Farmer 360")
 
     farmer_section = ApplicationHelper::SIDEBAR_SECTIONS.last
-    assert_equal ["Farmer 360 Details", "Farmer App Logins", "Farmer News", "Farmer Videos"],
+    assert_equal ["Farmer 360 Details", "Farmer App Logins", "Bank Verifications", "Farmer News", "Farmer Videos",
+      "Video Views", "News Views", "Farmer FAQ", "Farmer Chatroom", "Public Posts"],
       farmer_section[:links].map(&:first)
   end
 
@@ -379,14 +380,16 @@ class FarmerPagesRenderTest < ActionDispatch::IntegrationTest
     assert_select ".farmer-field.span-4"
   end
 
-  test "the state filter is a select plus two chips, not a wall of buttons" do
-    get farmer_news_index_path
-    assert_response :success
-
-    assert_select ".farmer-filter-form select[name=state]"
-    assert_select ".farmer-filter-chips .farmer-chip", count: 2
-    # Eight states belong inside the select, not as eight separate links.
-    assert_select ".farmer-filter-chips a", text: "Madhya Pradesh", count: 0
+  test "entry pages keep location fields without the top state filter" do
+    [[farmer_news_index_path, "farmer_news_item"], [farmer_videos_path, "farmer_video"], [farmer_faqs_path, "farmer_faq"]].each do |path, scope|
+      get path
+      assert_response :success
+      assert_select ".farmer-filter-bar", count: 0
+      assert_select ".farmer-filter-chips", count: 0
+      assert_select "select[name=state]", count: 0
+      assert_select "select[name='#{scope}[state_id]']"
+      assert_select "select[name='#{scope}[block_name]']"
+    end
   end
 
   test "Farmer 360 opens with just the search form" do

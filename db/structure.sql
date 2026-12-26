@@ -909,7 +909,9 @@ CREATE TABLE public.farmer_app_logins (
     last_login_latitude numeric(10,7),
     last_login_longitude numeric(10,7),
     last_login_place character varying,
-    state_id character varying
+    state_id character varying,
+    gram_panchayat_name character varying,
+    to_name character varying
 );
 
 
@@ -1170,7 +1172,13 @@ CREATE TABLE public.farmer_faqs (
     published_at timestamp(6) without time zone NOT NULL,
     created_by character varying,
     created_at timestamp(6) without time zone NOT NULL,
-    updated_at timestamp(6) without time zone NOT NULL
+    updated_at timestamp(6) without time zone NOT NULL,
+    district_name character varying,
+    block_name character varying,
+    gram_panchayat_name character varying,
+    village_name character varying,
+    fco_name character varying,
+    to_name character varying
 );
 
 
@@ -1281,7 +1289,13 @@ CREATE TABLE public.farmer_news (
     published_at timestamp(6) without time zone NOT NULL,
     created_by character varying,
     created_at timestamp(6) without time zone NOT NULL,
-    updated_at timestamp(6) without time zone NOT NULL
+    updated_at timestamp(6) without time zone NOT NULL,
+    district_name character varying,
+    block_name character varying,
+    gram_panchayat_name character varying,
+    village_name character varying,
+    fco_name character varying,
+    to_name character varying
 );
 
 
@@ -1302,6 +1316,42 @@ CREATE SEQUENCE public.farmer_news_id_seq
 --
 
 ALTER SEQUENCE public.farmer_news_id_seq OWNED BY public.farmer_news.id;
+
+
+--
+-- Name: farmer_news_views; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.farmer_news_views (
+    id bigint NOT NULL,
+    farmer_app_login_id bigint NOT NULL,
+    farmer_news_item_id bigint NOT NULL,
+    session_id character varying(100) NOT NULL,
+    viewed_at timestamp(6) without time zone NOT NULL,
+    device character varying,
+    app_version character varying,
+    created_at timestamp(6) without time zone NOT NULL,
+    updated_at timestamp(6) without time zone NOT NULL
+);
+
+
+--
+-- Name: farmer_news_views_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.farmer_news_views_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
+-- Name: farmer_news_views_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+--
+
+ALTER SEQUENCE public.farmer_news_views_id_seq OWNED BY public.farmer_news_views.id;
 
 
 --
@@ -1353,18 +1403,25 @@ CREATE TABLE public.farmer_video_views (
     id bigint NOT NULL,
     farmer_app_login_id bigint NOT NULL,
     farmer_video_id bigint NOT NULL,
+    watched_seconds integer DEFAULT 0 NOT NULL,
+    video_seconds integer,
+    play_count integer DEFAULT 0 NOT NULL,
+    completed boolean DEFAULT false NOT NULL,
+    topic character varying,
+    state_id character varying,
+    state_name character varying,
+    first_watched_at timestamp(6) without time zone,
+    last_watched_at timestamp(6) without time zone,
+    created_at timestamp(6) without time zone NOT NULL,
+    updated_at timestamp(6) without time zone NOT NULL,
     session_id character varying NOT NULL,
     started_at timestamp(6) without time zone NOT NULL,
     last_seen_at timestamp(6) without time zone NOT NULL,
-    watched_seconds integer DEFAULT 0 NOT NULL,
-    max_position_seconds integer DEFAULT 0 NOT NULL,
     duration_seconds integer,
-    completed boolean DEFAULT false NOT NULL,
     device character varying,
     app_version character varying,
     ip character varying,
-    created_at timestamp(6) without time zone NOT NULL,
-    updated_at timestamp(6) without time zone NOT NULL
+    max_position_seconds integer DEFAULT 0 NOT NULL
 );
 
 
@@ -1405,7 +1462,13 @@ CREATE TABLE public.farmer_videos (
     published_at timestamp(6) without time zone NOT NULL,
     created_by character varying,
     created_at timestamp(6) without time zone NOT NULL,
-    updated_at timestamp(6) without time zone NOT NULL
+    updated_at timestamp(6) without time zone NOT NULL,
+    district_name character varying,
+    block_name character varying,
+    gram_panchayat_name character varying,
+    village_name character varying,
+    fco_name character varying,
+    to_name character varying
 );
 
 
@@ -5047,6 +5110,13 @@ ALTER TABLE ONLY public.farmer_news ALTER COLUMN id SET DEFAULT nextval('public.
 
 
 --
+-- Name: farmer_news_views id; Type: DEFAULT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.farmer_news_views ALTER COLUMN id SET DEFAULT nextval('public.farmer_news_views_id_seq'::regclass);
+
+
+--
 -- Name: farmer_push_messages id; Type: DEFAULT; Schema: public; Owner: -
 --
 
@@ -5317,6 +5387,14 @@ ALTER TABLE ONLY public.farmer_login_otps
 
 ALTER TABLE ONLY public.farmer_news
     ADD CONSTRAINT farmer_news_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: farmer_news_views farmer_news_views_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.farmer_news_views
+    ADD CONSTRAINT farmer_news_views_pkey PRIMARY KEY (id);
 
 
 --
@@ -6560,17 +6638,17 @@ CREATE INDEX index_farmer_comments_on_created_at ON public.farmer_comments USING
 
 
 --
--- Name: index_farmer_comments_on_farmer_chat_message_id; Type: INDEX; Schema: public; Owner: -
---
-
-CREATE UNIQUE INDEX index_farmer_comments_on_farmer_chat_message_id ON public.farmer_comments USING btree (farmer_chat_message_id);
-
-
---
 -- Name: index_farmer_comments_on_farmer_app_login_id; Type: INDEX; Schema: public; Owner: -
 --
 
 CREATE INDEX index_farmer_comments_on_farmer_app_login_id ON public.farmer_comments USING btree (farmer_app_login_id);
+
+
+--
+-- Name: index_farmer_comments_on_farmer_chat_message_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX index_farmer_comments_on_farmer_chat_message_id ON public.farmer_comments USING btree (farmer_chat_message_id);
 
 
 --
@@ -6658,6 +6736,34 @@ CREATE INDEX index_farmer_news_on_feed ON public.farmer_news USING btree (status
 
 
 --
+-- Name: index_farmer_news_views_on_farmer_app_login_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX index_farmer_news_views_on_farmer_app_login_id ON public.farmer_news_views USING btree (farmer_app_login_id);
+
+
+--
+-- Name: index_farmer_news_views_on_farmer_app_login_id_and_session_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX index_farmer_news_views_on_farmer_app_login_id_and_session_id ON public.farmer_news_views USING btree (farmer_app_login_id, session_id);
+
+
+--
+-- Name: index_farmer_news_views_on_farmer_news_item_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX index_farmer_news_views_on_farmer_news_item_id ON public.farmer_news_views USING btree (farmer_news_item_id);
+
+
+--
+-- Name: index_farmer_news_views_on_viewed_at; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX index_farmer_news_views_on_viewed_at ON public.farmer_news_views USING btree (viewed_at);
+
+
+--
 -- Name: index_farmer_push_messages_on_created_at; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -6679,10 +6785,31 @@ CREATE UNIQUE INDEX index_farmer_video_views_on_farmer_and_session ON public.far
 
 
 --
--- Name: index_farmer_video_views_on_started_at; Type: INDEX; Schema: public; Owner: -
+-- Name: index_farmer_video_views_on_farmer_app_login_id; Type: INDEX; Schema: public; Owner: -
 --
 
-CREATE INDEX index_farmer_video_views_on_started_at ON public.farmer_video_views USING btree (started_at);
+CREATE INDEX index_farmer_video_views_on_farmer_app_login_id ON public.farmer_video_views USING btree (farmer_app_login_id);
+
+
+--
+-- Name: index_farmer_video_views_on_farmer_video_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX index_farmer_video_views_on_farmer_video_id ON public.farmer_video_views USING btree (farmer_video_id);
+
+
+--
+-- Name: index_farmer_video_views_on_last_watched_at; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX index_farmer_video_views_on_last_watched_at ON public.farmer_video_views USING btree (last_watched_at);
+
+
+--
+-- Name: index_farmer_video_views_on_state_id_and_last_watched_at; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX index_farmer_video_views_on_state_id_and_last_watched_at ON public.farmer_video_views USING btree (state_id, last_watched_at);
 
 
 --
@@ -12071,6 +12198,14 @@ ALTER TABLE ONLY public.jj_quiz_attempts
 
 
 --
+-- Name: farmer_video_views fk_rails_3b344e5376; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.farmer_video_views
+    ADD CONSTRAINT fk_rails_3b344e5376 FOREIGN KEY (farmer_app_login_id) REFERENCES public.farmer_app_logins(id);
+
+
+--
 -- Name: jj_quiz_answers fk_rails_3df597e699; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -12092,6 +12227,14 @@ ALTER TABLE ONLY public.farmer_chatroom_aliases
 
 ALTER TABLE ONLY public.target_mappings
     ADD CONSTRAINT fk_rails_443541e4cc FOREIGN KEY (vrp_id) REFERENCES public.vrps(id);
+
+
+--
+-- Name: farmer_news_views fk_rails_4cf94d9c11; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.farmer_news_views
+    ADD CONSTRAINT fk_rails_4cf94d9c11 FOREIGN KEY (farmer_app_login_id) REFERENCES public.farmer_app_logins(id);
 
 
 --
@@ -12167,6 +12310,14 @@ ALTER TABLE ONLY public.farmer_chat_messages
 
 
 --
+-- Name: farmer_video_views fk_rails_d78011624c; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.farmer_video_views
+    ADD CONSTRAINT fk_rails_d78011624c FOREIGN KEY (farmer_video_id) REFERENCES public.farmer_videos(id);
+
+
+--
 -- Name: target_mappings fk_rails_e1183819bc; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -12191,15 +12342,26 @@ ALTER TABLE ONLY public.jj_quiz_answers
 
 
 --
+-- Name: farmer_news_views fk_rails_fb50a173aa; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.farmer_news_views
+    ADD CONSTRAINT fk_rails_fb50a173aa FOREIGN KEY (farmer_news_item_id) REFERENCES public.farmer_news(id);
+
+
+--
 -- PostgreSQL database dump complete
 --
 
 SET search_path TO "$user", public;
 
 INSERT INTO "schema_migrations" (version) VALUES
+('20261224150000'),
+('20261224140000'),
+('20261224130000'),
 ('20261224120000'),
-('20261224110000'),
 ('20261224100000'),
+('20261223160000'),
 ('20261223130000'),
 ('20261223120000'),
 ('20261222150000'),

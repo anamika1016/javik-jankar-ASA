@@ -13,7 +13,7 @@ class FarmerCommentsController < ApplicationController
   def index
     @search = params[:q].to_s.strip
     @page = [params[:page].to_i, 1].max
-    scope = FarmerComment.kept.top_level.where(visibility: "public").includes(farmer_chat_message: :farmer_chatroom).with_attached_voice.with_attached_photos
+    scope = FarmerComment.kept.top_level.where(visibility: "public").includes(:farmer_app_login, farmer_chat_message: { farmer_chatroom: :farmer_app_login }).with_attached_voice.with_attached_photos
     if @search.present?
       term = "%#{FarmerComment.sanitize_sql_like(@search)}%"
       scope = scope.where("farmer_comments.body ILIKE :t OR farmer_comments.author_name ILIKE :t OR farmer_comments.context_title ILIKE :t", t: term)

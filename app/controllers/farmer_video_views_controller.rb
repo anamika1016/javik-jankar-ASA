@@ -63,12 +63,12 @@ class FarmerVideoViewsController < ApplicationController
     when "farmers"
       scope.group("farmer_app_logins.id", "farmer_app_logins.full_name", "farmer_app_logins.mobile_no", "farmer_app_logins.village_name", "farmer_app_logins.state_name", "farmer_videos.id", "farmer_videos.title", "farmer_videos.state_id", "farmer_videos.state_name")
         .order(Arel.sql("MAX(farmer_video_views.last_seen_at) DESC"))
-        .pluck(Arel.sql("farmer_app_logins.full_name, farmer_app_logins.mobile_no, farmer_app_logins.village_name, farmer_app_logins.state_name, farmer_videos.title, farmer_videos.state_id, farmer_videos.state_name, COUNT(*), SUM(farmer_video_views.watched_seconds), BOOL_OR(farmer_video_views.completed), MIN(farmer_video_views.started_at), MAX(farmer_video_views.last_seen_at)"))
-        .map { |name, mobile, village, state, title, video_state_id, video_state_name, times, seconds, completed, first, last| { farmer: name, mobile: mobile, village: village, state: state, title: title, video_state: video_state(video_state_id, video_state_name), times: times, minutes: minutes(seconds), completed: completed, first_watched: first, last_watched: last } }
+        .pluck(Arel.sql("farmer_app_logins.full_name, farmer_app_logins.mobile_no, farmer_app_logins.village_name, farmer_app_logins.state_name, farmer_videos.title, farmer_videos.state_id, farmer_videos.state_name, COUNT(*), SUM(farmer_video_views.watched_seconds), BOOL_OR(farmer_video_views.completed), MIN(farmer_video_views.started_at), MAX(farmer_video_views.last_seen_at), farmer_app_logins.district_name, farmer_app_logins.block_name, farmer_app_logins.gram_panchayat_name, farmer_app_logins.fco_name, farmer_app_logins.to_name"))
+        .map { |name, mobile, village, state, title, video_state_id, video_state_name, times, seconds, completed, first, last, district, block, gram, fco, to| { location: [state, district, block, gram, village, fco, to].compact_blank.join(" / "), farmer: name, mobile: mobile, village: village, state: state, title: title, video_state: video_state(video_state_id, video_state_name), times: times, minutes: minutes(seconds), completed: completed, first_watched: first, last_watched: last } }
     else
       scope.includes(:farmer_app_login, :farmer_video).order(started_at: :desc).limit(20_000).map do |view|
         login = view.farmer_app_login
-        { farmer: login.full_name, mobile: login.mobile_no, village: login.village_name, state: login.state_name,
+        { location: helpers.farmer_location_text(login), farmer: login.full_name, mobile: login.mobile_no, village: login.village_name, state: login.state_name,
           title: view.farmer_video.title, video_state: view.farmer_video.state_label, started_at: view.started_at, last_seen_at: view.last_seen_at,
           minutes: view.watched_minutes, percent: view.percent_watched, completed: view.completed, device: view.device }
       end

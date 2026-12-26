@@ -5,11 +5,11 @@
     <div>
       <p class="vrp-eyebrow">Farmer 360</p>
       <h1>Farmer News</h1>
+      <%= link_to "News Views", farmer_news_views_path, class: "list-btn" %>
       <p>News published here appears in the Android app. Pick a state, or All States to reach everyone.</p>
     </div>
   </div>
 
-  <%= render "shared/farmer_feed_filter", state_filter: @state_filter, path: farmer_news_index_path %>
 
   <section class="module-card">
     <div class="module-card-header">

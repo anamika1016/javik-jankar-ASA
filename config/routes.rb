@@ -25,6 +25,9 @@ Rails.application.routes.draw do
     end
     post :unblock, on: :collection
   end
+  get "farmer-locations", to: "farmer_locations#index", as: :farmer_locations
+  get "news-views", to: "farmer_news_views#index", as: :farmer_news_views
+  get "news-views/export", to: "farmer_news_views#export", as: :export_farmer_news_views
   get "video-views", to: "farmer_video_views#index", as: :farmer_video_views
   get "video-views/export", to: "farmer_video_views#export", as: :export_farmer_video_views
   get "bank-verifications", to: "bank_verifications#index", as: :bank_verifications
@@ -84,6 +87,7 @@ Rails.application.routes.draw do
       post "farmer/login/otp/resend", to: "farmer_sessions#resend_otp"
       post "farmer/login/otp/verify", to: "farmer_sessions#verify_otp"
       get "farmer/me", to: "farmer_sessions#profile"
+      post "farmer/news/:news_id/views", to: "farmer_news_views#create"
       get "farmer/news", to: "farmer_feed#news"
       get "farmer/videos", to: "farmer_feed#videos"
       # Video watching progress (who watched, when, how long, how far).

@@ -1,11 +1,8 @@
-<%# State and publish date, identical on both feed forms. %>
-<label class="farmer-field span-4">
-  <span>State *</span>
-  <%= form.select :state_id,
-        options_for_select([["All States", "all"]] + state_options, record.state_id.presence || "all"),
-        {}, { required: true } %>
-  <small class="farmer-field-hint">All States reaches every farmer.</small>
-</label>
+<%# Location fields stored with the entry and displayed in its list. %>
+<% values = record.attributes.slice(*FarmerLocations::FIELDS) %>
+<%= render "shared/farmer_locations", values: values,
+  choices: FarmerLocations.options(values), scope: form.object_name %>
+
 <label class="farmer-field span-4">
   <span>Publish Date &amp; Time</span>
   <%= form.datetime_local_field :published_at,

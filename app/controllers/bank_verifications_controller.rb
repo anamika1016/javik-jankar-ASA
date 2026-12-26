@@ -17,7 +17,7 @@ class BankVerificationsController < ApplicationController
     @total_count = scope.count
     @verified_count = scope.where(verified: true).count
     @total_pages = [(@total_count / PER_PAGE.to_f).ceil, 1].max
-    @records = scope.offset((@page - 1) * PER_PAGE).limit(PER_PAGE).to_a
+    @records = scope.includes(:farmer_app_login).offset((@page - 1) * PER_PAGE).limit(PER_PAGE).to_a
   end
 
   def export

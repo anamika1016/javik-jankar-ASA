@@ -3,6 +3,7 @@ require "digest"
 # A farmer who has signed in from the Android app. Identity lives in the ASA
 # register; this record is the login trail the web list reads.
 class FarmerAppLogin < ApplicationRecord
+  has_many :farmer_news_views, class_name: "FarmerNewsView", dependent: :destroy
   IDENTIFIER_TYPES = %w[mobile aadhaar].freeze
   # Indian mobile numbers are ten digits beginning 6, 7, 8 or 9. Checking this
   # before a lookup keeps obvious typos from reaching the register, and keeps
@@ -77,6 +78,7 @@ class FarmerAppLogin < ApplicationRecord
       father_husband_name: farmer[:father_husband_name].presence || record.father_husband_name,
       village_name: register_place(farmer, :village) || places[:village_name] ||
         afl[:village_name] || record.village_name,
+      gram_panchayat_name: farmer[:gram_panchayat_name].presence || farmer[:gram_name].presence || primary_land_row(farmer)[:gram_panchayat_name].presence || primary_land_row(farmer)[:gram_name].presence || record.gram_panchayat_name,
       block_name: register_place(farmer, :block) || places[:block_name] || record.block_name,
       district_name: register_place(farmer, :district) || places[:district_name] || record.district_name,
       state_name: register_place(farmer, :state) || places[:state_name] || record.state_name,
@@ -85,6 +87,7 @@ class FarmerAppLogin < ApplicationRecord
       state_id: primary_land_row(farmer)[:state_id].presence&.to_s || record.state_id,
       fco_name: farmer[:fco_name].presence || farmer[:fco_team_name].presence ||
         afl[:fco_name] || record.fco_name,
+      to_name: farmer[:to_name].presence || farmer[:to_office_name].presence || record.to_name,
       ics_name: farmer[:ics_team_name].presence || farmer[:ics_name].presence ||
         afl[:ics_name] || record.ics_name,
       tracenet_id: farmer[:tracenet_id].presence || afl[:tracenet_id] || record.tracenet_id,
