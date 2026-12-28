@@ -21,7 +21,7 @@
           <label class="farmer-field span-4"><span>Content</span><%= f.text_area :content, rows: 4, required: true %></label>
         <% end %>
         <% unless is_health %><label class="farmer-field"><span>Event date</span><%= f.datetime_local_field :event_date %></label><label class="farmer-field"><span>Location</span><%= f.text_field :location %></label><% end %>
-        <label class="farmer-field"><span>Image upload (optional)</span><%= f.file_field :image, accept: "image/*" %></label>
+        <label class="farmer-field"><span>Image upload (optional)</span><%= f.file_field :image, accept: "image/*", data: { filename_target: "farmer-post-image-name" } %><small id="farmer-post-image-name" class="farmer-sub muted-note">No file selected</small></label>
       </div>
       <%= f.submit "Publish post", class: "list-btn active" %>
     <% end %>
@@ -32,3 +32,13 @@
     </tbody></table></div>
   </section>
 </section>
+<script>
+  (() => {
+    const input = document.querySelector('[data-filename-target="farmer-post-image-name"]');
+    const name = document.getElementById('farmer-post-image-name');
+    if (!input || !name) return;
+    input.addEventListener('change', () => {
+      name.textContent = input.files.length ? input.files[0].name : 'No file selected';
+    });
+  })();
+</script>
