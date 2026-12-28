@@ -7,8 +7,9 @@ class FarmerVillagePost < ApplicationRecord
 
   validates :title, presence: true
   validates :body, presence: true, unless: -> { content.present? }
-  validates :village_id, :village_name, presence: true, if: -> { target_level == "village" }
-  validates :block_name, presence: true, if: -> { target_level == "block" }
+  # Location fields are optional on the admin advisory form. A post may be
+  # scoped to a village/block, or intentionally published for the selected
+  # state/district (the feed already treats NULL location fields as global).
   validates :post_type, inclusion: { in: TYPES }
   validates :content_type, inclusion: { in: CONTENT_TYPES }
   validates :category, inclusion: { in: CATEGORIES }
