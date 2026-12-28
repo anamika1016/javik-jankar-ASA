@@ -15,7 +15,14 @@
           <label class="farmer-field"><span>Crop name</span><%= f.text_field :crop_name %></label>
           <label class="farmer-field"><span>Pest name</span><%= f.text_field :pest_name %></label>
           <label class="farmer-field"><span>Disease name</span><%= f.text_field :disease_name %></label>
+          <label class="farmer-field"><span>Severity</span><%= f.select :severity, [["Low", "low"], ["Medium", "medium"], ["High", "high"], ["Critical", "critical"]], include_blank: "Select severity" %></label>
+          <label class="farmer-field"><span>Affected crop stage</span><%= f.text_field :affected_stage, placeholder: "Seedling, flowering, fruiting" %></label>
           <label class="farmer-field span-4"><span>Description / short summary</span><%= f.text_area :description, rows: 2 %></label>
+          <label class="farmer-field span-4"><span>Symptoms / identification</span><%= f.text_area :symptoms, rows: 3, placeholder: "What the farmer will observe" %></label>
+          <label class="farmer-field span-4"><span>Prevention</span><%= f.text_area :prevention, rows: 3 %></label>
+          <label class="farmer-field span-4"><span>Treatment / remedy</span><%= f.text_area :treatment, rows: 3 %></label>
+          <label class="farmer-field span-4"><span>Recommended action</span><%= f.text_area :recommended_action, rows: 3, placeholder: "What should the farmer do now?" %></label>
+          <label class="farmer-field"><span>Advisory valid until</span><%= f.datetime_local_field :valid_until %></label>
           <label class="farmer-field span-4"><span>Content / full advisory</span><%= f.text_area :content, rows: 4 %></label>
         <% else %>
           <label class="farmer-field span-4"><span>Description</span><%= f.text_area :description, rows: 2, required: true %></label>

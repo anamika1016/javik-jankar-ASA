@@ -10,7 +10,6 @@ Rails.application.routes.draw do
   resources :training_edit_approvals, only: %i[index show update]
   get "farmer360", to: "farmer360#index", as: :farmer360
   resources :farmer_village_posts, path: "farmer-village-posts", except: :show
-  get "farmer-village-warnings-events", to: "farmer_village_posts#warnings_events", as: :farmer_village_warnings_events
   get "farmer-pest-disease", to: "farmer_village_posts#pest_disease", as: :farmer_pest_disease
   resources :farmer_faqs, path: "farmer-faqs", only: [:index, :create, :edit, :update, :destroy] do
     patch :toggle_status, on: :member

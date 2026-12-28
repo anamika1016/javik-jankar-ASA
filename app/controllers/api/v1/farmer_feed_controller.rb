@@ -10,7 +10,9 @@ module Api
       def news
         return unless (login = authenticate_farmer!)
 
-        items = feed(FarmerNewsItem, login)
+        news_scope = FarmerNewsItem
+        news_scope = news_scope.where(content_type: params[:content_type].to_s) if FarmerNewsItem::CONTENT_TYPES.include?(params[:content_type].to_s)
+        items = feed(news_scope, login)
         render json: {
           success: true,
           state: login.state_name,
@@ -76,6 +78,7 @@ module Api
         {
           id: item.id,
           title: item.title,
+          content_type: item.content_type,
           body: item.body,
           link_url: item.link_url,
           image_url: absolute_url(item.image_path),

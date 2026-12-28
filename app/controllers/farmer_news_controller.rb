@@ -11,6 +11,7 @@ class FarmerNewsController < ApplicationController
 
   def build_attributes
     common_attributes.merge(
+      content_type: params.dig(record_param_key, :content_type).presence || "news",
       body: params.dig(record_param_key, :body).to_s.strip,
       link_url: params.dig(record_param_key, :link_url).to_s.strip.presence,
       image_path: store_upload(params.dig(record_param_key, :image), IMAGE_EXTENSIONS)

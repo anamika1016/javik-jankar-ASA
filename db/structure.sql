@@ -1396,7 +1396,8 @@ CREATE TABLE public.farmer_news (
     gram_panchayat_name character varying,
     village_name character varying,
     fco_name character varying,
-    to_name character varying
+    to_name character varying,
+    content_type character varying DEFAULT 'news'::character varying NOT NULL
 );
 
 
@@ -7408,6 +7409,13 @@ CREATE UNIQUE INDEX index_farmer_login_otps_on_jti ON public.farmer_login_otps U
 --
 
 CREATE INDEX index_farmer_login_otps_on_mobile_no_and_created_at ON public.farmer_login_otps USING btree (mobile_no, created_at);
+
+
+--
+-- Name: index_farmer_news_on_content_type; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX index_farmer_news_on_content_type ON public.farmer_news USING btree (content_type);
 
 
 --
@@ -13522,10 +13530,12 @@ ALTER TABLE ONLY public.farmer_news_views
 SET search_path TO "$user", public;
 
 INSERT INTO "schema_migrations" (version) VALUES
+('20261228130000'),
 ('20261228120000'),
 ('20261228113000'),
 ('20261228110000'),
 ('20261228103000'),
+('20261228101000'),
 ('20261228100000'),
 ('20261226160000'),
 ('20261226150000'),

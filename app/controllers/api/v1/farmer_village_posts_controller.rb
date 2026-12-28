@@ -43,10 +43,10 @@ module Api
 
       def load_farmer = @login = authenticate_farmer!
       def post_params
-        params.permit(:target_level, :state_id, :state_name, :district_id, :district_name, :block_id, :block_name, :gram_panchayat_name, :village_id, :village_name, :category, :crop_name, :pest_name, :disease_name, :description, :content, :image_url, :published_at, :is_active, :content_type, :event_date, :post_type, :title, :body, :event_at, :location)
+        params.permit(:target_level, :state_id, :state_name, :district_id, :district_name, :block_id, :block_name, :gram_panchayat_name, :village_id, :village_name, :category, :crop_name, :pest_name, :disease_name, :symptoms, :prevention, :treatment, :recommended_action, :severity, :affected_stage, :valid_until, :description, :content, :image_url, :published_at, :is_active, :content_type, :event_date, :post_type, :title, :body, :event_at, :location)
       end
       def payload(post)
-        post.as_json(only: %i[id title description content content_type published_at is_active image_url event_date state_id district_id block_id village_id state_name district_name block_name gram_panchayat_name village_name category crop_name pest_name disease_name status created_at])
+        post.as_json(only: %i[id title description content content_type published_at is_active image_url event_date state_id district_id block_id village_id state_name district_name block_name gram_panchayat_name village_name category crop_name pest_name disease_name symptoms prevention treatment recommended_action severity affected_stage valid_until status created_at])
       end
     end
   end

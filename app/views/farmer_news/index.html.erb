@@ -28,6 +28,10 @@
       <div class="farmer-form-section">
         <p class="farmer-form-section-title">What the farmer reads</p>
         <div class="farmer-form-grid">
+          <label class="farmer-field span-6">
+            <span>Content type</span>
+            <%= form.select :content_type, [["Warning", "warning"], ["Event", "event"], ["Update", "update"], ["News", "news"]] %>
+          </label>
           <label class="farmer-field span-12">
             <span>Headline *</span>
             <%= form.text_field :title, required: true, placeholder: "Short, clear headline" %>
@@ -82,7 +86,7 @@
         <table class="module-table compact-table">
           <thead>
             <tr>
-              <th>#</th><th>Headline</th><th>Detail</th><th>State</th>
+              <th>#</th><th>Type</th><th>Headline</th><th>Detail</th><th>State</th>
               <th>Image</th><th>Link</th><th>Published</th><th>Notification</th><th>Status</th><th>Action</th>
             </tr>
           </thead>
@@ -90,6 +94,7 @@
             <% @records.each_with_index do |item, index| %>
               <tr>
                 <td><%= (@page - 1) * FarmerNewsController::PER_PAGE + index + 1 %></td>
+                <td><%= item.content_type.to_s.humanize %></td>
                 <td><strong><%= item.title %></strong>
                   <% if item.created_by.present? %>
                     <small class="farmer-sub">By <%= item.created_by %></small>
