@@ -14206,6 +14206,12 @@ a.farmer-stat:hover {
   gap: 14px 16px;
   align-items: start;
 }
+.village-post-form .farmer-form-grid { grid-template-columns: repeat(5, minmax(0, 1fr)) !important; align-items: start; gap: 18px; }
+.village-post-form .farmer-field { min-width: 0; }
+.village-post-form .farmer-field textarea { min-height: 110px; resize: vertical; }
+.village-post-form .farmer-location-grid { grid-column: 1 / -1; grid-template-columns: repeat(5, minmax(0, 1fr)) !important; display: grid !important; }
+.village-post-form .farmer-location-grid .farmer-field { grid-column: auto !important; }
+@media (max-width: 900px) { .village-post-form .farmer-form-grid, .village-post-form .farmer-location-grid { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; } }
 
 /* The location component spans its parent before laying out its own fields. */
 .farmer-location-grid {

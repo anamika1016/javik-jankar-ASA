@@ -1,0 +1,34 @@
+<% is_health = @mode == "pest_disease" %>
+<% content_for :title, is_health ? "Pest & Disease Updates" : "Warnings & Events" %>
+<section class="module-page">
+  <div class="module-hero"><div><p class="vrp-eyebrow">Farmer 360</p><h1><%= is_health ? "Pest & Disease Updates" : "Warnings & Events" %></h1><p><%= is_health ? "Crop health advisory web se publish karein; app me matching farmers ko dikhegi." : "State, district, block aur village ke liye warning ya event publish karein." %></p></div></div>
+  <section class="module-card">
+    <h2>New post</h2>
+    <%= form_with model: @post, url: farmer_village_posts_path(mode: @mode), local: true, class: "farmer-form village-post-form", multipart: true do |f| %>
+      <div class="farmer-form-grid">
+        <%= render "shared/farmer_locations", values: @location_values, choices: @location_choices, fields: FarmerLocations::FORM_FIELDS, scope: f.object_name %>
+        <% if is_health %><label class="farmer-field"><span>Category</span><%= f.select :category, [["Pest", "pest"], ["Disease", "disease"], ["Prevention", "prevention"], ["Treatment", "treatment"]] %></label><% else %><%= f.hidden_field :category, value: "agriculture" %><% end %>
+        <% unless is_health %><label class="farmer-field"><span>Content type</span><%= f.select :content_type, [["Warning", "warning"], ["Event", "event"], ["Update", "update"], ["News", "news"]] %></label><% end %>
+        <label class="farmer-field"><span>Title / advisory heading</span><%= f.text_field :title, required: true %></label>
+        <% if is_health %>
+          <label class="farmer-field"><span>Crop name</span><%= f.text_field :crop_name %></label>
+          <label class="farmer-field"><span>Pest name</span><%= f.text_field :pest_name %></label>
+          <label class="farmer-field"><span>Disease name</span><%= f.text_field :disease_name %></label>
+          <label class="farmer-field span-4"><span>Description / short summary</span><%= f.text_area :description, rows: 2 %></label>
+          <label class="farmer-field span-4"><span>Content / full advisory</span><%= f.text_area :content, rows: 4 %></label>
+        <% else %>
+          <label class="farmer-field span-4"><span>Description</span><%= f.text_area :description, rows: 2, required: true %></label>
+          <label class="farmer-field span-4"><span>Content</span><%= f.text_area :content, rows: 4, required: true %></label>
+        <% end %>
+        <% unless is_health %><label class="farmer-field"><span>Event date</span><%= f.datetime_local_field :event_date %></label><label class="farmer-field"><span>Location</span><%= f.text_field :location %></label><% end %>
+        <label class="farmer-field"><span>Image upload (optional)</span><%= f.file_field :image, accept: "image/*" %></label>
+      </div>
+      <%= f.submit "Publish post", class: "list-btn active" %>
+    <% end %>
+  </section>
+  <section class="module-card"><div class="module-card-header"><h2>Recent posts</h2><span class="record-count"><%= @posts.size %></span></div>
+    <div class="table-shell"><table class="module-table compact-table"><thead><tr><th>Village</th><th>Type</th><th>Title</th><th>Event</th><th>Actions</th></tr></thead><tbody>
+      <% @posts.each do |post| %><tr><td><%= post.village_name %></td><td><%= post.post_type.humanize %></td><td><%= post.title %><br><small><%= post.body.truncate(100) %></small></td><td><%= post.event_at&.strftime("%d %b %Y %I:%M %p") || "—" %></td><td><%= link_to "Edit", edit_farmer_village_post_path(post), class: "list-btn" %> <%= button_to "Delete", farmer_village_post_path(post), method: :delete, class: "list-btn", data: { turbo_confirm: "Delete this post?" } %></td></tr><% end %>
+    </tbody></table></div>
+  </section>
+</section>

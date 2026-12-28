@@ -1639,6 +1639,66 @@ ALTER SEQUENCE public.farmer_videos_id_seq OWNED BY public.farmer_videos.id;
 
 
 --
+-- Name: farmer_village_posts; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.farmer_village_posts (
+    id bigint NOT NULL,
+    village_id character varying,
+    village_name character varying,
+    post_type character varying DEFAULT 'update'::character varying NOT NULL,
+    title character varying NOT NULL,
+    body text NOT NULL,
+    event_at timestamp(6) without time zone,
+    location character varying,
+    status character varying DEFAULT 'published'::character varying NOT NULL,
+    created_by_id bigint,
+    created_by_type character varying,
+    created_at timestamp(6) without time zone NOT NULL,
+    updated_at timestamp(6) without time zone NOT NULL,
+    target_level character varying DEFAULT 'village'::character varying NOT NULL,
+    state_name character varying,
+    district_name character varying,
+    block_name character varying,
+    category character varying DEFAULT 'agriculture'::character varying NOT NULL,
+    crop_name character varying,
+    severity character varying,
+    state_id character varying,
+    gram_panchayat_name character varying,
+    description text,
+    content text,
+    pest_name character varying,
+    disease_name character varying,
+    image_url character varying,
+    published_at timestamp(6) without time zone,
+    is_active boolean DEFAULT true NOT NULL,
+    district_id character varying,
+    block_id character varying,
+    content_type character varying DEFAULT 'update'::character varying NOT NULL,
+    event_date timestamp(6) without time zone
+);
+
+
+--
+-- Name: farmer_village_posts_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.farmer_village_posts_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
+-- Name: farmer_village_posts_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+--
+
+ALTER SEQUENCE public.farmer_village_posts_id_seq OWNED BY public.farmer_village_posts.id;
+
+
+--
 -- Name: jj_quiz_answers; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -5593,6 +5653,13 @@ ALTER TABLE ONLY public.farmer_videos ALTER COLUMN id SET DEFAULT nextval('publi
 
 
 --
+-- Name: farmer_village_posts id; Type: DEFAULT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.farmer_village_posts ALTER COLUMN id SET DEFAULT nextval('public.farmer_village_posts_id_seq'::regclass);
+
+
+--
 -- Name: jj_quiz_answers id; Type: DEFAULT; Schema: public; Owner: -
 --
 
@@ -5906,6 +5973,14 @@ ALTER TABLE ONLY public.farmer_video_views
 
 ALTER TABLE ONLY public.farmer_videos
     ADD CONSTRAINT farmer_videos_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: farmer_village_posts farmer_village_posts_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.farmer_village_posts
+    ADD CONSTRAINT farmer_village_posts_pkey PRIMARY KEY (id);
 
 
 --
@@ -6790,6 +6865,13 @@ CREATE INDEX idx_on_stakeholder_role_id_role_name_id_b7dfb38a5a ON public.module
 
 
 --
+-- Name: idx_on_target_level_block_name_village_id_e11c73be21; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX idx_on_target_level_block_name_village_id_e11c73be21 ON public.farmer_village_posts USING btree (target_level, block_name, village_id);
+
+
+--
 -- Name: idx_on_updated_at_03f3d68a4b; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -6843,6 +6925,13 @@ CREATE INDEX idx_on_updated_at_c4e9e19a39 ON public.module_other_target_with_far
 --
 
 CREATE INDEX idx_on_updated_at_d121c80dce ON public.module_task_completion_indicator_list_fc8d2b85 USING btree (updated_at);
+
+
+--
+-- Name: idx_on_village_id_status_created_at_833da77e95; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX idx_on_village_id_status_created_at_833da77e95 ON public.farmer_village_posts USING btree (village_id, status, created_at);
 
 
 --
@@ -7431,6 +7520,13 @@ CREATE INDEX index_farmer_video_views_on_video_and_started ON public.farmer_vide
 --
 
 CREATE INDEX index_farmer_videos_on_feed ON public.farmer_videos USING btree (status, state_id, published_at DESC);
+
+
+--
+-- Name: index_farmer_village_posts_on_post_type; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX index_farmer_village_posts_on_post_type ON public.farmer_village_posts USING btree (post_type);
 
 
 --
@@ -13426,6 +13522,10 @@ ALTER TABLE ONLY public.farmer_news_views
 SET search_path TO "$user", public;
 
 INSERT INTO "schema_migrations" (version) VALUES
+('20261228120000'),
+('20261228113000'),
+('20261228110000'),
+('20261228103000'),
 ('20261228100000'),
 ('20261226160000'),
 ('20261226150000'),

@@ -9,6 +9,9 @@ Rails.application.routes.draw do
   delete "sell-crop-requests/:id", to: "farmer_procurement_requests#destroy", defaults: { kind: "crop_sale" }
   resources :training_edit_approvals, only: %i[index show update]
   get "farmer360", to: "farmer360#index", as: :farmer360
+  resources :farmer_village_posts, path: "farmer-village-posts", except: :show
+  get "farmer-village-warnings-events", to: "farmer_village_posts#warnings_events", as: :farmer_village_warnings_events
+  get "farmer-pest-disease", to: "farmer_village_posts#pest_disease", as: :farmer_pest_disease
   resources :farmer_faqs, path: "farmer-faqs", only: [:index, :create, :edit, :update, :destroy] do
     patch :toggle_status, on: :member
   end
@@ -122,6 +125,12 @@ Rails.application.routes.draw do
       get "farmer/chatrooms/:id/messages/:message_id/attachments/:attachment_id", to: "farmer_support#attachment", as: :farmer_chat_attachment
       # Public section: chat questions and answers a moderator made public.
       get "farmer/comments", to: "farmer_comments#index"
+      get "farmer/village-posts", to: "farmer_village_posts#index"
+      post "farmer/village-posts", to: "farmer_village_posts#create"
+      get "farmer/village-warnings-events", to: "farmer_village_posts#warnings_events"
+      get "farmer/pest-disease", to: "farmer_village_posts#pest_disease"
+      post "farmer/village-warnings-events", to: "farmer_village_posts#create"
+      post "farmer/pest-disease", to: "farmer_village_posts#create"
       post "farmer/comments", to: "farmer_comments#create"
       delete "farmer/comments", to: "farmer_comments#destroy_all"
       delete "farmer/comments/:id", to: "farmer_comments#destroy"
