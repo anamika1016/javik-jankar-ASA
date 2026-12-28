@@ -828,8 +828,11 @@ class TargetMappingsController < ApplicationController
 
   def target_vrp_allowed?(target_mapping)
     allowed = target_vrps
-    allowed = allowed.any? { |vrp| vrp.id.to_i == target_mapping.vrp_id.to_i } if allowed.is_a?(Array)
-    allowed = allowed.where(id: target_mapping.vrp_id).exists? unless allowed.is_a?(Array)
+    allowed = if allowed.is_a?(Array)
+      allowed.any? { |vrp| vrp.id.to_i == target_mapping.vrp_id.to_i }
+    else
+      allowed.where(id: target_mapping.vrp_id).exists?
+    end
     return true if allowed
 
     target_mapping.errors.add(:vrp_id, "is not registered by you")
