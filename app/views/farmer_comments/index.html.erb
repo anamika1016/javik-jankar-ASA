@@ -30,6 +30,10 @@
         <% FarmerLocations.state_options.each do |name, id| %><option value="<%= id %>" <%= "selected" if @state_filter == id.to_s %>><%= name %></option><% end %>
       </select>
       <input type="search" name="q" value="<%= @search %>" placeholder="Search farmer/video…" aria-label="Search public posts">
+      <select name="video_id" aria-label="Filter by video">
+        <option value="">All videos</option>
+        <% @video_options.each do |title, id| %><option value="<%= id %>" <%= "selected" if @video_filter == id.to_s %>><%= title %></option><% end %>
+      </select>
       <button class="fc-btn fc-btn-ghost" type="submit">Filter</button>
     <% end %>
   </div>

@@ -133,6 +133,7 @@ Rails.application.routes.draw do
       post "farmer/comments", to: "farmer_comments#create"
       delete "farmer/comments", to: "farmer_comments#destroy_all"
       delete "farmer/comments/:id", to: "farmer_comments#destroy"
+      patch "farmer/comments/:id", to: "farmer_comments#update"
       get "farmer/comments/:id/voice", to: "farmer_comments#voice", as: :farmer_comment_voice
       get "farmer/comments/:id/photos/:photo_id", to: "farmer_comments#photo", as: :farmer_comment_photo
       # Bank account verification through Zoop (farmer or staff token).

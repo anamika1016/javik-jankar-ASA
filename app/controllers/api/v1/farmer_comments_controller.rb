@@ -97,6 +97,16 @@ module Api
         render json: { success: true, message: "Aapke sabhi comments delete kar diye gaye.", deleted_count: messages.size }
       end
 
+      def update
+        comment = FarmerComment.kept.where(farmer_app_login_id: @login.id, author_type: "farmer").find(params[:id])
+        body = params[:body].to_s.strip
+        return render json: { success: false, message: "Comment खाली नहीं हो सकता." }, status: :unprocessable_entity if body.blank?
+
+        comment.update!(body: body)
+        comment.farmer_chat_message&.update!(body: body)
+        render json: { success: true, message: "Comment update कर दिया गया.", comment: payload(comment, []) }
+      end
+
       private
 
       def load_farmer

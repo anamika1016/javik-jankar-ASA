@@ -87,6 +87,8 @@ module FarmerBroadcastAdmin
     @total_count = scope.count
     @total_pages = [(@total_count / PER_PAGE.to_f).ceil, 1].max
     @records = scope.offset((@page - 1) * PER_PAGE).limit(PER_PAGE).to_a
+    @video_comments = FarmerComment.kept.where(context_type: "video", context_id: @records.map(&:id))
+      .top_level.includes(:replies, :farmer_app_login).order(created_at: :desc).group_by(&:context_id) if broadcast_model == FarmerVideo
   end
 
   # Attributes whose value comes from a file upload. On an edit a blank file

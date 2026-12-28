@@ -13,9 +13,11 @@ class FarmerCommentsController < ApplicationController
   def index
     @search = params[:q].to_s.strip
     @state_filter = params[:state].to_s.strip
+    @video_filter = params[:video_id].to_s.strip
     @page = [params[:page].to_i, 1].max
     scope = FarmerComment.kept.top_level.where(visibility: "public").includes(:farmer_app_login, farmer_chat_message: { farmer_chatroom: :farmer_app_login }).with_attached_voice.with_attached_photos
     scope = scope.left_joins(:farmer_app_login).where(farmer_app_logins: { state_id: @state_filter }) if @state_filter.present?
+    scope = scope.where(context_type: "video", context_id: @video_filter) if @video_filter.present?
     if @search.present?
       term = "%#{FarmerComment.sanitize_sql_like(@search)}%"
       scope = scope.where("farmer_comments.body ILIKE :t OR farmer_comments.author_name ILIKE :t OR farmer_comments.context_title ILIKE :t", t: term)
@@ -26,6 +28,7 @@ class FarmerCommentsController < ApplicationController
     @pending_comments = FarmerComment.kept.top_level.where(visibility: "private").includes(:farmer_app_login, farmer_chat_message: { farmer_chatroom: :farmer_app_login }).with_attached_voice.with_attached_photos.order(created_at: :desc, id: :desc).limit(PER_PAGE).to_a
     @pending_replies = FarmerComment.kept.where(visibility: "private", parent_id: @pending_comments.map(&:id)).with_attached_voice.with_attached_photos.order(:id).group_by(&:parent_id)
     @blocked = FarmerCommentBlock.includes(:farmer_app_login).order(created_at: :desc).to_a
+    @video_options = FarmerVideo.order(title: :asc).pluck(:title, :id)
   end
 
   def unpublish

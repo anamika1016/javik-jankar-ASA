@@ -132,9 +132,39 @@
                 <td><%= farmer_login_time(video.published_at) %></td>
                 <td><%= render "shared/farmer_feed_push", item: video %></td>
                 <td><span class="status-pill <%= video.active? ? "active" : "inactive" %>"><%= video.status %></span></td>
-                <td><%= render "shared/farmer_feed_actions", item: video, edit_path: edit_farmer_video_path(video),
+                <td>
+                  <% comment_count = FarmerComment.kept.where(context_type: "video", context_id: video.id).count %>
+                  <%= link_to "💬 #{comment_count} comments", farmer_comments_path(video_id: video.id), class: "list-btn" %>
+                  <%= render "shared/farmer_feed_actions", item: video, edit_path: edit_farmer_video_path(video),
                           toggle_path: toggle_status_farmer_video_path(video),
-                          delete_path: farmer_video_path(video) %></td>
+                          delete_path: farmer_video_path(video) %>
+                </td>
+              </tr>
+              <% comments = @video_comments.fetch(video.id, []) %>
+              <tr class="farmer-video-comments-row">
+                <td colspan="10">
+                  <div class="farmer-video-comments">
+                    <div class="farmer-video-comments-head"><strong>💬 Comments</strong><span><%= comments.size %> questions</span></div>
+                    <% if comments.empty? %>
+                      <p class="farmer-sub">No comments for this video yet.</p>
+                    <% else %>
+                      <% comments.each do |comment| %>
+                        <div class="farmer-video-comment">
+                          <div><strong><%= comment.author_name %></strong> <span class="farmer-sub"><%= time_ago_in_words(comment.created_at) %> ago</span>
+                            <span class="fc-pill <%= comment.public? ? 'is-public' : 'is-pending' %>"><%= comment.public? ? 'Public' : 'Private' %></span></div>
+                          <p><%= comment.body %></p>
+                          <% comment.replies.each do |reply| %>
+                            <div class="farmer-video-comment farmer-video-comment-reply"><strong>ASA Support</strong><p><%= reply.body %></p></div>
+                          <% end %>
+                          <div class="fc-actions">
+                            <%= link_to "Open moderation", farmer_comments_path(video_id: video.id), class: "list-btn" %>
+                            <% if comment.farmer_chat_message&.farmer_chatroom %><%= link_to "Reply", farmer_chatroom_path(comment.farmer_chat_message.farmer_chatroom), class: "list-btn" %><% end %>
+                          </div>
+                        </div>
+                      <% end %>
+                    <% end %>
+                  </div>
+                </td>
               </tr>
             <% end %>
           </tbody>

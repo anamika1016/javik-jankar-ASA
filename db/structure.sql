@@ -1676,7 +1676,13 @@ CREATE TABLE public.farmer_village_posts (
     district_id character varying,
     block_id character varying,
     content_type character varying DEFAULT 'update'::character varying NOT NULL,
-    event_date timestamp(6) without time zone
+    event_date timestamp(6) without time zone,
+    symptoms text,
+    prevention text,
+    treatment text,
+    recommended_action text,
+    affected_stage character varying,
+    valid_until timestamp(6) without time zone
 );
 
 
@@ -7535,6 +7541,20 @@ CREATE INDEX index_farmer_videos_on_feed ON public.farmer_videos USING btree (st
 --
 
 CREATE INDEX index_farmer_village_posts_on_post_type ON public.farmer_village_posts USING btree (post_type);
+
+
+--
+-- Name: index_farmer_village_posts_on_severity; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX index_farmer_village_posts_on_severity ON public.farmer_village_posts USING btree (severity);
+
+
+--
+-- Name: index_farmer_village_posts_on_valid_until; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX index_farmer_village_posts_on_valid_until ON public.farmer_village_posts USING btree (valid_until);
 
 
 --
@@ -13530,6 +13550,7 @@ ALTER TABLE ONLY public.farmer_news_views
 SET search_path TO "$user", public;
 
 INSERT INTO "schema_migrations" (version) VALUES
+('20261228132000'),
 ('20261228130000'),
 ('20261228120000'),
 ('20261228113000'),
