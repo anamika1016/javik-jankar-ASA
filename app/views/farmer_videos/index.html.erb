@@ -134,23 +134,27 @@
                 <td><span class="status-pill <%= video.active? ? "active" : "inactive" %>"><%= video.status %></span></td>
                 <td>
                   <% comment_count = FarmerComment.kept.where(context_type: "video", context_id: video.id).count %>
-                  <%= link_to "💬 #{comment_count} comments", farmer_comments_path(video_id: video.id), class: "list-btn" %>
+                  <button type="button" class="list-btn farmer-comments-toggle" data-comments-target="video-comments-<%= video.id %>">💬 <%= comment_count %> comments</button>
                   <%= render "shared/farmer_feed_actions", item: video, edit_path: edit_farmer_video_path(video),
                           toggle_path: toggle_status_farmer_video_path(video),
                           delete_path: farmer_video_path(video) %>
                 </td>
               </tr>
               <% comments = @video_comments.fetch(video.id, []) %>
-              <tr class="farmer-video-comments-row">
+              <tr id="video-comments-<%= video.id %>" class="farmer-video-comments-row" hidden>
                 <td colspan="10">
                   <div class="farmer-video-comments">
+                    <div class="farmer-video-discussion-player">
+                      <% if video.source_type == "file" %><video src="<%= video.embed_url %>" controls playsinline preload="metadata"></video><% else %><iframe src="<%= video.embed_url %>" title="<%= video.title %>" allow="accelerometer; autoplay; encrypted-media; picture-in-picture" allowfullscreen></iframe><% end %>
+                    </div>
+                    <div class="farmer-video-discussion-title"><strong><%= video.title %></strong><span><%= comment_count %> comments</span></div>
                     <div class="farmer-video-comments-head"><strong>💬 Comments</strong><span><%= comments.size %> questions</span></div>
                     <% if comments.empty? %>
                       <p class="farmer-sub">No comments for this video yet.</p>
                     <% else %>
                       <% comments.each do |comment| %>
                         <div class="farmer-video-comment">
-                          <div><strong><%= comment.author_name %></strong> <span class="farmer-sub"><%= time_ago_in_words(comment.created_at) %> ago</span>
+                          <div class="farmer-video-comment-meta"><strong><%= comment.author_name %></strong> <span class="farmer-sub"><%= time_ago_in_words(comment.created_at) %> ago</span>
                             <span class="fc-pill <%= comment.public? ? 'is-public' : 'is-pending' %>"><%= comment.public? ? 'Public' : 'Private' %></span></div>
                           <p><%= comment.body %></p>
                           <% comment.replies.each do |reply| %>
@@ -185,6 +189,15 @@
 
   <script>
     (function () {
+      document.querySelectorAll(".farmer-comments-toggle").forEach(function (button) {
+        button.addEventListener("click", function () {
+          var panel = document.getElementById(button.dataset.commentsTarget);
+          if (!panel) return;
+          var open = !panel.hidden;
+          document.querySelectorAll(".farmer-video-comments-row").forEach(function (row) { row.hidden = true; });
+          if (!open) { panel.hidden = false; panel.scrollIntoView({ behavior: "smooth", block: "nearest" }); }
+        });
+      });
       var dialog = document.getElementById("farmer-video-dialog");
       if (!dialog) return;
       var body = document.getElementById("farmer-video-dialog-body");
