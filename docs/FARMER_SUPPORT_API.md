@@ -154,3 +154,29 @@ Every message now has `reply_to`: `null`, or the quoted message:
 ("📷 Photo" / "🎙️ Voice message" for files). Show it as a quote above the
 message; tapping it can scroll to the message with that `id`. Support staff
 reply to a particular message from the web Farmer Chatroom (↩ Reply).
+
+## Edit a message
+
+Like WhatsApp's edit. A farmer can change the text of their own message:
+
+```
+PATCH /api/v1/farmer/chatrooms/:id/messages/:message_id
+Authorization: Bearer <farmer_token>
+Content-Type: application/json
+
+{ "body": "Gehun mein keeda lag gaya" }
+```
+
+200 returns the message with the new `body`, `"edited": true` and
+`edited_at`. A support message returns `403`; an empty text or a deleted
+message `422`; a blocked farmer `403` (`"error": "blocked"`). Photos and
+voice notes cannot be changed, only the text (caption).
+
+Every message now has `"edited": true|false` and `edited_at`. Show
+"edited" next to the time when `edited` is true. Moderators can edit
+messages from the web Farmer Chatroom (⋮ → Edit).
+
+Timeline responses include `edited_messages` (latest 200 edits):
+`[{ "id": 20, "body": "new text", "edited_at": "..." }]`. While a chat is
+open, update the text of any shown message in that list and mark it edited.
+If a public message is edited, the public section shows the new text too.

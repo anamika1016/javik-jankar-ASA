@@ -69,7 +69,7 @@ module Api
       end
 
       def render_timeline(room)
-        messages = room.messages.with_attached_attachments.includes(:deletion, reply_to: [:deletion, { attachments_attachments: :blob }])
+        messages = room.messages.with_attached_attachments.includes(:deletion, :edits, reply_to: [:deletion, { attachments_attachments: :blob }])
         if params[:after_id].present?
           messages = messages.where("id > ?", params[:after_id].to_i).limit(100).to_a
         else
@@ -86,6 +86,9 @@ module Api
           # Messages deleted for everyone (latest 200), so an open chat can
           # replace ones it already shows.
           deleted_message_ids: FarmerChatMessageDeletion.where(farmer_chatroom_id: room.id).order(id: :desc).limit(200).pluck(:farmer_chat_message_id),
+          # Messages edited (latest 200) with their current text, so an open
+          # chat can update ones it already shows.
+          edited_messages: edited_messages_for(room),
           messages: messages.map { |message| message_payload(message) },
           next_after_id: messages.last&.id || params[:after_id]&.to_i, next_before_id: messages.first&.id }
       end
@@ -116,6 +119,21 @@ module Api
         render json: { success: true, message: message_payload(message.reload) }
       end
 
+      # Edit: a farmer can change the text of their own message.
+      def update_message
+        return render_blocked if blocked?
+
+        room = find_own_room
+        message = room.messages.find(params[:message_id])
+        unless message.sender_type == "farmer"
+          return render json: { success: false, message: "Aap sirf apna bheja hua message edit kar sakte hain." }, status: :forbidden
+        end
+
+        text = %i[body text message].filter_map { |key| params[key].is_a?(String) ? params[key] : nil }.first
+        message.edit_body!(text, by_type: "farmer", by_name: @login.full_name)
+        render json: { success: true, message: message_payload(message.reload) }
+      end
+
       def attachment
         room = find_own_room
         message = room.messages.find(params[:message_id])
@@ -129,6 +147,14 @@ module Api
 
       # A moderator can block a farmer from sending messages; they can still
       # read their chat.
+      def edited_messages_for(room)
+        ids = FarmerChatMessageEdit.where(farmer_chatroom_id: room.id).order(id: :desc).limit(200).pluck(:farmer_chat_message_id).uniq
+        return [] if ids.empty?
+
+        edited_at = FarmerChatMessageEdit.where(farmer_chat_message_id: ids).group(:farmer_chat_message_id).maximum(:created_at)
+        room.messages.where(id: ids).reject(&:deleted?).map { |message| { id: message.id, body: message.body, edited_at: edited_at[message.id] } }
+      end
+
       def blocked?
         @blocked = FarmerCommentBlock.blocked?(@login.id) if @blocked.nil?
         @blocked
@@ -191,7 +217,8 @@ module Api
         message.slice(:id, :sender_type, :sender_name, :body, :topic, :source_type, :source_id, :source_title, :created_at).merge(
           "reply_to" => message.reply_to&.quote_payload,
           "attachments" => files, "image_url" => files.find { |file| file[:kind] == "image" }&.dig(:url),
-          "audio_url" => files.find { |file| file[:kind] == "audio" }&.dig(:url), "deleted" => false)
+          "audio_url" => files.find { |file| file[:kind] == "audio" }&.dig(:url), "deleted" => false,
+          "edited" => message.edited?, "edited_at" => message.edited_at)
       end
 
       def message_body

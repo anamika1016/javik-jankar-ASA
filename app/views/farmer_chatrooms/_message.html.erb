@@ -1,5 +1,5 @@
 <article class="support-message <%= message.sender_type %> <%= 'is-deleted' if message.deleted? %>" data-message-id="<%= message.id %>">
-  <div class="support-message-meta"><strong><%= message.sender_type == "staff" ? "Support · #{message.sender_name}" : message.sender_name %></strong><time><%= farmer_login_time(message.created_at) %></time></div>
+  <div class="support-message-meta"><strong><%= message.sender_type == "staff" ? "Support · #{message.sender_name}" : message.sender_name %></strong><time><%= farmer_login_time(message.created_at) %><% if !message.deleted? && message.edited? %> <span class="chat-edited" title="Edited <%= farmer_login_time(message.edited_at) %>">· edited</span><% end %></time></div>
   <% if message.deleted? %>
     <p class="chat-deleted-text"><%= FarmerChatMessage::DELETED_TEXT %><small> · <%= message.deletion.deleted_by_type == "farmer" ? "farmer ne" : "staff ne" %>, <%= farmer_login_time(message.deletion.created_at) %></small></p>
   <% else %>

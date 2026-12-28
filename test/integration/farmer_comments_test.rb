@@ -106,7 +106,7 @@ class FarmerCommentsTest < ActionDispatch::IntegrationTest
 
     sign_in("admin")
     get farmer_chatroom_path(@room)
-    assert_select "button", text: "🌐 Make Public"
+    assert_select "button", text: "Make Public"
     assert_select "button", text: "⛔ Block User"
   end
 

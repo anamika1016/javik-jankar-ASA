@@ -1037,7 +1037,7 @@
                 field arrives filled instead of making it a manual step. The
                 Indian financial year starts in April. %>
             <% if saved_financial_year.blank? %>
-              <% bill_date = (Date.parse("1 #{@record&.data&.[]("bill_month")} #{Date.current.year}") rescue Date.current) %>
+              <% bill_date = (Date.parse("1 #{@record&.data&.[]("bill_month")} #{Date.current.year}") rescue (@record.blank? ? jeevika_bill_open_month : Date.current)) %>
               <% fy_start = bill_date.month >= 4 ? bill_date.year : bill_date.year - 1 %>
               <% fy_digits = [fy_start.to_s, (fy_start + 1).to_s] %>
               <% saved_financial_year = financial_year_options.find { |option| fy_digits.all? { |year| option.to_s.include?(year) || option.to_s.include?(year[-2..]) } }.to_s %>

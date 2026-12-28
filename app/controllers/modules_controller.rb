@@ -11084,6 +11084,9 @@ class ModulesController < ApplicationController
     month_master_rows = active_month_master_rows
     @jeevika_jankar_vrp_options = approved_vrp_id_options
     @jeevika_jankar_month_options = month_master_month_options(month_master_rows)
+    # A new bill is made only for the month that is open now (see
+    # jeevika_bill_open_month). A saved bill being edited keeps the full list.
+    @jeevika_jankar_month_options = [Date::MONTHNAMES[jeevika_bill_open_month.month]] if @record.blank?
     @jeevika_jankar_financial_year_options = month_master_financial_year_options(month_master_rows)
     @jeevika_jankar_invoice_no = @record&.data&.[]("invoice_no").presence || generated_jeevika_jankar_invoice_no
     @jeevika_jankar_invoice_date = @record&.data&.[]("invoice_date").presence || Date.current.to_s
@@ -16022,9 +16025,24 @@ class ModulesController < ApplicationController
     Date.new(year, month, 1).next_month.change(day: bill_process_deadline_day)
   end
 
+  # The month a new bill is made for today: last month until the Bill Process
+  # Deadline day, then this month. Deadline 5 -> on 1-5 January, December;
+  # from 6 January, January.
+  def jeevika_bill_open_month(today = Date.current)
+    today.day <= bill_process_deadline_day ? today.prev_month.beginning_of_month : today.beginning_of_month
+  end
+  helper_method :jeevika_bill_open_month
+
   def jeevika_bill_deadline_error_messages(data)
     deadline = jeevika_bill_deadline_date(data["bill_month"], data["financial_year"])
-    return [] if deadline.nil? || Date.current <= deadline
+    return [] if deadline.nil?
+
+    open_month = jeevika_bill_open_month
+    bill_month = deadline.prev_month.beginning_of_month
+    if bill_month > open_month && !jeevika_bill_previously_made?(data)
+      return ["Abhi #{bill_month.strftime("%B %Y")} ka bill nahi ban sakta. Abhi #{open_month.strftime("%B %Y")} ka bill banayein."]
+    end
+    return [] if Date.current <= deadline
     # A returned or rejected bill is billed again as a new bill. That re-bill
     # is not held to the deadline, or a bill sent back after it could never
     # be made again.

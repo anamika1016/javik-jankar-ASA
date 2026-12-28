@@ -63,4 +63,18 @@ class BillProcessDeadlineTest < ActiveSupport::TestCase
     assert_equal ["Deadline Day 1 se 28 ke beech hona chahiye."], @controller.send(:module_data_error_messages, { "deadline_day" => "31" })
     assert_equal ["Deadline Day required hai."], @controller.send(:module_data_error_messages, { "deadline_day" => "" })
   end
+
+  test "the open month is last month until the deadline day, then this month" do
+    AppSetting.store!("bill_process_deadline_day", "5")
+    assert_equal Date.new(2026, 12, 1), @controller.send(:jeevika_bill_open_month, Date.new(2027, 1, 5))
+    assert_equal Date.new(2027, 1, 1), @controller.send(:jeevika_bill_open_month, Date.new(2027, 1, 6))
+    assert_equal Date.new(2026, 12, 1), @controller.send(:jeevika_bill_open_month, Date.new(2026, 12, 28))
+  end
+
+  test "a new bill for a month that is not open yet is refused" do
+    january = december.merge("bill_month" => "January")
+    assert_equal ["Abhi January 2027 ka bill nahi ban sakta. Abhi December 2026 ka bill banayein."],
+      errors_on(Date.new(2026, 12, 28), january)
+    assert_empty errors_on(Date.new(2027, 1, 10), january)
+  end
 end

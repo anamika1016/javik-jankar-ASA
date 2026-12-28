@@ -8,6 +8,7 @@ class FarmerChatMessage < ApplicationRecord
   belongs_to :farmer_chatroom, inverse_of: :messages, touch: true
   has_one :deletion, class_name: "FarmerChatMessageDeletion", dependent: :destroy
   has_one :reply_link, class_name: "FarmerChatMessageReply", dependent: :destroy
+  has_many :edits, -> { order(:id) }, class_name: "FarmerChatMessageEdit", dependent: :destroy
   has_one :reply_to, through: :reply_link
   # The id of a message in the same chat this one replies to.
   attr_accessor :reply_to_id
@@ -50,6 +51,7 @@ class FarmerChatMessage < ApplicationRecord
       FarmerComment.kept.where(farmer_chat_message_id: id).find_each { |post| post.soft_delete!(by: by_name.to_s.presence || by_type) }
       create_deletion!(farmer_chatroom_id: farmer_chatroom_id, deleted_by_type: by_type, deleted_by_name: by_name)
       update_columns(body: "", updated_at: Time.current)
+      edits.update_all(previous_body: "", updated_at: Time.current)
       farmer_chatroom.with_lock do
         values = {}
         values[:last_message_preview] = DELETED_TEXT if farmer_chatroom.messages.maximum(:id) == id
@@ -61,6 +63,35 @@ class FarmerChatMessage < ApplicationRecord
     end
     attachments.each(&:purge_later)
     deletion
+  end
+
+  def edited?
+    edits.loaded? ? edits.any? : edits.exists?
+  end
+
+  def edited_at
+    edits.loaded? ? edits.last&.created_at : edits.maximum(:created_at)
+  end
+
+  # Edits the text of a message, like WhatsApp: the old text is kept in the
+  # edit history, the message is marked edited, and a public copy shows the
+  # new text too. Returns false (with errors) when the text cannot be used.
+  def edit_body!(new_body, by_type:, by_name:)
+    new_body = new_body.to_s.strip
+    errors.add(:base, "Delete kiya gaya message edit nahi ho sakta.") if deleted?
+    errors.add(:body, "khali nahi ho sakta.") if new_body.blank? && !attachments.attached?
+    errors.add(:body, "5000 characters se lamba nahi ho sakta.") if new_body.length > 5000
+    raise ActiveRecord::RecordInvalid, self if errors.any?
+    return self if new_body == body.to_s
+
+    transaction do
+      edits.create!(farmer_chatroom_id: farmer_chatroom_id, previous_body: body.to_s, edited_by_type: by_type, edited_by_name: by_name)
+      update_columns(body: new_body, updated_at: Time.current)
+      FarmerComment.kept.where(farmer_chat_message_id: id).update_all(body: new_body, updated_at: Time.current)
+      farmer_chatroom.update_columns(last_message_preview: new_body.first(180)) if farmer_chatroom.messages.maximum(:id) == id
+    end
+    edits.reset
+    self
   end
 
   # A short look at a message for a reply's quote.

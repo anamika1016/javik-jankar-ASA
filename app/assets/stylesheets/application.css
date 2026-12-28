@@ -16011,3 +16011,8 @@ html[data-dashboard-switching] .turbo-progress-bar { display: none !important; }
   box-shadow: 0 0 0 3px rgba(31, 122, 69, 0.35);
   transition: box-shadow 0.2s ease;
 }
+
+.chat-edited {
+  font-style: italic;
+  opacity: 0.8;
+}

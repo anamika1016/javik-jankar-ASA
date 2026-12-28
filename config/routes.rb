@@ -118,6 +118,7 @@ Rails.application.routes.draw do
       post "farmer/chatrooms/:id/messages", to: "farmer_support#reply"
       get "farmer/chatrooms/:id/messages", to: "farmer_support#show"
       delete "farmer/chatrooms/:id/messages/:message_id", to: "farmer_support#destroy_message"
+      patch "farmer/chatrooms/:id/messages/:message_id", to: "farmer_support#update_message"
       get "farmer/chatrooms/:id/messages/:message_id/attachments/:attachment_id", to: "farmer_support#attachment", as: :farmer_chat_attachment
       # Public section: chat questions and answers a moderator made public.
       get "farmer/comments", to: "farmer_comments#index"

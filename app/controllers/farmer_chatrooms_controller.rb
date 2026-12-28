@@ -62,7 +62,7 @@ class FarmerChatroomsController < ApplicationController
   end
 
   def load_messages
-    messages = @room.messages.with_attached_attachments.includes(:deletion, reply_to: [:deletion, { attachments_attachments: :blob }])
+    messages = @room.messages.with_attached_attachments.includes(:deletion, :edits, reply_to: [:deletion, { attachments_attachments: :blob }])
     if params[:after_id].present?
       @messages = messages.where("id > ?", params[:after_id].to_i).limit(100).to_a
     else
@@ -146,9 +146,7 @@ class FarmerChatroomsController < ApplicationController
     unless chat_moderator?
       return redirect_to farmer_chatroom_path(room), alert: "Message edit karne ka right aapke paas nahi hai."
     end
-    body = params[:body].to_s.strip
-    raise ActiveRecord::RecordInvalid, message if body.blank? || body.length > 5000 || message.deleted?
-    message.update!(body: body)
+    message.edit_body!(params[:body], by_type: "staff", by_name: moderator_name)
     redirect_to farmer_chatroom_path(room), notice: "Message edit kar diya gaya."
   rescue ActiveRecord::RecordInvalid
     redirect_to farmer_chatroom_path(room), alert: "Deleted message ya empty message edit nahi kar sakte."
