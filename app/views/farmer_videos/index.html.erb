@@ -11,7 +11,7 @@
   </div>
 
 
-  <section class="module-card">
+  <section id="farmer-video-publish-form" class="module-card">
     <div class="module-card-header">
       <h2><%= @record.persisted? ? "Edit Video" : "Publish Video" %></h2>
       <% if @record.persisted? %>
@@ -162,7 +162,13 @@
                           <% end %>
                           <div class="fc-actions">
                             <%= link_to "Open moderation", farmer_comments_path(video_id: video.id), class: "list-btn" %>
-                            <% if comment.farmer_chat_message&.farmer_chatroom %><%= link_to "Reply", farmer_chatroom_path(comment.farmer_chat_message.farmer_chatroom), class: "list-btn" %><% end %>
+                            <% if comment.farmer_chat_message&.farmer_chatroom %>
+                              <%= form_with url: reply_farmer_chatroom_path(comment.farmer_chat_message.farmer_chatroom), method: :post, local: true, data: { turbo: false }, class: "farmer-video-inline-reply" do |reply_form| %>
+                                <%= reply_form.hidden_field :reply_to_id, value: comment.farmer_chat_message.id %>
+                                <%= reply_form.text_field :body, required: true, maxlength: 5000, placeholder: "Reply to #{comment.author_name}…" %>
+                                <%= reply_form.submit "Reply", class: "list-btn active" %>
+                              <% end %>
+                            <% end %>
                           </div>
                         </div>
                       <% end %>
@@ -179,6 +185,14 @@
     <% end %>
   </section>
 
+  <dialog id="farmer-video-comments-dialog" class="farmer-video-comments-dialog">
+    <div class="farmer-video-comments-dialog-head">
+      <strong>Video comments</strong>
+      <button type="button" class="list-btn" data-close-comments>Back to videos</button>
+    </div>
+    <div id="farmer-video-comments-dialog-body"></div>
+  </dialog>
+
   <dialog id="farmer-video-dialog" class="farmer-video-dialog">
     <div class="farmer-video-dialog-head">
       <strong id="farmer-video-dialog-title"></strong>
@@ -192,11 +206,20 @@
       document.querySelectorAll(".farmer-comments-toggle").forEach(function (button) {
         button.addEventListener("click", function () {
           var panel = document.getElementById(button.dataset.commentsTarget);
-          if (!panel) return;
-          var open = !panel.hidden;
-          document.querySelectorAll(".farmer-video-comments-row").forEach(function (row) { row.hidden = true; });
-          if (!open) { panel.hidden = false; panel.scrollIntoView({ behavior: "smooth", block: "nearest" }); }
+          var dialog = document.getElementById("farmer-video-comments-dialog");
+          var body = document.getElementById("farmer-video-comments-dialog-body");
+          if (!panel || !dialog || !body) return;
+          var content = panel.querySelector(".farmer-video-comments");
+          if (!content) return;
+          body.replaceChildren(content.cloneNode(true));
+          document.getElementById("farmer-video-publish-form").hidden = true;
+          dialog.showModal();
         });
+      });
+      var commentsDialog = document.getElementById("farmer-video-comments-dialog");
+      function closeComments() { if (commentsDialog && commentsDialog.open) { commentsDialog.close(); document.getElementById("farmer-video-publish-form").hidden = false; } }
+      commentsDialog.addEventListener("click", function (event) {
+        if (event.target === commentsDialog || event.target.hasAttribute("data-close-comments")) closeComments();
       });
       var dialog = document.getElementById("farmer-video-dialog");
       if (!dialog) return;

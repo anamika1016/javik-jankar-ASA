@@ -1,7 +1,7 @@
 <% is_health = @mode == "pest_disease" %>
-<% content_for :title, is_health ? "Pest & Disease Updates" : "Warnings & Events" %>
+<% content_for :title, is_health ? "Pest & Disease" : "Warnings & Events" %>
 <section class="module-page">
-  <div class="module-hero"><div><p class="vrp-eyebrow">Farmer 360</p><h1><%= is_health ? "Pest & Disease Updates" : "Warnings & Events" %></h1><p><%= is_health ? "Crop health advisory web se publish karein; app me matching farmers ko dikhegi." : "State, district, block aur village ke liye warning ya event publish karein." %></p></div></div>
+  <div class="module-hero"><div><p class="vrp-eyebrow">Farmer 360</p><h1><%= is_health ? "Pest & Disease" : "Warnings & Events" %></h1><p><%= is_health ? "Crop health advisory web se publish karein; app me matching farmers ko dikhegi." : "State, district, block aur village ke liye warning ya event publish karein." %></p></div></div>
   <section class="module-card">
     <h2>New post</h2>
     <%= render "shared/farmer_feed_errors", record: @post %>
