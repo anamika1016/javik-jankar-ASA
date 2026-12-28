@@ -11,6 +11,7 @@
   </div>
 
 
+  <% unless params[:video_id].present? %>
   <section id="farmer-video-publish-form" class="module-card">
     <div class="module-card-header">
       <h2><%= @record.persisted? ? "Edit Video" : "Publish Video" %></h2>
@@ -79,11 +80,13 @@
       </div>
     <% end %>
   </section>
+  <% end %>
 
   <section class="module-card">
     <div class="module-card-header">
-      <h2>Published Videos</h2>
+      <h2><%= params[:video_id].present? ? "Video discussion" : "Published Videos" %></h2>
       <span class="record-count"><%= @total_count %> records</span>
+      <% if params[:video_id].present? %><%= link_to "← Back to all videos", farmer_videos_path, class: "list-btn" %><% end %>
     </div>
 
     <% if @records.blank? %>
@@ -134,14 +137,14 @@
                 <td><span class="status-pill <%= video.active? ? "active" : "inactive" %>"><%= video.status %></span></td>
                 <td>
                   <% comment_count = FarmerComment.kept.where(context_type: "video", context_id: video.id).count %>
-                  <button type="button" class="list-btn farmer-comments-toggle" data-comments-target="video-comments-<%= video.id %>">💬 <%= comment_count %> comments</button>
+                  <%= link_to "💬 #{comment_count} comments", farmer_videos_path(video_id: video.id), class: "list-btn" %>
                   <%= render "shared/farmer_feed_actions", item: video, edit_path: edit_farmer_video_path(video),
                           toggle_path: toggle_status_farmer_video_path(video),
                           delete_path: farmer_video_path(video) %>
                 </td>
               </tr>
               <% comments = @video_comments.fetch(video.id, []) %>
-              <tr id="video-comments-<%= video.id %>" class="farmer-video-comments-row" hidden>
+              <tr id="video-comments-<%= video.id %>" class="farmer-video-comments-row" <%= "hidden" unless params[:video_id].to_s == video.id.to_s %>>
                 <td colspan="10">
                   <div class="farmer-video-comments">
                     <div class="farmer-video-discussion-player">
@@ -165,7 +168,7 @@
                               <%= form_with url: reply_farmer_chatroom_path(comment.farmer_chat_message.farmer_chatroom), method: :post, local: true, data: { turbo: false }, class: "farmer-video-inline-reply" do |reply_form| %>
                                 <%= reply_form.hidden_field :reply_to_id, value: comment.farmer_chat_message.id %>
                                 <%= reply_form.text_field :body, required: true, maxlength: 5000, placeholder: "Reply to #{comment.author_name}…" %>
-                                <%= reply_form.submit "Reply", class: "list-btn active" %>
+                            <%= reply_form.submit "Send reply", class: "list-btn active" %>
                               <% end %>
                             <% end %>
                           </div>

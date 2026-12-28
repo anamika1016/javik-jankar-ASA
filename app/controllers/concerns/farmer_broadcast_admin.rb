@@ -83,6 +83,7 @@ module FarmerBroadcastAdmin
 
     scope = broadcast_model.newest_first
     scope = scope.where(state_id: @state_filter == "all" ? nil : @state_filter) if @state_filter.present?
+    scope = scope.where(id: params[:video_id]) if broadcast_model == FarmerVideo && params[:video_id].present?
 
     @total_count = scope.count
     @total_pages = [(@total_count / PER_PAGE.to_f).ceil, 1].max
