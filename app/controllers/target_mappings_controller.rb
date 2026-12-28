@@ -807,12 +807,30 @@ class TargetMappingsController < ApplicationController
     scope = Vrp.without_agreement_signature
     scope = scope.where(status: 55) if Vrp.column_names.include?("status")
     scope = scope.where(is_active: true) if Vrp.column_names.include?("is_active")
-    scope = scope.merge(own_registered_vrps) unless admin_login?
-    scope.order(:name, :id)
+    unless cc_target_manager?
+      scope = scope.merge(own_registered_vrps) unless admin_login?
+      return scope.order(:name, :id)
+    end
+
+    # A CC's target scope is the complete mapped cluster, not only JJ records
+    # registered by the CC personally.
+
+    # Access-control can identify the same role as CC, Cluster Coordinator, or
+    # Cluster Incharge. The mapped JJ rows are name-based, so keep this small
+    # scoped collection in the same shape as the normal ActiveRecord result.
+    labels = jj_mapped_cluster_labels
+    return scope.order(:name, :id) if labels.blank?
+
+    scope.where.not(cluster_incharge: [nil, ""]).select do |vrp|
+      labels.include?(jj_mapped_person_key(vrp.cluster_incharge))
+    end.sort_by { |vrp| [vrp.name.to_s.downcase, vrp.id.to_i] }
   end
 
   def target_vrp_allowed?(target_mapping)
-    return true if target_vrps.where(id: target_mapping.vrp_id).exists?
+    allowed = target_vrps
+    allowed = allowed.any? { |vrp| vrp.id.to_i == target_mapping.vrp_id.to_i } if allowed.is_a?(Array)
+    allowed = allowed.where(id: target_mapping.vrp_id).exists? unless allowed.is_a?(Array)
+    return true if allowed
 
     target_mapping.errors.add(:vrp_id, "is not registered by you")
     false
@@ -854,10 +872,21 @@ class TargetMappingsController < ApplicationController
       current_app_user&.dig("role"), current_app_user&.dig("role_name"),
       current_app_user&.dig("stakeholder_role"), current_app_user&.dig("user_management_role")
     ].compact_blank.join(" ").downcase
-    return [] unless roles.include?("cluster") || roles.match?(/\bcc\b/)
+    return [] unless cc_target_manager?
 
     [current_app_user&.dig("name"), current_app_user&.dig("username")]
       .compact_blank.map { |value| jj_mapped_person_key(value) }.uniq
+  end
+
+  def cc_target_manager?
+    role_values = [
+      current_app_user&.dig("role"), current_app_user&.dig("role_name"),
+      current_app_user&.dig("stakeholder_role"), current_app_user&.dig("user_management_role"),
+      current_app_user&.dig("person_type")
+    ].compact_blank.join(" ").downcase
+
+    role_values.match?(/\bcc\b/) || role_values.include?("cluster coordinator") ||
+      role_values.include?("cluster incharge") || role_values.include?("cluster-incharge")
   end
 
   def jj_mapped_office_keys
