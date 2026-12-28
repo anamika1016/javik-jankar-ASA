@@ -228,6 +228,13 @@ class JjMappedFarmersApi
     Rails.cache.fetch(["asa-jj-mapped-farmers-full", mobile_no, month, year].join(":"),
       expires_in: 2.minutes, skip_nil: true) do
       payload = external_get("/api/farmer", MOBILE_NO: mobile_no, MONTH: month, YEAR: year)
+      # The upstream API has historically accepted month names, while the UI
+      # stores the month number. Retry with the canonical name when a numeric
+      # request returns no rows (this keeps compatibility with both versions).
+      if payload["result"].is_a?(Array) && payload["result"].empty? && month.to_i.between?(1, 12)
+        payload = external_get("/api/farmer", MOBILE_NO: mobile_no,
+          MONTH: Date::MONTHNAMES[month.to_i], YEAR: year)
+      end
       next empty unless payload["result"].is_a?(Array)
 
       rows = payload["result"]

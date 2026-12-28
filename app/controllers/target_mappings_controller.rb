@@ -2304,6 +2304,20 @@ end
       payload = JSON.parse(response.body)
       return { farmers: [], mapped_villages: [], count: 0 } unless (payload["status"] == true || payload["status_code"] == 200) && payload["result"].is_a?(Array)
 
+      # The upstream API expects the month name on some deployments, while
+      # this report's select stores the month number. Retry an empty numeric
+      # response using the canonical month name for compatibility.
+      if payload["result"].empty? && month.to_i.between?(1, 12)
+        uri.query = URI.encode_www_form(MOBILE_NO: mobile_no, MONTH: Date::MONTHNAMES[month.to_i], YEAR: year)
+        response = Net::HTTP.start(uri.hostname, uri.port, use_ssl: true, open_timeout: 5, read_timeout: 12) do |http|
+          http.get(uri.request_uri)
+        end
+        if response.is_a?(Net::HTTPSuccess)
+          retry_payload = JSON.parse(response.body)
+          payload = retry_payload if (retry_payload["status"] == true || retry_payload["status_code"] == 200) && retry_payload["result"].is_a?(Array)
+        end
+      end
+
       raw_results = payload["result"]
 
       mapped_villages = raw_results.filter_map do |row|
