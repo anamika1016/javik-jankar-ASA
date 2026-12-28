@@ -1906,6 +1906,11 @@ end
     return TargetMapping.all if admin_login?
     return TargetMapping.where(vrp_id: current_app_user["id"]) if non_admin_vrp_login?
 
+    if cc_target_manager?
+      mapped_vrp_ids = Array(target_vrps).map(&:id)
+      return TargetMapping.where(vrp_id: mapped_vrp_ids) if mapped_vrp_ids.any?
+    end
+
     own = TargetMapping.where(created_by_type: current_app_user["record_type"], created_by_id: current_app_user["id"])
     own = own.where.not(vrp_id: target_mapping_transfer_recipients.keys)
     own.or(TargetMapping.where(vrp_id: transferred_vrp_ids))
