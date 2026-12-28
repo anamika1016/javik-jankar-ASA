@@ -2296,9 +2296,7 @@ end
       uri = URI("https://asa.ploughmanagro.com/api/farmer")
       uri.query = URI.encode_www_form(MOBILE_NO: mobile_no, MONTH: month, YEAR: year)
 
-      response = Net::HTTP.start(uri.hostname, uri.port, use_ssl: true, open_timeout: 5, read_timeout: 12) do |http|
-        http.get(uri.request_uri)
-      end
+      response = AsaApiClient.get(uri, open_timeout: 5, read_timeout: 12)
       return { farmers: [], mapped_villages: [], count: 0 } unless response.is_a?(Net::HTTPSuccess)
 
       payload = JSON.parse(response.body)
@@ -2309,9 +2307,7 @@ end
       # response using the canonical month name for compatibility.
       if payload["result"].empty? && month.to_i.between?(1, 12)
         uri.query = URI.encode_www_form(MOBILE_NO: mobile_no, MONTH: Date::MONTHNAMES[month.to_i], YEAR: year)
-        response = Net::HTTP.start(uri.hostname, uri.port, use_ssl: true, open_timeout: 5, read_timeout: 12) do |http|
-          http.get(uri.request_uri)
-        end
+        response = AsaApiClient.get(uri, open_timeout: 5, read_timeout: 12)
         if response.is_a?(Net::HTTPSuccess)
           retry_payload = JSON.parse(response.body)
           payload = retry_payload if (retry_payload["status"] == true || retry_payload["status_code"] == 200) && retry_payload["result"].is_a?(Array)

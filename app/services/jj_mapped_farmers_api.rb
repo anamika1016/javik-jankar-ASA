@@ -249,8 +249,7 @@ class JjMappedFarmersApi
   def external_get(path, query = {})
     uri = URI::HTTPS.build(host: EXTERNAL_HOST, path: path)
     uri.query = URI.encode_www_form(query) if query.any?
-    response = Net::HTTP.start(uri.hostname, uri.port, use_ssl: true, open_timeout: 5,
-      read_timeout: 12) { |http| http.get(uri.request_uri) }
+    response = AsaApiClient.get(uri, open_timeout: 5, read_timeout: 12)
     return {} unless response.is_a?(Net::HTTPSuccess)
 
     payload = JSON.parse(response.body)
