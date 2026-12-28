@@ -161,7 +161,6 @@
                             <div class="farmer-video-comment farmer-video-comment-reply"><strong>ASA Support</strong><p><%= reply.body %></p></div>
                           <% end %>
                           <div class="fc-actions">
-                            <%= link_to "Open moderation", farmer_comments_path(video_id: video.id), class: "list-btn" %>
                             <% if comment.farmer_chat_message&.farmer_chatroom %>
                               <%= form_with url: reply_farmer_chatroom_path(comment.farmer_chat_message.farmer_chatroom), method: :post, local: true, data: { turbo: false }, class: "farmer-video-inline-reply" do |reply_form| %>
                                 <%= reply_form.hidden_field :reply_to_id, value: comment.farmer_chat_message.id %>

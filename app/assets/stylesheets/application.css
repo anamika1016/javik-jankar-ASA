@@ -16042,3 +16042,4 @@ html[data-dashboard-switching] .turbo-progress-bar { display: none !important; }
 .farmer-video-comments-dialog .farmer-video-discussion-player { max-height: 380px; aspect-ratio: 16 / 8; }
 .farmer-video-inline-reply { display: flex; gap: 8px; align-items: center; margin-top: 10px; }
 .farmer-video-inline-reply input[type="text"] { flex: 1; min-width: 180px; padding: 9px 12px; border: 1px solid #d5e1e5; border-radius: 8px; }
+.farmer-video-inline-reply .list-btn { flex: 0 0 auto; white-space: nowrap; }

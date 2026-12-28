@@ -211,7 +211,13 @@ class FarmerChatroomsController < ApplicationController
 
     parent_post = FarmerComment.find_by(farmer_chat_message_id: parent_message.id)
     parent_post ||= FarmerComment.publish_chat_message!(parent_message, by: moderator_name)
-    FarmerComment.publish_chat_message!(reply, by: moderator_name) unless FarmerComment.exists?(farmer_chat_message_id: reply.id, visibility: "public")
+    reply_post = FarmerComment.publish_chat_message!(reply, by: moderator_name) unless FarmerComment.exists?(farmer_chat_message_id: reply.id, visibility: "public")
+    # Keep the reply under the exact farmer question selected in the video
+    # thread, rather than guessing the latest question in the room.
+    reply_post ||= FarmerComment.find_by(farmer_chat_message_id: reply.id)
+    reply_post&.update!(parent: parent_post, context_type: parent_post.context_type,
+      context_id: parent_post.context_id, context_title: parent_post.context_title,
+      thread_farmer_app_login_id: parent_post.thread_farmer_app_login_id)
   rescue ArgumentError, ActiveRecord::RecordInvalid => error
     Rails.logger.warn("Farmer app reply sync skipped: #{error.message}")
   end
