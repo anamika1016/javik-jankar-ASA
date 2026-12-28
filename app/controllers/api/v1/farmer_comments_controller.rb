@@ -83,9 +83,17 @@ module Api
         send_file_inline(post.photos.find(params[:photo_id]))
       end
 
+      # Fetch one comment after an edit/delete action or when opening a thread.
+      def show
+        comment = FarmerComment.kept.visible_to_farmer(@login.id).find(params[:id])
+        replies = public_posts.where(parent_id: comment.id).order(:id)
+        render json: { success: true, comment: payload(comment, replies) }
+      end
+
       # A farmer can remove only their own comments. Deleting the linked chat
       # message also removes its voice/photo attachments and public post.
       def destroy
+        verify_video_context! if params[:video_id].present?
         message = own_comment_message(params[:id])
         delete_message!(message)
         render json: { success: true, message: "Comment delete kar diya gaya.", id: message.id }
@@ -99,6 +107,7 @@ module Api
 
       def update
         comment = FarmerComment.kept.where(farmer_app_login_id: @login.id, author_type: "farmer").find(params[:id])
+        verify_video_context!(comment) if params[:video_id].present?
         body = params[:body].to_s.strip
         return render json: { success: false, message: "Comment खाली नहीं हो सकता." }, status: :unprocessable_entity if body.blank?
 
@@ -108,6 +117,13 @@ module Api
       end
 
       private
+
+      def verify_video_context!(comment = nil)
+        video = FarmerVideo.find(params[:video_id])
+        comment ||= FarmerComment.kept.where(farmer_app_login_id: @login.id).find_by(id: params[:id]) ||
+          FarmerComment.kept.where(farmer_app_login_id: @login.id).find_by!(farmer_chat_message_id: params[:id])
+        raise ActiveRecord::RecordNotFound unless comment.context_type == "video" && comment.context_id == video.id
+      end
 
       def load_farmer
         @login = authenticate_farmer!

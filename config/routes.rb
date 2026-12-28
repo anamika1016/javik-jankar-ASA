@@ -134,8 +134,16 @@ Rails.application.routes.draw do
       delete "farmer/comments", to: "farmer_comments#destroy_all"
       delete "farmer/comments/:id", to: "farmer_comments#destroy"
       patch "farmer/comments/:id", to: "farmer_comments#update"
+      put "farmer/comments/:id", to: "farmer_comments#update"
+      get "farmer/comments/:id", to: "farmer_comments#show"
       get "farmer/comments/:id/voice", to: "farmer_comments#voice", as: :farmer_comment_voice
       get "farmer/comments/:id/photos/:photo_id", to: "farmer_comments#photo", as: :farmer_comment_photo
+      # Video-wise comment API aliases for the farmer app.
+      get "farmer/videos/:video_id/comments", to: "farmer_comments#index"
+      post "farmer/videos/:video_id/comments", to: "farmer_comments#create"
+      patch "farmer/videos/:video_id/comments/:id", to: "farmer_comments#update"
+      put "farmer/videos/:video_id/comments/:id", to: "farmer_comments#update"
+      delete "farmer/videos/:video_id/comments/:id", to: "farmer_comments#destroy"
       # Bank account verification through Zoop (farmer or staff token).
       post "farmer/bank/verify", to: "bank_verifications#create"
       post "bank/verify", to: "bank_verifications#create"
