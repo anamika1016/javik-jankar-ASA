@@ -29,13 +29,13 @@ class FarmerVillagePostsController < ApplicationController
   end
 
   def create
+    @mode = params[:mode].presence || "all"
     @post = FarmerVillagePost.new(post_params)
     @post.image_url = store_image(params.dig(:farmer_village_post, :image)) || @post.image_url
     @post.status = "published"
     if @post.save
       redirect_to posts_index_path, notice: "Village agriculture post publish ho gaya."
     else
-      @mode = params[:mode].presence || "all"
       @posts = FarmerVillagePost.newest.limit(100)
       @location_values = @post.attributes
       @location_choices = FarmerLocations.options(@location_values)

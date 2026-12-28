@@ -1,5 +1,5 @@
 class FarmerVillagePost < ApplicationRecord
-  TYPES = %w[warning event update solution].freeze
+  TYPES = %w[warning event update solution news].freeze
   CONTENT_TYPES = %w[warning event update news].freeze
   CATEGORIES = %w[agriculture pest disease prevention treatment].freeze
   TARGET_LEVELS = %w[block village].freeze

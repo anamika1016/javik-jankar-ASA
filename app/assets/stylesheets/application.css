@@ -16040,7 +16040,7 @@ html[data-dashboard-switching] .turbo-progress-bar { display: none !important; }
 .farmer-video-comments-dialog-head { display: flex; justify-content: space-between; align-items: center; padding: 14px 18px; border-bottom: 1px solid #e6edef; background: #fff; }
 .farmer-video-comments-dialog .farmer-video-comments { max-width: none; margin: 0; border: 0; border-radius: 0; box-shadow: none; max-height: calc(100vh - 120px); overflow-y: auto; }
 .farmer-video-comments-dialog .farmer-video-discussion-player { max-height: 380px; aspect-ratio: 16 / 8; }
-.farmer-video-inline-reply { display: flex; gap: 8px; align-items: center; margin-top: 10px; }
-.farmer-video-inline-reply input[type="text"] { flex: 1; min-width: 180px; padding: 9px 12px; border: 1px solid #d5e1e5; border-radius: 8px; }
-.farmer-video-inline-reply .list-btn { flex: 0 0 auto; white-space: nowrap; }
+.farmer-video-inline-reply { display: grid !important; grid-template-columns: minmax(0, 1fr) 120px; gap: 8px; align-items: center; width: 100%; margin-top: 10px; }
+.farmer-video-inline-reply input[type="text"] { width: 100%; min-width: 0; padding: 9px 12px; border: 1px solid #d5e1e5; border-radius: 8px; }
+.farmer-video-inline-reply .list-btn { display: inline-block !important; width: 120px; min-width: 120px; white-space: nowrap; background: #347b2d; color: #fff; border-color: #347b2d; text-align: center; }
 .farmer-video-comments-row:not([hidden]) .farmer-video-discussion-player { max-width: 720px; margin: 0 auto; aspect-ratio: 16 / 8; }
