@@ -97,6 +97,19 @@ class FarmerRegisterLookup
       return Result.new(error: payload["message"].presence || "Farmer Not Found")
     end
 
+    # Newer register responses wrap the farmer inside farmer_family and put
+    # the actual farmer rows in farmers_attributes. Flatten that response at
+    # the boundary so all callers receive the same farmer payload.
+    if farmer.is_a?(Hash) && farmer["farmer_family"].is_a?(Hash)
+      family = farmer["farmer_family"]
+      farmers = family["farmers_attributes"]
+      farmer_row = farmers.first if farmers.is_a?(Array)
+      farmer_row ||= farmers if farmers.is_a?(Hash)
+      if farmer_row.is_a?(Hash)
+        farmer = farmer.merge(family.except("farmers_attributes"), farmer_row)
+      end
+    end
+
     # The register has used more than one name for this field across its API
     # versions. Farmer login expects the canonical mobile_no key, so normalize
     # the response once at the boundary instead of making every caller handle
