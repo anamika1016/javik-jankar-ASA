@@ -13,11 +13,13 @@ class SessionsController < ApplicationController
     user = find_app_user
 
     if user
-      external_verification = ExternalMobileLoginVerifier.call(app_user_mobile(user)) if external_login_verification_enabled?
-      unless external_verification&.verified?
-        redirect_to login_path, alert: external_verification&.error || "Mobile verification failed."
-        return
-      end
+      # Temporarily disabled until the external software exposes its
+      # /api/verify-mobile endpoint. Restore this check when that API is ready.
+      # external_verification = ExternalMobileLoginVerifier.call(app_user_mobile(user)) if external_login_verification_enabled?
+      # unless external_verification&.verified?
+      #   redirect_to login_path, alert: external_verification&.error || "Mobile verification failed."
+      #   return
+      # end
 
       if vrp_agreement_required?(user)
         reset_session
