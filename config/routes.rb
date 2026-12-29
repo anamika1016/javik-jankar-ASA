@@ -9,6 +9,7 @@ Rails.application.routes.draw do
   delete "sell-crop-requests/:id", to: "farmer_procurement_requests#destroy", defaults: { kind: "crop_sale" }
   resources :training_edit_approvals, only: %i[index show update]
   get "farmer360", to: "farmer360#index", as: :farmer360
+  get "farmer-weather", to: "farmer_weather#index", as: :farmer_weather
   resources :farmer_village_posts, path: "farmer-village-posts", except: :show
   get "farmer-pest-disease", to: "farmer_village_posts#pest_disease", as: :farmer_pest_disease
   resources :farmer_faqs, path: "farmer-faqs", only: [:index, :create, :edit, :update, :destroy] do
@@ -105,6 +106,7 @@ Rails.application.routes.draw do
       post "farmer/login/otp/resend", to: "farmer_sessions#resend_otp"
       post "farmer/login/otp/verify", to: "farmer_sessions#verify_otp"
       get "farmer/me", to: "farmer_sessions#profile"
+      get "farmer/weather", to: "farmer_weather#show"
       post "farmer/news/:news_id/views", to: "farmer_news_views#create"
       get "farmer/news", to: "farmer_feed#news"
       get "farmer/videos", to: "farmer_feed#videos"

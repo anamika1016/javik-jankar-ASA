@@ -425,6 +425,7 @@ module ApplicationHelper
         ["News Views", :route, :farmer_news_views_path],
         ["Farmer FAQ", :route, :farmer_faqs_path],
         ["Farmer Chatroom", :route, :farmer_chatrooms_path],
+        ["Farmer Weather", :route, :farmer_weather_path],
         ["Pest & Disease Updates", :route, :farmer_pest_disease_path]
       ]
     },

@@ -1,0 +1,47 @@
+<% content_for :title, "Farmer Weather" %>
+<section class="module-page farmer-login-page">
+  <div class="module-page-header"><div><p class="vrp-eyebrow">Farmer 360</p><h1>District Weather</h1><p>See the latest weather condition for a farmer's state and district.</p></div></div>
+  <section class="module-card">
+    <%= form_with url: farmer_weather_path, method: :get, local: true, class: "farmer-filter-form" do %>
+      <label class="farmer-field">State
+        <select name="state" onchange="this.form.submit()" required>
+          <option value="">Select state</option>
+          <% @states.each do |state| %><option value="<%= state %>" <%= "selected" if state.casecmp?(@state) %>><%= state %></option><% end %>
+        </select>
+      </label>
+      <label class="farmer-field">District
+        <select name="district" required <%= "disabled" if @state.blank? %>>
+          <option value="">Select district</option>
+          <% @districts.each do |district| %><option value="<%= district %>" <%= "selected" if district.casecmp?(@district) %>><%= district %></option><% end %>
+        </select>
+      </label>
+      <% blocks = @locations.filter_map { |d| d["block_name"].presence if @district.blank? || d["district_name"].to_s.casecmp?(@district) }.uniq.sort %>
+      <label class="farmer-field">Block<select name="block"><option value="">All blocks</option><% blocks.each do |v| %><option <%= "selected" if v.casecmp?(@block) %>><%= v %></option><% end %></select></label>
+      <% grams = @locations.filter_map { |d| d["gram_name"].presence if (@block.blank? || d["block_name"].to_s.casecmp?(@block)) }.uniq.sort %>
+      <label class="farmer-field">Gram Panchayat<select name="gram"><option value="">All gram panchayats</option><% grams.each do |v| %><option <%= "selected" if v.casecmp?(@gram) %>><%= v %></option><% end %></select></label>
+      <% villages = @locations.filter_map { |d| d["village_name"].presence if (@district.blank? || d["district_name"].to_s.casecmp?(@district)) && (@block.blank? || d["block_name"].to_s.casecmp?(@block)) && (@gram.blank? || d["gram_name"].to_s.casecmp?(@gram)) }.uniq.sort %>
+      <label class="farmer-field">Village<select name="village"><option value="">All villages</option><% villages.each do |v| %><option <%= "selected" if v.casecmp?(@village) %>><%= v %></option><% end %></select></label>
+      <button class="list-btn active" type="submit">Get weather</button>
+    <% end %>
+  </section>
+  <% if @error.present? %><section class="module-card"><p><%= @error %></p></section><% end %>
+  <% @weather_rows.group_by { |row| row[:state] }.each do |state, rows| %>
+    <section class="module-card">
+      <div class="module-card-header"><h2><%= state %></h2><span class="record-count"><%= rows.size %> blocks</span></div>
+      <div class="table-shell"><table class="module-table compact-table">
+        <thead><tr><th>District</th><th>Block</th><th>Temperature</th><th>Feels like</th><th>Humidity</th><th>Wind</th><th>Rain</th></tr></thead>
+        <tbody><% rows.each do |row| %><% current = row[:weather][:current] %>
+          <tr><td><%= row[:district] %></td><td><%= row[:block].presence || "All blocks" %></td><td><strong><%= current["temperature_2m"] %>°C</strong></td><td><%= current["apparent_temperature"] %>°C</td><td><%= current["relative_humidity_2m"] %>%</td><td><%= current["wind_speed_10m"] %> km/h</td><td><%= current["precipitation"] %> mm</td></tr>
+        <% end %></tbody>
+      </table></div>
+    </section>
+  <% end %>
+  <% if @weather %>
+    <% current = @weather[:current] %>
+    <section class="module-card"><h2><%= @weather.dig(:location, :district) %>, <%= @weather.dig(:location, :state) %></h2>
+      <p><strong><%= current["temperature_2m"] %>°C</strong> · Feels like <%= current["apparent_temperature"] %>°C</p>
+      <p>Humidity: <%= current["relative_humidity_2m"] %>% · Wind: <%= current["wind_speed_10m"] %> km/h · Rain: <%= current["precipitation"] %> mm</p>
+      <small>Updated <%= @weather[:fetched_at] %></small>
+    </section>
+  <% end %>
+</section>
