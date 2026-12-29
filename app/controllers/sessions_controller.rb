@@ -13,6 +13,12 @@ class SessionsController < ApplicationController
     user = find_app_user
 
     if user
+      external_verification = ExternalMobileLoginVerifier.call(app_user_mobile(user)) if external_login_verification_enabled?
+      unless external_verification&.verified?
+        redirect_to login_path, alert: external_verification&.error || "Mobile verification failed."
+        return
+      end
+
       if vrp_agreement_required?(user)
         reset_session
         session[:pending_vrp_agreement_id] = user.id
@@ -151,6 +157,20 @@ class SessionsController < ApplicationController
   end
 
   private
+
+  def external_login_verification_enabled?
+    ENV["EXTERNAL_LOGIN_VERIFICATION_URL"].to_s.strip.present?
+  end
+
+  def app_user_mobile(user)
+    return user.mobile_no if user.respond_to?(:mobile_no)
+
+    data = user.respond_to?(:data) ? user.data : {}
+    data = JSON.parse(data) if data.is_a?(String)
+    data["mobile_no"] || data[:mobile_no] || data["mobile_number"] || data[:mobile_number]
+  rescue JSON::ParserError
+    nil
+  end
 
   def pending_vrp_agreement
     return unless "Vrp".safe_constantize&.table_exists?
