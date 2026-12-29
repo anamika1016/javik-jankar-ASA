@@ -5,7 +5,7 @@ class FarmerWeatherService
   GEOCODING_URL = "https://geocoding-api.open-meteo.com/v1/search"
   WEATHER_URL = "https://api.open-meteo.com/v1/forecast"
 
-  def self.for_location(district:, state: nil, block: nil, gram: nil, village: nil)
+  def self.for_location(district:, state: nil, block: nil, gram: nil, village: nil, latitude: nil, longitude: nil)
     district = district.to_s.strip
     block = block.to_s.strip
     gram = gram.to_s.strip
@@ -13,8 +13,12 @@ class FarmerWeatherService
     state = state.to_s.strip
     raise ArgumentError, "District is required" if district.blank?
 
-    location = Rails.cache.fetch("farmer-weather-location/#{state.downcase}/#{district.downcase}", expires_in: 7.days) do
-      get_json(GEOCODING_URL, name: [village, gram, block, district, state].compact_blank.join(", "), count: 1, language: "en", format: "json")["results"]&.first
+    location = if latitude.present? && longitude.present?
+      { "name" => village.presence || district, "latitude" => latitude.to_f, "longitude" => longitude.to_f, "admin1" => state }
+    else
+      Rails.cache.fetch("farmer-weather-location/#{state.downcase}/#{district.downcase}", expires_in: 7.days) do
+        get_json(GEOCODING_URL, name: [village, gram, block, district, state].compact_blank.join(", "), count: 1, language: "en", format: "json")["results"]&.first
+      end
     end
     raise StandardError, "Weather location not found" unless location
 

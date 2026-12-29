@@ -100,7 +100,8 @@ module Api
         FarmerWeatherService.for_location(
           state: login.state_name, district: login.district_name,
           block: login.block_name, gram: login.gram_panchayat_name,
-          village: login.village_name
+          village: login.village_name, latitude: login.last_login_latitude,
+          longitude: login.last_login_longitude
         )
       rescue StandardError => error
         Rails.logger.warn("Farmer weather unavailable: #{error.message}")
