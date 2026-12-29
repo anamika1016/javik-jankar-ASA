@@ -97,6 +97,16 @@ class FarmerRegisterLookup
       return Result.new(error: payload["message"].presence || "Farmer Not Found")
     end
 
+    # The register has used more than one name for this field across its API
+    # versions. Farmer login expects the canonical mobile_no key, so normalize
+    # the response once at the boundary instead of making every caller handle
+    # the different response shapes.
+    if farmer.is_a?(Hash) && farmer["mobile_no"].blank?
+      registered_mobile = farmer["mobile"].presence || farmer["mobile_number"].presence ||
+        farmer["phone"].presence || farmer["phone_number"].presence
+      farmer = farmer.merge("mobile_no" => registered_mobile) if registered_mobile.present?
+    end
+
     Result.new(farmer: farmer)
   rescue AsaApiClient::AuthenticationError => error
     Rails.logger.warn("Farmer register authentication failed (#{error.class})")
