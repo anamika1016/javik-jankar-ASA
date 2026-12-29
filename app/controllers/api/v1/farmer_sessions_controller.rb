@@ -68,7 +68,8 @@ module Api
           success: true,
           message: "Logged in successfully.",
           token: FarmerApiToken.encode(login),
-          farmer: farmer_payload(farmer, login)
+          farmer: farmer_payload(farmer, login),
+          weather: weather_payload(login)
         }, status: :ok
       end
 
@@ -83,7 +84,8 @@ module Api
         render json: {
           success: true,
           farmer: farmer_payload(lookup.farmer, login),
-          detail: lookup.farmer
+          detail: lookup.farmer,
+          weather: weather_payload(login)
         }, status: :ok
       end
 
@@ -92,6 +94,18 @@ module Api
       end
 
       private
+
+      def weather_payload(login)
+        return nil if login.district_name.blank?
+        FarmerWeatherService.for_location(
+          state: login.state_name, district: login.district_name,
+          block: login.block_name, gram: login.gram_panchayat_name,
+          village: login.village_name
+        )
+      rescue StandardError => error
+        Rails.logger.warn("Farmer weather unavailable: #{error.message}")
+        nil
+      end
 
       # Shared by send and resend: find the farmer, check the number is usable
       # and not locked out, then text a fresh code.
