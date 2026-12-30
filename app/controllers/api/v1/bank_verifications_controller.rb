@@ -7,6 +7,7 @@ module Api
     class BankVerificationsController < ActionController::API
       # Zoop bills every call, so one signed-in person gets this many a day.
       DAILY_LIMIT = 10
+      PAGE_SIZE = 100
       IFSC_FORMAT = /\A[A-Z]{4}0[A-Z0-9]{6}\z/
       CONSENT_VALUES = %w[y yes true 1 on].freeze
 
@@ -55,7 +56,11 @@ module Api
         return render(json: { success: true, latest: nil, verifications: [] }) unless BankVerification.ready?
 
         scope = if @farmer_login
-          BankVerification.where(farmer_app_login_id: @farmer_login.id)
+          # The farmer's own checks, and checks a Jeevika Jankar ran for this
+          # farmer (matched by the farmer's mobile).
+          own = BankVerification.where(farmer_app_login_id: @farmer_login.id)
+          mobile = @farmer_login.mobile_no.to_s.strip
+          mobile.present? ? own.or(BankVerification.where(mobile_no: mobile)) : own
         else
           BankVerification.where(verified_by_type: @api_user.class.name, verified_by_id: @api_user.id.to_s)
         end
@@ -63,9 +68,14 @@ module Api
         mobile = param_value(:mobile_no, :mobile)
         scope = scope.where(asa360_id: farmer_id) if farmer_id.present?
         scope = scope.where(mobile_no: mobile) if mobile.present?
-        records = scope.newest_first.limit(50).to_a
+        total = scope.count
+        latest = scope.newest_first.first
+        scope = scope.where("bank_verifications.id < ?", params[:before_id].to_i) if params[:before_id].present?
+        records = scope.newest_first.limit(PAGE_SIZE).to_a
 
-        render json: { success: true, latest: records.first && report(records.first), verifications: records.map { |record| report(record) } }
+        render json: { success: true, total: total, latest: latest && report(latest),
+          verifications: records.map { |record| report(record) },
+          next_before_id: records.size == PAGE_SIZE ? records.last.id : nil }
       end
 
       private

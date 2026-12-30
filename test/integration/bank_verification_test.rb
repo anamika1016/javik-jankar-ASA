@@ -183,4 +183,21 @@ class BankVerificationTest < ActionDispatch::IntegrationTest
     get "/api/v1/farmer/bank/verifications"
     assert_response :unauthorized
   end
+
+  test "the report includes checks a Jeevika Jankar ran for this farmer and pages through all of them" do
+    BankVerification.create!(mobile_no: "9876543210", farmer_name: "Farmer One", account_number: "111111111111", ifsc: "SBIN0000001",
+      verified: true, verified_by_type: "Vrp", verified_by_name: "JJ")
+    101.times { |n| BankVerification.create!(farmer_app_login_id: @farmer.id, account_number: "2222222#{n.to_s.rjust(5, '0')}", ifsc: "SBIN0000002", verified: false) }
+
+    get "/api/v1/farmer/bank/verifications", headers: @headers
+    json = JSON.parse(response.body)
+    assert_equal 102, json["total"]
+    assert_equal 100, json["verifications"].size
+    assert json["next_before_id"].present?
+
+    get "/api/v1/farmer/bank/verifications", params: { before_id: json["next_before_id"] }, headers: @headers
+    rest = JSON.parse(response.body)["verifications"]
+    assert_equal 2, rest.size
+    assert_includes rest.map { |r| r["account_number"] }, "111111111111", "the Jeevika Jankar's check for this farmer is included"
+  end
 end
