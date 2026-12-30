@@ -46,7 +46,39 @@ module Api
         end
       end
 
+      # The saved bank verifications, newest first, so the app can show the
+      # report again after the verify screen is closed. A farmer gets their
+      # own; a Jeevika Jankar / staff login gets the ones they verified,
+      # optionally for one farmer (farmer_unique_id or mobile_no).
+      def index
+        return unless authenticate!
+        return render(json: { success: true, latest: nil, verifications: [] }) unless BankVerification.ready?
+
+        scope = if @farmer_login
+          BankVerification.where(farmer_app_login_id: @farmer_login.id)
+        else
+          BankVerification.where(verified_by_type: @api_user.class.name, verified_by_id: @api_user.id.to_s)
+        end
+        farmer_id = param_value(:farmer_unique_id, :asa360_id)
+        mobile = param_value(:mobile_no, :mobile)
+        scope = scope.where(asa360_id: farmer_id) if farmer_id.present?
+        scope = scope.where(mobile_no: mobile) if mobile.present?
+        records = scope.newest_first.limit(50).to_a
+
+        render json: { success: true, latest: records.first && report(records.first), verifications: records.map { |record| report(record) } }
+      end
+
       private
+
+      def report(record)
+        {
+          verification_id: record.id, verified: record.verified, status: record.status_label,
+          verification_status: record.verification_status, account_holder_name: record.account_holder_name,
+          bank_name: record.bank_name, account_number: record.account_number, ifsc: record.ifsc,
+          relation: record.relation, asa360_id: record.asa360_id, bank_ref_no: record.bank_ref_no,
+          message: record.message, verified_at: record.created_at
+        }
+      end
 
       # The person calling, as a rate-limit key; nil after rendering 401.
       def authenticate!

@@ -164,4 +164,23 @@ class BankVerificationTest < ActionDispatch::IntegrationTest
     get export_bank_verifications_path
     assert_response :ok
   end
+
+  test "the app can read the farmer's saved bank verification report again" do
+    zoop = { success: true, result: { beneficiary_name: "RAM KUMAR", verification_status: "VERIFIED", bank_ref_no: "065123" } }
+    with_zoop(status: 200, body: zoop) do
+      post "/api/v1/farmer/bank/verify", params: @body.merge(bank_name: "State Bank of India", relation: "Self", farmer_unique_id: "MPU-1").to_json, headers: @headers
+    end
+    other = FarmerAppLogin.create!(full_name: "Other", state_id: "1")
+    BankVerification.create!(farmer_app_login_id: other.id, account_number: "999999999999", ifsc: "SBIN0000001", verified: true)
+
+    get "/api/v1/farmer/bank/verifications", headers: @headers
+    assert_response :ok
+    json = JSON.parse(response.body)
+    assert_equal 1, json["verifications"].size, "only this farmer's own verifications"
+    assert_equal [true, "RAM KUMAR", "State Bank of India", "123456789012", "SBIN0001234", "Self", "MPU-1"],
+      json["latest"].values_at("verified", "account_holder_name", "bank_name", "account_number", "ifsc", "relation", "asa360_id")
+
+    get "/api/v1/farmer/bank/verifications"
+    assert_response :unauthorized
+  end
 end

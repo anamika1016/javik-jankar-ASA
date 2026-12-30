@@ -148,6 +148,8 @@ Rails.application.routes.draw do
       delete "farmer/videos/:video_id/comments/:id", to: "farmer_comments#destroy"
       # Bank account verification through Zoop (farmer or staff token).
       post "farmer/bank/verify", to: "bank_verifications#create"
+      get "farmer/bank/verifications", to: "bank_verifications#index"
+      get "bank/verifications", to: "bank_verifications#index"
       post "bank/verify", to: "bank_verifications#create"
       # Push registration for the farmer app.
       post "farmer/devices", to: "farmer_devices#create"
