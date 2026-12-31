@@ -86,6 +86,9 @@ class ModulesController < ApplicationController
   # Which saved list a bill's daily worksheet lines are read from, first match wins.
   BILL_PROCESS_DEADLINE_SLUG = "bill-process-deadline".freeze
   BILL_PROCESS_DEADLINE_SETTING = "bill_process_deadline_day".freeze
+  # Months opened for new bills beyond the current one, for now (YYYY-MM).
+  # Empty this list to go back to the current month only.
+  TEMPORARY_EXTRA_BILL_MONTHS = %w[2026-10 2026-11].freeze
   # A month's bill can be made until this day of the next month unless the
   # Bill Process Deadline master says otherwise.
   DEFAULT_BILL_PROCESS_DEADLINE_DAY = 3
@@ -11086,7 +11089,9 @@ class ModulesController < ApplicationController
     @jeevika_jankar_month_options = month_master_month_options(month_master_rows)
     # A new bill is made only for the month that is open now (see
     # jeevika_bill_open_month). A saved bill being edited keeps the full list.
-    @jeevika_jankar_month_options = [Date::MONTHNAMES[jeevika_bill_open_month.month]] if @record.blank?
+    # Plus any extra months an admin has opened for now on the Bill Process
+    # Deadline page.
+    @jeevika_jankar_month_options = jeevika_bill_allowed_months.map { |month| Date::MONTHNAMES[month.month] }.uniq if @record.blank?
     @jeevika_jankar_financial_year_options = month_master_financial_year_options(month_master_rows)
     @jeevika_jankar_invoice_no = @record&.data&.[]("invoice_no").presence || generated_jeevika_jankar_invoice_no
     @jeevika_jankar_invoice_date = @record&.data&.[]("invoice_date").presence || Date.current.to_s
@@ -16033,12 +16038,25 @@ class ModulesController < ApplicationController
   end
   helper_method :jeevika_bill_open_month
 
+  # Extra months (first day of each) opened for now, so their bills can be
+  # made after their deadline.
+  def bill_process_extra_months
+    @bill_process_extra_months ||= TEMPORARY_EXTRA_BILL_MONTHS.filter_map { |value| Date.strptime("#{value}-01", "%Y-%m-%d") rescue nil }.uniq.sort
+  end
+  helper_method :bill_process_extra_months
+
+  # The months a new bill can be made for: the open month and the extras.
+  def jeevika_bill_allowed_months
+    ([jeevika_bill_open_month] + bill_process_extra_months).uniq.sort
+  end
+
   def jeevika_bill_deadline_error_messages(data)
     deadline = jeevika_bill_deadline_date(data["bill_month"], data["financial_year"])
     return [] if deadline.nil?
 
     open_month = jeevika_bill_open_month
     bill_month = deadline.prev_month.beginning_of_month
+    return [] if bill_process_extra_months.include?(bill_month)
     if bill_month > open_month && !jeevika_bill_previously_made?(data)
       return ["Abhi #{bill_month.strftime("%B %Y")} ka bill nahi ban sakta. Abhi #{open_month.strftime("%B %Y")} ka bill banayein."]
     end

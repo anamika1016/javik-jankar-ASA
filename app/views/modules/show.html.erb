@@ -1003,7 +1003,7 @@
       data-existing-bills="<%= json_escape(@jeevika_jankar_existing_bills.to_json) %>"
       data-achievement-keys="<%= json_escape((@jeevika_jankar_achievement_keys || []).to_json) %>"
       data-achievement-keys-loaded="<%= @jeevika_jankar_achievement_keys_loaded ? "true" : "false" %>"
-      <% if @record.blank? %>data-bill-deadline-day="<%= bill_process_deadline_day %>" data-bill-today="<%= Date.current.iso8601 %>" data-bill-rebill-months="<%= json_escape(jeevika_bill_rebill_months.to_json) %>"<% end %>>
+      <% if @record.blank? %>data-bill-deadline-day="<%= bill_process_deadline_day %>" data-bill-today="<%= Date.current.iso8601 %>" data-bill-rebill-months="<%= json_escape((jeevika_bill_rebill_months + bill_process_extra_months.map { |month| "#{Date::MONTHNAMES[month.month].downcase}|" }).to_json) %>"<% end %>>
       <%= form_with url: form_url, method: form_method, html: { class: "module-entry-form" } do %>
         <div class="module-form-grid user-registration-grid">
           <label>

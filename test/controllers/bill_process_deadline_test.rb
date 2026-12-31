@@ -77,4 +77,11 @@ class BillProcessDeadlineTest < ActiveSupport::TestCase
       errors_on(Date.new(2026, 12, 28), january)
     assert_empty errors_on(Date.new(2027, 1, 10), january)
   end
+
+  test "the months opened for now can be billed after their deadline" do
+    assert_empty errors_on(Date.new(2026, 12, 31), december.merge("bill_month" => "November"))
+    assert_empty errors_on(Date.new(2026, 12, 31), december.merge("bill_month" => "October"))
+    refute_empty errors_on(Date.new(2026, 12, 31), december.merge("bill_month" => "September"))
+  end
+
 end
