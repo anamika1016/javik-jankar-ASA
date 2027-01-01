@@ -15116,6 +15116,14 @@ html[data-dashboard-switching] .turbo-progress-bar { display: none !important; }
   color: var(--fc-red-text);
 }
 
+.fc-action-menu { position: relative; }
+.fc-action-menu summary { cursor: pointer; list-style: none; padding: 2px 9px; border: 1px solid var(--vrp-line); border-radius: 8px; font-size: 18px; line-height: 1; }
+.fc-action-menu summary::-webkit-details-marker { display: none; }
+.fc-action-menu-items { position: absolute; right: 0; z-index: 5; min-width: 170px; padding: 8px; background: var(--vrp-panel); border: 1px solid var(--vrp-line); border-radius: 10px; box-shadow: 0 10px 24px rgba(0,0,0,.12); }
+.fc-action-menu-items .fc-btn { width: 100%; text-align: left; margin: 2px 0; }
+.fc-edit-form summary { cursor: pointer; padding: 7px 8px; }
+.fc-edit-form textarea { width: 100%; min-width: 220px; margin: 5px 0; }
+
 .fc-body {
   margin: 6px 0 0;
   color: var(--vrp-text);

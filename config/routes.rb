@@ -30,7 +30,7 @@ Rails.application.routes.draw do
   end
   get "farmer-app-logins", to: "farmer_app_logins#index", as: :farmer_app_logins
   get "farmer-app-logins/export", to: "farmer_app_logins#export", as: :export_farmer_app_logins
-  resources :farmer_comments, path: "public-posts", only: [:index, :destroy] do
+  resources :farmer_comments, path: "public-posts", only: [:index, :destroy, :update] do
     member do
       patch :unpublish
       post :publish
@@ -38,6 +38,7 @@ Rails.application.routes.draw do
       get "photos/:photo_id", action: :photo, as: :photo
     end
     post :unblock, on: :collection
+    post :block, on: :collection
     post :publish_all, on: :collection
   end
   get "farmer-locations", to: "farmer_locations#index", as: :farmer_locations

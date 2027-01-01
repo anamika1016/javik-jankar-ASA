@@ -24,11 +24,25 @@
       </div>
     <% end %>
     <div class="fc-actions">
-      <% if comment.visibility == "private" %>
-        <%= button_to "🌐 Make public", publish_farmer_comment_path(comment), method: :post, params: { return_q: search }, class: "fc-btn fc-btn-primary", form_class: "fc-inline" %>
-      <% else %>
-        <%= button_to "🔒 Make private", unpublish_farmer_comment_path(comment), method: :patch, params: { return_q: search }, class: "fc-btn fc-btn-ghost", form_class: "fc-inline" %>
-      <% end %>
+      <details class="fc-action-menu">
+        <summary aria-label="Comment actions">⋮</summary>
+        <div class="fc-action-menu-items">
+          <details class="fc-edit-form"><summary>✏️ Edit</summary>
+            <%= form_with url: farmer_comment_path(comment), method: :patch, local: true do |form| %>
+              <%= form.text_area :body, value: comment.body, rows: 3, maxlength: 5000, required: true %>
+              <%= form.submit "Save" %>
+            <% end %>
+          </details>
+          <% unless staff %>
+            <%= button_to "⛔ Block farmer", block_farmer_comments_path, params: { farmer_app_login_id: comment.farmer_app_login_id }, class: "fc-btn fc-btn-danger", form_class: "fc-inline", form: { onsubmit: "return confirm('Is farmer ko comments se block karein?')" } %>
+          <% end %>
+          <% if comment.visibility == "private" %>
+            <%= button_to "🌐 Make public", publish_farmer_comment_path(comment), method: :post, params: { return_q: search }, class: "fc-btn fc-btn-primary", form_class: "fc-inline" %>
+          <% else %>
+            <%= button_to "🔒 Make private", unpublish_farmer_comment_path(comment), method: :patch, params: { return_q: search }, class: "fc-btn fc-btn-ghost", form_class: "fc-inline" %>
+          <% end %>
+        </div>
+      </details>
       <%= button_to "🗑 Delete", farmer_comment_path(comment), method: :delete, params: { return_q: search }, class: "fc-btn fc-btn-danger", form_class: "fc-inline", form: { onsubmit: "return confirm('Ye post hata dein?')" } %>
       <% if room && !reply %><%= link_to "💬 Open chat", farmer_chatroom_path(room), class: "fc-btn fc-btn-ghost" %><% end %>
     </div>

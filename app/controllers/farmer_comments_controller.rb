@@ -8,7 +8,7 @@ class FarmerCommentsController < ApplicationController
   ACCESS_KEY = FarmerChatroomsController::MODERATOR_KEY
 
   before_action :authorize_moderator
-  before_action :load_comment, only: %i[publish unpublish destroy voice photo]
+  before_action :load_comment, only: %i[publish unpublish destroy update voice photo]
 
   def index
     @search = params[:q].to_s.strip
@@ -46,9 +46,24 @@ class FarmerCommentsController < ApplicationController
     back notice: "Post hata diya gaya."
   end
 
+  def update
+    body = params[:body].to_s.strip
+    return back(alert: "Comment empty nahi ho sakta.") if body.blank?
+
+    @comment.update!(body: body)
+    @comment.farmer_chat_message&.update!(body: body)
+    back notice: "Comment edit kar diya gaya."
+  end
+
   def unblock
     FarmerCommentBlock.where(farmer_app_login_id: params[:farmer_app_login_id]).delete_all
     back notice: "Farmer unblock kar diya gaya."
+  end
+
+  def block
+    login_id = params[:farmer_app_login_id].presence
+    FarmerCommentBlock.find_or_create_by!(farmer_app_login_id: login_id) { |record| record.blocked_by = moderator_name }
+    back notice: "Farmer block kar diya gaya. Ab wo comment nahi bhej payega."
   end
 
   def publish_all
