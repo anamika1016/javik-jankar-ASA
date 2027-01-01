@@ -8,7 +8,7 @@
       <strong class="fc-name"><%= comment.author_name %></strong>
       <span class="fc-role <%= staff ? 'is-staff' : '' %>"><%= staff ? "Support" : "Farmer" %></span>
       <time class="fc-time" datetime="<%= comment.created_at.iso8601 %>" title="<%= comment.created_at.in_time_zone.strftime('%d %b %Y, %I:%M %p') %>"><%= time_ago_in_words(comment.created_at) %> ago</time>
-      <span class="fc-pill <%= comment.visibility == "public" ? "is-public" : "is-pending" %>"><%= comment.visibility == "public" ? "Public" : "Pending" %></span>
+      <span class="fc-pill <%= comment.visibility == "public" ? "is-public" : "is-pending" %>"><%= comment.visibility == "public" ? "Public" : "Private · Admin approval pending" %></span>
     </div>
     <% if comment.body.present? %><p class="fc-body"><%= comment.body %></p><% end %>
     <% unless reply %><p class="fc-time"><%= farmer_location_text(comment.farmer_app_login || room&.farmer_app_login, include_office: false) %></p><% end %>

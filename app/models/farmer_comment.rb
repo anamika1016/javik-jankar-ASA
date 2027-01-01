@@ -29,10 +29,11 @@ class FarmerComment < ApplicationRecord
   # No context = every public post; a video/news/FAQ = only its posts.
   scope :for_context, ->(type, id) { type.present? ? where(context_type: type, context_id: id) : all }
 
-  # What a farmer may see: public posts, their own posts, and staff replies in
-  # their own conversation.
+  # What a farmer may see: only moderator-approved public posts and staff
+  # replies that belong to their own thread. A pending farmer comment remains
+  # private to moderators until it is explicitly published.
   scope :visible_to_farmer, lambda { |login_id|
-    where(visibility: "public").or(where(farmer_app_login_id: login_id))
+    where(visibility: "public")
       .or(where(author_type: "staff", thread_farmer_app_login_id: login_id))
   }
 

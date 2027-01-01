@@ -164,7 +164,13 @@
                             <span class="fc-pill <%= comment.public? ? 'is-public' : 'is-pending' %>"><%= comment.public? ? 'Public' : 'Private' %></span></div>
                           <p><%= comment.body %></p>
                           <% comment.replies.each do |reply| %>
-                            <div class="farmer-video-comment farmer-video-comment-reply"><strong>ASA Support</strong><p><%= reply.body %></p></div>
+                            <div class="farmer-video-comment farmer-video-comment-reply"><strong><%= reply.author_type == "staff" ? "ASA Support" : reply.author_name %></strong><span class="fc-pill <%= reply.public? ? 'is-public' : 'is-pending' %>"><%= reply.public? ? 'Public' : 'Private' %></span><p><%= reply.body %></p>
+                              <details class="fc-action-menu"><summary aria-label="Reply actions">⋮</summary><div class="fc-action-menu-items">
+                                <details class="fc-edit-form"><summary>✏️ Edit</summary><%= form_with url: farmer_comment_path(reply), method: :patch, local: true do |edit_form| %><%= edit_form.text_area :body, value: reply.body, rows: 3, required: true %><%= edit_form.submit "Save" %><% end %></details>
+                                <% if reply.public? %><%= button_to "🔒 Make private", unpublish_farmer_comment_path(reply), method: :patch, class: "fc-btn fc-btn-ghost", form_class: "fc-inline" %><% else %><%= button_to "🌐 Make public", publish_farmer_comment_path(reply), method: :post, class: "fc-btn fc-btn-primary", form_class: "fc-inline" %><% end %>
+                                <%= button_to "🗑 Delete", farmer_comment_path(reply), method: :delete, class: "fc-btn fc-btn-danger", form_class: "fc-inline" %>
+                              </div></details>
+                            </div>
                           <% end %>
                           <div class="fc-actions farmer-video-comment-actions">
                             <details class="fc-action-menu"><summary aria-label="Comment actions">⋮</summary><div class="fc-action-menu-items">
