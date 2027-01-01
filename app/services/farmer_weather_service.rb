@@ -1,5 +1,6 @@
 require "net/http"
 require "json"
+require "digest"
 
 class FarmerWeatherService
   GEOCODING_URL = "https://geocoding-api.open-meteo.com/v1/search"
@@ -13,12 +14,10 @@ class FarmerWeatherService
     state = state.to_s.strip
     raise ArgumentError, "District is required" if district.blank?
 
-    location = if latitude.present? && longitude.present?
+    location = if valid_coordinates?(latitude, longitude)
       { "name" => village.presence || district, "latitude" => latitude.to_f, "longitude" => longitude.to_f, "admin1" => state }
     else
-      Rails.cache.fetch("farmer-weather-location/#{state.downcase}/#{district.downcase}", expires_in: 7.days) do
-        get_json(GEOCODING_URL, name: [village, gram, block, district, state].compact_blank.join(", "), count: 1, language: "en", format: "json")["results"]&.first
-      end
+      geocode_location(village: village, district: district, state: state)
     end
     raise StandardError, "Weather location not found" unless location
 
@@ -41,4 +40,29 @@ class FarmerWeatherService
     JSON.parse(response.body)
   end
   private_class_method :get_json
+
+  def self.valid_coordinates?(latitude, longitude)
+    latitude.present? && longitude.present? &&
+      latitude.to_f.between?(-90, 90) && longitude.to_f.between?(-180, 180)
+  end
+  private_class_method :valid_coordinates?
+
+  # Register village names can be too specific for Open-Meteo's geocoder.
+  # Use the farmer login's village first, then broaden to district/state.
+  def self.geocode_location(village:, district:, state:)
+    candidates = [
+      [village, district, state],
+      [village, state],
+      [district, state],
+      [district]
+    ].filter_map { |parts| parts.compact_blank.join(", ").presence }.uniq
+    cache_key = "farmer-weather-location/v2/#{Digest::SHA256.hexdigest(candidates.join("|"))}"
+
+    Rails.cache.fetch(cache_key, expires_in: 7.days) do
+      candidates.filter_map do |name|
+        get_json(GEOCODING_URL, name: name, count: 1, language: "en", format: "json")["results"]&.first
+      end.first
+    end
+  end
+  private_class_method :geocode_location
 end
