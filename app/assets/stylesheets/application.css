@@ -16055,15 +16055,15 @@ html[data-dashboard-switching] .turbo-progress-bar { display: none !important; }
 .farmer-video-inline-reply input[type="text"] { width: 100%; min-width: 0; padding: 9px 12px; border: 1px solid #d5e1e5; border-radius: 8px; }
 .farmer-video-inline-reply .list-btn { display: inline-block !important; width: 120px; min-width: 120px; white-space: nowrap; background: #347b2d; color: #fff; border-color: #347b2d; text-align: center; }
 .farmer-video-comments-row:not([hidden]) .farmer-video-discussion-player { max-width: 720px; margin: 0 auto; aspect-ratio: 16 / 8; }
-.video-discussion-shell { max-height: none; overflow: visible; }
-.video-discussion-shell .farmer-video-comments { max-height: calc(100vh - 260px); overflow-y: auto; overscroll-behavior: contain; }
+.video-discussion-shell { max-height: none !important; height: auto !important; overflow: visible !important; }
+.video-discussion-shell .farmer-video-comments { max-height: min(68vh, 720px); overflow-y: auto; overflow-x: visible; overscroll-behavior: contain; }
 .video-discussion-shell .farmer-video-comments-head { position: sticky; top: 0; z-index: 2; background: #fff; }
 .video-discussion-shell .farmer-video-inline-reply { position: sticky; bottom: 0; padding: 10px 0 2px; background: #fff; }
 .farmer-video-comment { position: relative; }
 .farmer-video-comment-actions { min-height: 38px; }
 .farmer-video-comment-actions .fc-action-menu { position: absolute; top: 10px; right: 4px; }
-.farmer-video-comment-actions .fc-action-menu-items { left: 0; right: auto; }
-.farmer-video-comment-actions .farmer-video-inline-reply { padding-right: 46px; }
+.farmer-video-comment-actions .fc-action-menu-items { left: auto; right: 0; }
+.farmer-video-comment-actions .farmer-video-inline-reply { box-sizing: border-box; padding-right: 46px; }
 .farmer-video-comment-reply .fc-action-menu { position: absolute; top: 8px; right: 4px; }
 .farmer-video-comment-reply .fc-action-menu-items { left: auto; right: 0; }
 .notification-send-btn { margin-top: 5px; padding: 5px 8px; font-size: 11px; white-space: nowrap; }
