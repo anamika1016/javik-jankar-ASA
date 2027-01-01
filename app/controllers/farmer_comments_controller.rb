@@ -46,6 +46,11 @@ class FarmerCommentsController < ApplicationController
     back notice: "Post hata diya gaya."
   end
 
+  def destroy_all
+    count = FarmerComment.kept.update_all(deleted_at: Time.current, deleted_by: moderator_name, updated_at: Time.current)
+    redirect_to farmer_comments_path, notice: "#{count} comments delete kar diye gaye."
+  end
+
   def update
     body = params[:body].to_s.strip
     return back(alert: "Comment empty nahi ho sakta.") if body.blank?

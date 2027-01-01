@@ -40,6 +40,7 @@ Rails.application.routes.draw do
     end
     post :unblock, on: :collection
     post :block, on: :collection
+    delete :destroy_all, on: :collection
     post :publish_all, on: :collection
   end
   get "farmer-locations", to: "farmer_locations#index", as: :farmer_locations
