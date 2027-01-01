@@ -20,8 +20,8 @@ module Api
         posts = FarmerVillagePost.published.where(is_active: true).newest
         unless params[:all].present?
           posts = posts.where(
-            "(state_id IS NULL OR state_id = ?) AND (district_name IS NULL OR lower(district_name) = lower(?)) AND (block_name IS NULL OR lower(block_name) = lower(?)) AND (village_name IS NULL OR lower(village_name) = lower(?))",
-            @login.state_id, @login.district_name, @login.block_name, @login.village_name
+            "(state_id IS NULL OR state_id = ?) AND (district_name IS NULL OR lower(district_name) = lower(?)) AND (block_name IS NULL OR lower(block_name) = lower(?)) AND (village_name IS NULL OR lower(village_name) = lower(?)) AND (fco_name IS NULL OR lower(fco_name) = lower(?)) AND (to_name IS NULL OR lower(to_name) = lower(?))",
+            @login.state_id, @login.district_name, @login.block_name, @login.village_name, @login.fco_name, @login.to_name
           )
         end
         posts = posts.where(village_id: params[:village_id]) if params[:village_id].present?
@@ -43,10 +43,10 @@ module Api
 
       def load_farmer = @login = authenticate_farmer!
       def post_params
-        params.permit(:target_level, :state_id, :state_name, :district_id, :district_name, :block_id, :block_name, :gram_panchayat_name, :village_id, :village_name, :category, :crop_name, :pest_name, :disease_name, :symptoms, :prevention, :treatment, :recommended_action, :severity, :affected_stage, :valid_until, :description, :content, :image_url, :published_at, :is_active, :content_type, :event_date, :post_type, :title, :body, :event_at, :location)
+        params.permit(:target_level, :state_id, :state_name, :district_id, :district_name, :block_id, :block_name, :gram_panchayat_name, :village_id, :village_name, :fco_name, :to_name, :category, :crop_name, :pest_name, :disease_name, :symptoms, :prevention, :treatment, :recommended_action, :severity, :affected_stage, :valid_until, :description, :content, :image_url, :published_at, :is_active, :content_type, :event_date, :post_type, :title, :body, :event_at, :location)
       end
       def payload(post)
-        post.as_json(only: %i[id title description content content_type published_at is_active image_url event_date state_id district_id block_id village_id state_name district_name block_name gram_panchayat_name village_name category crop_name pest_name disease_name symptoms prevention treatment recommended_action severity affected_stage valid_until status created_at])
+        post.as_json(only: %i[id title description content content_type published_at is_active image_url event_date state_id district_id block_id village_id state_name district_name block_name gram_panchayat_name village_name fco_name to_name category crop_name pest_name disease_name symptoms prevention treatment recommended_action severity affected_stage valid_until status created_at])
       end
     end
   end

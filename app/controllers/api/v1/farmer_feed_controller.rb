@@ -10,28 +10,33 @@ module Api
       def news
         return unless (login = authenticate_farmer!)
 
-        news_scope = FarmerNewsItem
-        news_scope = news_scope.where(content_type: params[:content_type].to_s) if FarmerNewsItem::CONTENT_TYPES.include?(params[:content_type].to_s)
-        items = feed(news_scope, login)
+        content_type = params[:content_type].to_s.presence_in(FarmerNewsItem::CONTENT_TYPES)
+        payload = cached_feed("news", login, content_type) do
+          news_scope = FarmerNewsItem
+          news_scope = news_scope.where(content_type: content_type) if content_type
+          feed(news_scope, login).map { |item| news_payload(item) }
+        end
         render json: {
           success: true,
           state: login.state_name,
           state_id: login.state_id,
-          count: items.size,
-          news: items.map { |item| news_payload(item) }
+          count: payload.size,
+          news: payload
         }, status: :ok
       end
 
       def videos
         return unless (login = authenticate_farmer!)
 
-        items = feed(FarmerVideo, login)
+        payload = cached_feed("videos", login) do
+          feed(FarmerVideo, login).map { |video| video_payload(video) }
+        end
         render json: {
           success: true,
           state: login.state_name,
           state_id: login.state_id,
-          count: items.size,
-          videos: items.map { |video| video_payload(video) }
+          count: payload.size,
+          videos: payload
         }, status: :ok
       end
 
@@ -40,6 +45,12 @@ module Api
       # One indexed query per request; nothing is loaded per item.
       def feed(model, login)
         model.active.for_location(login).newest_first.limit(MAX_ITEMS).to_a
+      end
+
+      def cached_feed(kind, login, content_type = nil, &block)
+        location = FarmerBroadcast::LOCATION_FIELDS.map { |field| login.public_send(field).to_s.strip }
+        key = ["api/v1/farmer-feed-v1", kind, content_type, login.state_id.to_s, *location]
+        Rails.cache.fetch(key, expires_in: 10.seconds, &block)
       end
 
       def authenticate_farmer!
@@ -85,6 +96,8 @@ module Api
           state: item.state_label,
           state_id: item.state_id,
           for_all_states: item.all_states?,
+          district: item.district_name, block: item.block_name, gram_panchayat: item.gram_panchayat_name,
+          village: item.village_name, fco: item.fco_name, to: item.to_name,
           published_by: item.created_by,
           published_at: item.published_at
         }
@@ -107,6 +120,8 @@ module Api
           state: video.state_label,
           state_id: video.state_id,
           for_all_states: video.all_states?,
+          district: video.district_name, block: video.block_name, gram_panchayat: video.gram_panchayat_name,
+          village: video.village_name, fco: video.fco_name, to: video.to_name,
           published_by: video.created_by,
           published_at: video.published_at
         }

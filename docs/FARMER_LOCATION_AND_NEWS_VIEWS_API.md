@@ -14,7 +14,7 @@ The existing create/update routes store these fields in the record:
 | `/farmer-videos` | `farmer_video` |
 | `/farmer-faqs` | `farmer_faq` |
 
-Fields: `state_id`, `district_name`, `block_name`, `gram_panchayat_name`, `village_name`. State uses its existing ASA ID; remaining dropdown values are names. Empty values clear the saved field. Existing FCO/TO columns are left unchanged in storage but are not editable on these forms.
+Fields: `state_id`, `district_name`, `block_name`, `gram_panchayat_name`, `village_name`, `fco_name`, `to_name`. State uses its existing ASA ID; remaining dropdown values are names. Empty values mean All at that level. FCO and TO options are loaded from the office directory API.
 
 `GET /farmer-locations` supplies dependent dropdown choices and requires a staff web session. It accepts the preceding location selections and returns `{ "success": true, "options": { "district_name": [["Dhar", "Dhar"]], ... } }`. This lookup is used only by entry forms; it is not a top-of-page filter or farmer administration API.
 

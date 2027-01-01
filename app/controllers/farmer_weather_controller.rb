@@ -15,11 +15,15 @@ class FarmerWeatherController < ApplicationController
     @locations = @locations.select { |d| @block.blank? || d["block_name"].to_s.casecmp?(@block) }
     @locations = @locations.select { |d| @gram.blank? || d["gram_name"].to_s.casecmp?(@gram) }
     @locations = @locations.select { |d| @village.blank? || d["village_name"].to_s.downcase.include?(@village.downcase) }
-    @weather_rows = @locations.group_by { |d| [d["state_name"], d["district_name"], d["block_name"]] }.first(100).filter_map do |(state, district, block), _rows|
+    # Avoid up to 100 external API calls while opening the page.
+    @weather_rows = []
+    if @district.present?
       begin
-        { state: state, district: district, block: block, weather: FarmerWeatherService.for_location(district: district, state: state, block: block, gram: @gram) }
-      rescue StandardError
-        nil
+        @weather_rows << { state: @state, district: @district, block: @block,
+          weather: FarmerWeatherService.for_location(district: @district, state: @state,
+            block: @block, gram: @gram, village: @village) }
+      rescue StandardError => e
+        @error = e.message
       end
     end
   rescue StandardError => e

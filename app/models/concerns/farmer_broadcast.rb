@@ -8,7 +8,7 @@ module FarmerBroadcast
 
   ALL_STATES = "All States".freeze
   STATUSES = %w[Active Inactive].freeze
-  LOCATION_FIELDS = %w[district_name block_name gram_panchayat_name village_name].freeze
+  LOCATION_FIELDS = %w[district_name block_name gram_panchayat_name village_name fco_name to_name].freeze
 
   included do
     validates :title, presence: true

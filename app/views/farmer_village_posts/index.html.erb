@@ -35,8 +35,8 @@
     <% end %>
   </section>
   <section class="module-card"><div class="module-card-header"><h2>Recent posts</h2><span class="record-count"><%= @posts.size %></span></div>
-    <div class="table-shell"><table class="module-table compact-table"><thead><tr><th>Village</th><th>Type</th><th>Title</th><th>Event</th><th>Actions</th></tr></thead><tbody>
-      <% @posts.each do |post| %><tr><td><%= post.village_name %></td><td><%= post.post_type.humanize %></td><td><%= post.title %><br><small><%= post.body.truncate(100) %></small></td><td><%= post.event_at&.strftime("%d %b %Y %I:%M %p") || "—" %></td><td><%= link_to "Edit", edit_farmer_village_post_path(post), class: "list-btn" %> <%= button_to "Delete", farmer_village_post_path(post), method: :delete, class: "list-btn", data: { turbo_confirm: "Delete this post?" } %></td></tr><% end %>
+    <div class="table-shell"><table class="module-table compact-table"><thead><tr><th>Village</th><th>FCO</th><th>TO</th><th>Type</th><th>Title</th><th>Event</th><th>Actions</th></tr></thead><tbody>
+      <% @posts.each do |post| %><tr><td><%= post.village_name %></td><td><%= post.fco_name.presence || "All FCO" %></td><td><%= post.to_name.presence || "All TO" %></td><td><%= post.post_type.humanize %></td><td><%= post.title %><br><small><%= post.body.truncate(100) %></small></td><td><%= post.event_at&.strftime("%d %b %Y %I:%M %p") || "—" %></td><td><%= link_to "Edit", edit_farmer_village_post_path(post), class: "list-btn" %> <%= button_to "Delete", farmer_village_post_path(post), method: :delete, class: "list-btn", data: { turbo_confirm: "Delete this post?" } %></td></tr><% end %>
     </tbody></table></div>
   </section>
 </section>

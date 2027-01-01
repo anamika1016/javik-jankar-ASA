@@ -7096,7 +7096,9 @@ body {
     background: rgba(23, 33, 38, 0.48);
     opacity: 0;
     pointer-events: none;
-    transition: opacity 160ms ease;
+    /* The menu is a primary navigation control; opening it should feel
+       immediate instead of waiting for a fade animation. */
+    transition: none;
   }
 
   body.mobile-menu-open .mobile-sidebar-backdrop {
@@ -7119,8 +7121,7 @@ body {
     box-shadow: 18px 0 45px rgba(23, 33, 38, 0.22);
     overflow: hidden;
     transform: translateX(-104%);
-    transition: transform 180ms ease;
-    will-change: transform;
+    transition: none;
   }
 
   body.mobile-menu-open .app-sidebar {
@@ -7170,8 +7171,10 @@ body {
   .side-subnav {
     max-height: none;
     overflow: visible;
-    content-visibility: auto;
-    contain-intrinsic-size: auto 200px;
+    /* Keep submenu paint synchronous so it appears on the same frame as the
+       native details toggle, even when the sidebar has many links. */
+    content-visibility: visible;
+    contain-intrinsic-size: none;
   }
 
   .side-footer {

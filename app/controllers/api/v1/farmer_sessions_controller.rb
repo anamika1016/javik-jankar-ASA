@@ -223,6 +223,8 @@ module Api
           block_name: login.block_name,
           gram_panchayat_name: login.gram_panchayat_name,
           village_name: login.village_name,
+          fco_name: login.fco_name,
+          to_name: login.to_name,
           district_name: login.district_name,
           state_name: login.state_name,
           ics_team_name: farmer["ics_team_name"],

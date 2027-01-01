@@ -69,7 +69,7 @@ class FarmerVillagePostsController < ApplicationController
   end
   # `image` is an upload-only form field, not a FarmerVillagePost column. It
   # is read directly in create#store_image before the record is saved.
-  def post_params = params.require(:farmer_village_post).permit(:state_id, :state_name, :district_id, :district_name, :block_id, :block_name, :gram_panchayat_name, :village_id, :village_name, :category, :crop_name, :pest_name, :disease_name, :symptoms, :prevention, :treatment, :recommended_action, :severity, :affected_stage, :valid_until, :description, :content, :image_url, :published_at, :is_active, :content_type, :event_date, :post_type, :title, :body)
+  def post_params = params.require(:farmer_village_post).permit(:state_id, :state_name, :district_id, :district_name, :block_id, :block_name, :gram_panchayat_name, :village_id, :village_name, :fco_name, :to_name, :category, :crop_name, :pest_name, :disease_name, :symptoms, :prevention, :treatment, :recommended_action, :severity, :affected_stage, :valid_until, :description, :content, :image_url, :published_at, :is_active, :content_type, :event_date, :post_type, :title, :body)
   def store_image(upload)
     return if upload.blank? || !upload.respond_to?(:original_filename)
     dir = Rails.root.join("public", "uploads", "farmer_advisories")

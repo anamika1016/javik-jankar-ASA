@@ -9,7 +9,7 @@ class FarmerLocations
   # Farmer 360 feed forms and location summaries stop at the village. FCO/TO
   # remain in the register for other workflows, but are not editable or shown
   # on the farmer content pages.
-  FORM_FIELDS = %w[state_id district_name block_name gram_panchayat_name village_name].freeze
+  FORM_FIELDS = %w[state_id district_name block_name gram_panchayat_name village_name fco_name to_name].freeze
   ZONE_KEYS = { "state_id" => "state", "district_name" => "district", "block_name" => "block",
     "gram_panchayat_name" => "gram_panchayat", "village_name" => "village" }.freeze
 
@@ -36,7 +36,7 @@ class FarmerLocations
       "gram_panchayat_name" => gram_options,
       "village_name" => village_options,
       "fco_name" => office_options("FCO"),
-      "to_name" => @values["fco_name"].present? ? office_options("TO") : []
+      "to_name" => office_options("TO")
     }
   end
 

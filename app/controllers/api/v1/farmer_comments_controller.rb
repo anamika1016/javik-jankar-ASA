@@ -20,8 +20,6 @@ module Api
 
       # Newest posts first, each with its public replies oldest first.
       def index
-        sync_private_comments!
-        sync_farmer_chat_replies!
         type, content = context
         posts = public_posts.top_level.for_context(type, content&.id)
         posts = posts.where("farmer_comments.id < ?", params[:before_id].to_i) if params[:before_id].present?
@@ -36,9 +34,8 @@ module Api
         }
       end
 
-      # A comment or question from the app (text, voice or photo). It goes into
-      # the farmer's support chat, private, with the video/FAQ it is about;
-      # a moderator answers it there and can make it public.
+      # Comments are independent from Farmer Chatroom. They have their own
+      # timeline and never become chat messages.
       def create
         if FarmerCommentBlock.blocked?(@login.id)
           return render json: { success: false, error: "blocked", message: "Aapko comment karne se rok diya gaya hai." }, status: :forbidden
@@ -54,21 +51,16 @@ module Api
         body = %i[body text comment message question].filter_map { |key| params[key].is_a?(String) ? params[key].strip.presence : nil }.first.to_s
         body = "Reply to \"#{parent.body.to_s.truncate(60)}\": #{body}".strip if parent
 
-        message = nil
-        @login.with_lock do
-          room = FarmerChatroom.find_by(farmer_app_login_id: @login.id) ||
-            FarmerChatroom.new(farmer_app_login: @login, state_id: @login.state_id.presence, state_name: @login.state_name,
-              subject: content&.title.presence || "Comment")
-          room.status = "Open"
-          room.save!
-          message = room.messages.create!(sender_type: "farmer", sender_name: @login.full_name.presence || "Farmer",
-            body: body, uploads: uploads, topic: content&.title,
-            source_type: source ? type : nil, source_id: source&.id, source_title: source&.title)
-          mirror_private_comment!(message, type, content, parent: parent)
-        end
+        comment = FarmerComment.new(farmer_app_login: @login, parent: parent,
+          thread_farmer_app_login_id: @login.id, author_type: "farmer",
+          author_name: @login.full_name.presence || "Farmer", body: body,
+          visibility: "private", context_type: type, context_id: content&.id,
+          context_title: content&.title)
+        attach_comment_uploads(comment)
+        comment.save!
 
         render json: { success: true, message: "Comment bhej diya gaya. Moderator ke public karne tak ye sirf aapko dikhega.",
-          comment: pending_payload(message, type, content) }, status: :created
+          comment: pending_comment_payload(comment, type, content) }, status: :created
       end
 
       def voice
@@ -152,6 +144,22 @@ module Api
 
       def uploads
         %i[attachments files images].flat_map { |key| Array(params[key]) } + UPLOAD_KEYS.filter_map { |key| params[key].presence }
+      end
+
+      def attach_comment_uploads(comment)
+        uploads.each do |file|
+          next unless file.respond_to?(:content_type)
+          if FarmerChatMessage::IMAGE_TYPES.include?(file.content_type)
+            comment.photos.attach(file)
+          elsif FarmerChatMessage::AUDIO_TYPES.include?(file.content_type)
+            comment.voice.attach(file)
+          end
+        end
+      end
+
+      def pending_comment_payload(comment, type, content)
+        payload(comment, []).merge(visibility: "private", status: "Private (pending review)", mine: true,
+          context_type: type, context_id: content&.id, context_title: content&.title)
       end
 
       def pending_payload(message, type, content)
