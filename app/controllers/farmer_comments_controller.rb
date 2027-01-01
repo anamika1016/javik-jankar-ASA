@@ -8,7 +8,7 @@ class FarmerCommentsController < ApplicationController
   ACCESS_KEY = FarmerChatroomsController::MODERATOR_KEY
 
   before_action :authorize_moderator
-  before_action :load_comment, only: %i[publish unpublish destroy update voice photo]
+  before_action :load_comment, only: %i[publish unpublish destroy update reply voice photo]
 
   def index
     @search = params[:q].to_s.strip
@@ -53,6 +53,16 @@ class FarmerCommentsController < ApplicationController
     @comment.update!(body: body)
     @comment.farmer_chat_message&.update!(body: body)
     back notice: "Comment edit kar diya gaya."
+  end
+
+  def reply
+    body = params[:body].to_s.strip
+    return redirect_to farmer_comments_path, alert: "Reply empty nahi ho sakta." if body.blank?
+
+    FarmerComment.create!(parent: @comment, thread_farmer_app_login_id: @comment.thread_farmer_app_login_id,
+      author_type: "staff", author_name: moderator_name, body: body, visibility: "private",
+      context_type: @comment.context_type, context_id: @comment.context_id, context_title: @comment.context_title)
+    redirect_to reply_return_path, notice: "Reply save ho gaya. Parent comment public karne ke baad hi farmer app mein dikhega."
   end
 
   def unblock
@@ -107,5 +117,11 @@ class FarmerCommentsController < ApplicationController
 
   def back(**flash_values)
     redirect_to farmer_comments_path(q: params[:return_q].presence), **flash_values
+  end
+
+  def reply_return_path
+    return farmer_videos_path(video_id: @comment.context_id) if @comment.context_type == "video"
+
+    farmer_comments_path
   end
 end

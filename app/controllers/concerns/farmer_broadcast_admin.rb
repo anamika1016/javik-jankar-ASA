@@ -70,6 +70,18 @@ module FarmerBroadcastAdmin
     redirect_to broadcast_index_path, notice: "#{broadcast_label} is now #{record.status}."
   end
 
+  def notify
+    record = broadcast_model.find(params[:id])
+    unless record.active?
+      return redirect_to broadcast_index_path, alert: "Inactive #{broadcast_label.downcase} ko notify nahi kar sakte."
+    end
+
+    push = record.push_messages.create!(state_id: record.state_id, title: record.title,
+      body: record.respond_to?(:push_body) ? record.push_body : record.title)
+    FarmerPushBroadcastJob.perform_later(push.id)
+    redirect_to broadcast_index_path, notice: "Notification queue ho gaya. Status thodi der mein update hoga."
+  end
+
   def destroy
     broadcast_model.find(params[:id]).destroy!
     redirect_to broadcast_index_path, notice: "#{broadcast_label} deleted."

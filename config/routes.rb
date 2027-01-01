@@ -34,6 +34,7 @@ Rails.application.routes.draw do
     member do
       patch :unpublish
       post :publish
+      post :reply
       get :voice
       get "photos/:photo_id", action: :photo, as: :photo
     end
@@ -56,9 +57,11 @@ Rails.application.routes.draw do
   # Farmer feed: published from the web, read by the Android app.
   resources :farmer_news, path: "farmer-news", only: [:index, :create, :edit, :update, :destroy] do
     patch :toggle_status, on: :member
+    post :notify, on: :member
   end
   resources :farmer_videos, path: "farmer-videos", only: [:index, :create, :edit, :update, :destroy] do
     patch :toggle_status, on: :member
+    post :notify, on: :member
   end
   # Uploaded training evidence is stored under public/uploads/module_records.
   # Keep an authenticated Rails fallback so links also work when the web server

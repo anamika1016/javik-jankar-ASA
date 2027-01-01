@@ -2,7 +2,10 @@
     get the notification" cannot be answered from the screen. %>
 <% push = item.last_push_message %>
 <% if push.blank? %>
-  <span class="farmer-sub muted-note">Not notified</span>
+  <span class="farmer-sub muted-note">No delivery record</span>
+  <% if local_assigns[:notify_path].present? %>
+    <%= button_to "Send notification", notify_path, method: :post, class: "list-btn notification-send-btn", form: { data: { turbo: false } } %>
+  <% end %>
 <% else %>
   <span class="status-pill <%= push.delivered? ? "active" : (push.status == "Pending" ? "scheduled" : "inactive") %>">
     <%= push.status %>
@@ -12,5 +15,8 @@
       both put the same sentence on screen twice. %>
   <% if push.error.present? && !push.delivered? && push.error != push.summary %>
     <small class="farmer-sub muted-note"><%= push.error %></small>
+  <% end %>
+  <% if !push.delivered? && local_assigns[:notify_path].present? %>
+    <%= button_to "Retry", notify_path, method: :post, class: "list-btn notification-send-btn", form: { data: { turbo: false } } %>
   <% end %>
 <% end %>

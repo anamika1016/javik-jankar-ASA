@@ -93,7 +93,7 @@
       <%= render "shared/farmer_workspace_empty", icon: "▷", title: "No videos published yet",
         description: "Add a video link or upload a file above to start your farmer learning library." %>
     <% else %>
-      <div class="table-shell">
+      <div class="table-shell <%= "video-discussion-shell" if params[:video_id].present? %>">
         <table class="module-table compact-table">
           <thead>
             <tr>
@@ -133,7 +133,7 @@
                 </td>
                 <td><%= video.duration_label.presence || "-" %></td>
                 <td><%= farmer_login_time(video.published_at) %></td>
-                <td><%= render "shared/farmer_feed_push", item: video %></td>
+                <td><%= render "shared/farmer_feed_push", item: video, notify_path: notify_farmer_video_path(video) %></td>
                 <td><span class="status-pill <%= video.active? ? "active" : "inactive" %>"><%= video.status %></span></td>
                 <td>
                   <% comment_count = FarmerComment.kept.where(context_type: "video", context_id: video.id).count %>
@@ -164,12 +164,9 @@
                             <div class="farmer-video-comment farmer-video-comment-reply"><strong>ASA Support</strong><p><%= reply.body %></p></div>
                           <% end %>
                           <div class="fc-actions">
-                            <% if comment.farmer_chat_message&.farmer_chatroom %>
-                              <%= form_with url: reply_farmer_chatroom_path(comment.farmer_chat_message.farmer_chatroom), method: :post, local: true, data: { turbo: false, video_reply_form: true }, class: "farmer-video-inline-reply" do |reply_form| %>
-                                <%= reply_form.hidden_field :reply_to_id, value: comment.farmer_chat_message.id %>
+                            <%= form_with url: reply_farmer_comment_path(comment), method: :post, local: true, data: { turbo: false }, class: "farmer-video-inline-reply" do |reply_form| %>
                                 <%= reply_form.text_field :body, required: true, maxlength: 5000, placeholder: "Reply to #{comment.author_name}…" %>
-                            <%= reply_form.submit "Send reply", class: "list-btn active" %>
-                              <% end %>
+                                <%= reply_form.submit "Send reply", class: "list-btn active" %>
                             <% end %>
                           </div>
                         </div>
