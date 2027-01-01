@@ -78,8 +78,12 @@ module FarmerBroadcastAdmin
 
     push = record.push_messages.create!(state_id: record.state_id, title: record.title,
       body: record.respond_to?(:push_body) ? record.push_body : record.title)
-    FarmerPushBroadcastJob.perform_later(push.id)
-    redirect_to broadcast_index_path, notice: "Notification queue ho gaya. Status thodi der mein update hoga."
+    # Manual resend is an explicit admin action, so finish it before redirecting
+    # and show the real FCM result on the same page.
+    FarmerPushBroadcastJob.perform_now(push.id)
+    push.reload
+    message = push.delivered? ? "Notification Sent: #{push.summary}." : "Notification #{push.status}: #{push.summary}."
+    redirect_to broadcast_index_path, notice: message
   end
 
   def destroy

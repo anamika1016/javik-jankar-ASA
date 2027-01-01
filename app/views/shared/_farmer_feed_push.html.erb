@@ -8,7 +8,7 @@
   <% end %>
 <% else %>
   <span class="status-pill <%= push.delivered? ? "active" : (push.status == "Pending" ? "scheduled" : "inactive") %>">
-    <%= push.status %>
+    <%= push.status == "Pending" ? "Sending…" : push.status %>
   </span>
   <small class="farmer-sub"><%= push.summary %></small>
   <%# summary already carries the reason for Skipped and Failed; printing
