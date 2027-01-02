@@ -42,6 +42,7 @@ class ModulesController < ApplicationController
   before_action :authorize_farmer_target_access
   before_action :authorize_jeevika_payment_module_access
   before_action :authorize_bill_process_deadline_access
+  before_action :block_jeevika_jankar_bill_changes, only: [:edit, :update, :destroy, :send_bill_for_approval, :set_bill_state]
 
   helper_method :module_field_options, :module_field_reference_options, :module_select_field?, :static_field_options, :role_management_mappings,
                 :access_control_role_mappings, :access_control_field_options,
@@ -2221,6 +2222,23 @@ class ModulesController < ApplicationController
   end
 
   private
+
+  # A Jeevika Jankar login can only view bills: no edit, delete, send for
+  # approval or Active/Inactive, whatever menus Access Control gives it.
+  def block_jeevika_jankar_bill_changes
+    return unless vrp_login_user?
+
+    bill_slugs = %w[jeevika-jankar-bill-process jeevika-jankar-bill-list]
+    bill = bill_slugs.include?((params[:module_slug].presence || params[:slug]).to_s) ||
+      (params[:id].present? && bill_slugs.include?(ModuleEntry.find_by(id: params[:id])&.module_slug.to_s))
+    return unless bill
+
+    message = "Jeevika Jankar login can only view bills."
+    respond_to do |format|
+      format.json { render json: { ok: false, error: message, message: message }, status: :forbidden }
+      format.any { redirect_to module_path("jeevika-jankar-bill-list"), alert: message, status: :see_other }
+    end
+  end
 
   # Only an admin, or a user given the Bill Process Deadline menu in Access
   # Control, may open or change the deadline.

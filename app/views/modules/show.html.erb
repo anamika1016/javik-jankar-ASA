@@ -2339,12 +2339,17 @@
       </div>
 
       <div class="vrp-list-toolbar compact">
-        <button type="button" class="list-btn send" data-bill-send-selected>Send for Approval</button>
-        <button type="button" class="list-btn export" data-export-table="<%= table_id %>">Export Excel</button>
-        <button type="button" class="list-btn edit" data-module-edit-selected>Edit</button>
-        <button type="button" class="list-btn active" data-bill-state-selected="Active">Active</button>
-        <button type="button" class="list-btn deactive" data-bill-state-selected="Inactive">Inactive</button>
-        <button type="button" class="list-btn delete" data-bill-delete-selected>Delete</button>
+        <%# A Jeevika Jankar login can only view bills, so it gets Export only. %>
+        <% if vrp_login_user? %>
+          <button type="button" class="list-btn export" data-export-table="<%= table_id %>">Export Excel</button>
+        <% else %>
+          <button type="button" class="list-btn send" data-bill-send-selected>Send for Approval</button>
+          <button type="button" class="list-btn export" data-export-table="<%= table_id %>">Export Excel</button>
+          <button type="button" class="list-btn edit" data-module-edit-selected>Edit</button>
+          <button type="button" class="list-btn active" data-bill-state-selected="Active">Active</button>
+          <button type="button" class="list-btn deactive" data-bill-state-selected="Inactive">Inactive</button>
+          <button type="button" class="list-btn delete" data-bill-delete-selected>Delete</button>
+        <% end %>
       </div>
 
       <% if @jeevika_bill_user_filters %>
