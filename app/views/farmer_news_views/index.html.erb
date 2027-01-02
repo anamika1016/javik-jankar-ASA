@@ -2,7 +2,6 @@
 <section class="module-page farmer-login-page">
   <div class="module-hero">
     <div><p class="vrp-eyebrow">Farmer 360</p><h1>News Views</h1><p>Which farmers opened each news item, how often and when.</p></div>
-    <%= link_to "Export Excel", export_farmer_news_views_path(**report_filters), class: "list-btn export" %>
   </div>
   <div class="vv-stats fw-three-stats" aria-label="News readership summary">
     <div class="vv-stat"><span class="vv-stat-icon" aria-hidden="true">↗</span><div><strong><%= number_with_delimiter(@total_views) %></strong><small>Total views</small></div></div>
@@ -13,7 +12,7 @@
     publication_label: "News", publication_key: :news_id, publications: @news_options,
     selected: @news_id, from: @from, to: @to, search: @search %>
   <section class="module-card">
-    <div class="fw-section-heading"><div><h2>Readership records</h2><p>Explore publications, individual farmers and every opening.</p></div><span class="record-count"><%= @total_count %> records</span></div>
+    <div class="fw-section-heading"><div><h2>Readership records</h2><p>Explore publications, individual farmers and every opening.</p></div><div class="dashboard-actions"><span class="record-count"><%= @total_count %> records</span><%= link_to "Export Excel", export_farmer_news_views_path(**report_filters), class: "list-btn export" %></div></div>
     <nav class="fc-tabs" aria-label="Report view">
       <% [["news", "News"], ["farmers", "Farmers"], ["views", "All views"]].each do |tab, label| %>
         <%= link_to label, farmer_news_views_path(**report_filters.merge(tab: tab, page: nil)), class: "fc-tab #{'is-active' if @tab == tab}", aria: { current: (@tab == tab ? "page" : nil) } %>

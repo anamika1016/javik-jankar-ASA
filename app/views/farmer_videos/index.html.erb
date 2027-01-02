@@ -85,7 +85,7 @@
   <section class="module-card">
     <div class="module-card-header">
       <h2><%= params[:video_id].present? ? "Video discussion" : "Published Videos" %></h2>
-      <span class="record-count"><%= @total_count %> records</span>
+      <span class="record-count"><%= @total_count %> records</span><%= link_to "⬇ Export Excel", export_farmer_videos_path, class: "list-btn export" unless params[:video_id].present? %>
       <% if params[:video_id].present? %><%= link_to "← Back to all videos", farmer_videos_path, class: "list-btn" %><% end %>
     </div>
 
@@ -136,7 +136,7 @@
                 <td><%= render "shared/farmer_feed_push", item: video, notify_path: notify_farmer_video_path(video) %></td>
                 <td><span class="status-pill <%= video.active? ? "active" : "inactive" %>"><%= video.status %></span></td>
                 <td>
-                  <% comment_count = FarmerComment.kept.where(context_type: "video", context_id: video.id).count %>
+                  <% comment_count = @comment_counts.fetch(video.id, 0) %>
                   <%= link_to "💬 #{comment_count} comments", farmer_videos_path(video_id: video.id), class: "list-btn" %>
                   <%= render "shared/farmer_feed_actions", item: video, edit_path: edit_farmer_video_path(video),
                           toggle_path: toggle_status_farmer_video_path(video),
@@ -147,6 +147,7 @@
               <tr id="video-comments-<%= video.id %>" class="farmer-video-comments-row" <%= "hidden" unless params[:video_id].to_s == video.id.to_s %>>
                 <td colspan="10">
                   <div class="farmer-video-comments">
+                    <% return_to = farmer_videos_path(video_id: video.id) %>
                     <div class="farmer-video-discussion-player">
                       <% if video.source_type == "file" %><video src="<%= video.embed_url %>" controls playsinline preload="metadata"></video><% else %><iframe src="<%= video.embed_url %>" title="<%= video.title %>" allow="accelerometer; autoplay; encrypted-media; picture-in-picture" allowfullscreen></iframe><% end %>
                     </div>

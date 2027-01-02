@@ -16,7 +16,6 @@
       </p>
     </div>
     <div class="dashboard-actions">
-      <%= link_to "Export Excel", export_farmer_app_logins_path(**filter_params), class: "list-btn export" %>
       <%= link_to "Farmer 360 Details", farmer360_path, class: "list-btn active" %>
     </div>
   </div>
@@ -72,6 +71,7 @@
       <h2>Login Records</h2>
       <div class="farmer-list-header-right">
         <span class="record-count"><%= @total_count %> records</span>
+        <%= link_to "Export Excel", export_farmer_app_logins_path(**filter_params), class: "list-btn export" %>
         <%= form_with url: farmer_app_logins_path, method: :get, local: true, data: { turbo: false },
                       html: { class: "farmer-inline-search" } do %>
           <%= hidden_field_tag :method, @method_filter if @method_filter %>

@@ -9,6 +9,7 @@ Rails.application.routes.draw do
   delete "sell-crop-requests/:id", to: "farmer_procurement_requests#destroy", defaults: { kind: "crop_sale" }
   resources :training_edit_approvals, only: %i[index show update]
   get "farmer360", to: "farmer360#index", as: :farmer360
+  get "farmer360/export", to: "farmer360#export", as: :export_farmer360
   get "farmer-weather", to: "farmer_weather#index", as: :farmer_weather
   resources :farmer_village_posts, path: "farmer-village-posts", except: :show
   get "farmer-pest-disease", to: "farmer_village_posts#pest_disease", as: :farmer_pest_disease
@@ -59,10 +60,12 @@ Rails.application.routes.draw do
   resources :farmer_news, path: "farmer-news", only: [:index, :create, :edit, :update, :destroy] do
     patch :toggle_status, on: :member
     post :notify, on: :member
+    get :export, on: :collection
   end
   resources :farmer_videos, path: "farmer-videos", only: [:index, :create, :edit, :update, :destroy] do
     patch :toggle_status, on: :member
     post :notify, on: :member
+    get :export, on: :collection
   end
   # Uploaded training evidence is stored under public/uploads/module_records.
   # Keep an authenticated Rails fallback so links also work when the web server
@@ -135,6 +138,7 @@ Rails.application.routes.draw do
       post "farmer/village-posts", to: "farmer_village_posts#create"
       get "farmer/village-warnings-events", to: "farmer_village_posts#warnings_events"
       get "farmer/pest-disease", to: "farmer_village_posts#pest_disease"
+      get "farmer/pest-disease/crop-options", to: "farmer_village_posts#crop_options"
       post "farmer/village-warnings-events", to: "farmer_village_posts#create"
       post "farmer/pest-disease", to: "farmer_village_posts#create"
       post "farmer/comments", to: "farmer_comments#create"

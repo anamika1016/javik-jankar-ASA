@@ -16,8 +16,8 @@ class FarmerRegisterLookup
   # The register normally answers in well under a second. A long wait here is
   # the register being unreachable, and the app is better told that quickly
   # than left on a spinner.
-  OPEN_TIMEOUT = 3
-  READ_TIMEOUT = 8
+  OPEN_TIMEOUT = 2
+  READ_TIMEOUT = 5
   CACHE_TTL = 5.minutes
   # A farmer who is not in the register will not appear a second later either;
   # remembering the miss briefly stops a retrying app from hammering it.

@@ -86,6 +86,15 @@ module FarmerBroadcastAdmin
     redirect_to broadcast_index_path, notice: message
   end
 
+  def export
+    records = broadcast_model.newest_first.limit(20_000)
+    headers = %w[ID Title Description State District Block Gram_Panchayat Village FCO TO Status Published_At Created_By]
+    rows = records.map { |record| [record.id, record.title, record.respond_to?(:description) ? record.description : record.body,
+      record.state_label, record.district_name, record.block_name, record.gram_panchayat_name, record.village_name,
+      record.fco_name, record.to_name, record.status, record.published_at, record.created_by] }
+    send_xlsx(headers: headers, rows: rows, filename: "#{broadcast_label.downcase}-records-#{Date.current}.xlsx", sheet_name: broadcast_label)
+  end
+
   def destroy
     broadcast_model.find(params[:id]).destroy!
     redirect_to broadcast_index_path, notice: "#{broadcast_label} deleted."
@@ -104,6 +113,11 @@ module FarmerBroadcastAdmin
     @total_count = scope.count
     @total_pages = [(@total_count / PER_PAGE.to_f).ceil, 1].max
     @records = scope.offset((@page - 1) * PER_PAGE).limit(PER_PAGE).to_a
+    @comment_counts = if broadcast_model == FarmerVideo
+      FarmerComment.kept.where(context_type: "video", context_id: @records.map(&:id)).group(:context_id).count
+    else
+      {}
+    end
     @video_comments = FarmerComment.kept.where(context_type: "video", context_id: @records.map(&:id))
       .top_level.includes(:replies, :farmer_app_login).order(created_at: :desc).group_by(&:context_id) if broadcast_model == FarmerVideo
   end

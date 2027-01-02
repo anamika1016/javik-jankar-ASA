@@ -75,7 +75,7 @@
   <section class="module-card">
     <div class="module-card-header">
       <h2>Published News</h2>
-      <span class="record-count"><%= @total_count %> records</span>
+      <span class="record-count"><%= @total_count %> records</span><%= link_to "⬇ Export Excel", export_farmer_news_index_path, class: "list-btn export" %>
     </div>
 
     <% if @records.blank? %>

@@ -121,7 +121,13 @@ class FarmerCommentsController < ApplicationController
   end
 
   def back(**flash_values)
-    redirect_to farmer_comments_path(q: params[:return_q].presence), **flash_values
+    fallback = @comment&.context_type == "video" ? farmer_videos_path(video_id: @comment.context_id) : farmer_comments_path(q: params[:return_q].presence)
+    redirect_to(return_to_path || fallback, **flash_values)
+  end
+
+  def return_to_path
+    value = params[:return_to].to_s
+    value if value.start_with?("/") && !value.start_with?("//")
   end
 
   def reply_return_path

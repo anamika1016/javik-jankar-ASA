@@ -8,9 +8,6 @@
       <h1>Bank Verifications</h1>
       <p>Android app se Zoop dwara verify kiye gaye bank account, ASA 360 ID ke saath.</p>
     </div>
-    <div class="dashboard-actions">
-      <%= link_to "⬇ Export Excel", export_bank_verifications_path(**filter_params), class: "list-btn export" %>
-    </div>
   </div>
 
   <div class="vv-stats bv-stats">
@@ -36,7 +33,7 @@
   <% if @records.blank? %>
     <div class="fc-empty"><span aria-hidden="true">🏦</span><strong><%= @search.present? || @status ? "Is search se koi record nahi mila" : "Abhi tak koi bank verification nahi hua" %></strong><p>App se verify hone par yahan dikhega.</p></div>
   <% else %>
-    <p class="fc-count"><%= pluralize(@total_count, "record") %></p>
+    <div class="fc-toolbar"><span class="fc-count"><%= pluralize(@total_count, "record") %></span><%= link_to "⬇ Export Excel", export_bank_verifications_path(**filter_params), class: "list-btn export" %></div>
     <div class="vv-card">
       <div class="table-shell">
         <table class="module-table compact-table vv-table">

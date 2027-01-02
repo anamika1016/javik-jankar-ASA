@@ -12,7 +12,9 @@
         <% unless is_health %><label class="farmer-field"><span>Type</span><%= f.select :content_type, [["Warning", "warning"], ["Event", "event"], ["Update", "update"], ["News", "news"]] %></label><% end %>
         <label class="farmer-field"><span>Title / advisory heading</span><%= f.text_field :title, required: true %></label>
         <% if is_health %>
-          <label class="farmer-field"><span>Crop name</span><%= f.text_field :crop_name %></label>
+          <label class="farmer-field"><span>Crop Season</span><%= f.select :crop_season_name, options_for_select([['All Crop Seasons', '']] + @crop_options[:crop_seasons].map { |row| [row[:name], row[:name]] }, @post.crop_season_name), {}, data: { crop_filter: 'season' } %></label>
+          <label class="farmer-field"><span>Crop Type</span><%= f.select :crop_type_name, options_for_select([['All Crop Types', '']] + @crop_options[:crop_types].map { |row| [row[:name], row[:name]] }.uniq, @post.crop_type_name), {}, data: { crop_filter: 'type' } %></label>
+          <label class="farmer-field"><span>Crop</span><%= f.select :crop_name, options_for_select([['Select crop', '']] + @crop_options[:crops].map { |row| [row[:name], row[:name]] }.uniq, @post.crop_name), {}, data: { crop_filter: 'crop' } %></label>
           <label class="farmer-field"><span>Pest name</span><%= f.text_field :pest_name %></label>
           <label class="farmer-field"><span>Disease name</span><%= f.text_field :disease_name %></label>
           <label class="farmer-field"><span>Severity</span><%= f.select :severity, [["Low", "low"], ["Medium", "medium"], ["High", "high"], ["Critical", "critical"]], include_blank: "Select severity" %></label>

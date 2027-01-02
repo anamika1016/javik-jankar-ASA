@@ -71,7 +71,10 @@
       <section class="module-card">
         <div class="module-card-header">
           <h2><%= key.to_s.tr("_", " ").split.map(&:capitalize).join(" ") %></h2>
-          <span class="record-count"><%= rows.size %> records</span>
+          <div class="dashboard-actions">
+            <span class="record-count"><%= rows.size %> records</span>
+            <%= link_to "⬇ Export Excel", export_farmer360_path(mobile_no: @mobile_no, aadhaar_no: @aadhaar_no), class: "list-btn export" %>
+          </div>
         </div>
         <div class="table-shell">
           <table class="module-table compact-table">

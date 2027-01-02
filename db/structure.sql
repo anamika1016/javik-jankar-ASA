@@ -1684,7 +1684,9 @@ CREATE TABLE public.farmer_village_posts (
     affected_stage character varying,
     valid_until timestamp(6) without time zone,
     fco_name character varying,
-    to_name character varying
+    to_name character varying,
+    crop_season_name character varying,
+    crop_type_name character varying
 );
 
 
@@ -13552,6 +13554,7 @@ ALTER TABLE ONLY public.farmer_news_views
 SET search_path TO "$user", public;
 
 INSERT INTO "schema_migrations" (version) VALUES
+('20270102120000'),
 ('20270101120000'),
 ('20261228132000'),
 ('20261228130000'),

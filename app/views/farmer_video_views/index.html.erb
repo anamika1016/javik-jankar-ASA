@@ -9,9 +9,6 @@
       <h1>Video Views</h1>
       <p>Kis farmer ne kaunsa video kab, kitni baar aur kitne minute dekha.</p>
     </div>
-    <div class="dashboard-actions">
-      <%= link_to "⬇ Export Excel", export_farmer_video_views_path(**filters, tab: @tab), class: "list-btn export" %>
-    </div>
   </div>
 
   <div class="vv-stats">
@@ -32,6 +29,7 @@
       <% end %>
     </nav>
     <span class="fc-count"><%= pluralize(@total, "row") %></span>
+    <%= link_to "⬇ Export Excel", export_farmer_video_views_path(**filters, tab: @tab), class: "list-btn export" %>
   </div>
 
   <% if @page_rows.blank? %>

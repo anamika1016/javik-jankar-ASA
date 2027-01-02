@@ -14,7 +14,8 @@ class FarmerLocations
     "gram_panchayat_name" => "gram_panchayat", "village_name" => "village" }.freeze
 
   def self.options(values)
-    new(values).options
+    normalized = FIELDS.index_with { |field| (values[field] || values[field.to_sym]).to_s.strip }
+    Rails.cache.fetch(["farmer-location-options-v3", normalized], expires_in: 5.minutes) { new(normalized).options }
   end
 
   def self.state_options
@@ -23,7 +24,10 @@ class FarmerLocations
 
   def initialize(values)
     @values = FIELDS.to_h { |field| [field, (values[field] || values[field.to_sym]).to_s.strip] }
-    @offices = OfficeTerritoryDirectory.items
+    # Form navigation must use the warm/stale snapshot and never wait for the
+    # remote office API. The Office Setup screen is responsible for refreshing
+    # that source.
+    @offices = OfficeTerritoryDirectory.cached_items
     @by_id = @offices.index_by { |office| office["id"].to_s }
     @zones = @offices.flat_map { |office| Array(office["territory_zones"]) }
   end
