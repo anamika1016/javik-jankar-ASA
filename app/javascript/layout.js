@@ -1790,6 +1790,12 @@ function initDeferredLayoutPage() {
     const deadlineDay = Number(monthSelect.dataset.targetDeadlineDay || 7);
     const today = new Date(`${monthSelect.dataset.targetDeadlineToday}T00:00:00`);
     const savedMonth = (monthSelect.dataset.targetDeadlineSavedMonth || "").trim().toLowerCase();
+    let monthDates = {};
+    try {
+      monthDates = JSON.parse(monthSelect.dataset.targetDeadlineMonthDates || "{}") || {};
+    } catch (_error) {
+      monthDates = {};
+    }
     const monthLabel = (index) => TRAINING_MONTH_NAMES[index].charAt(0).toUpperCase() + TRAINING_MONTH_NAMES[index].slice(1);
 
     const refresh = () => {
@@ -1802,9 +1808,12 @@ function initDeferredLayoutPage() {
         const year = completion && completion.getMonth() === month
           ? completion.getFullYear()
           : [today.getFullYear() - 1, today.getFullYear(), today.getFullYear() + 1].reduce((best, candidate) => (monthsFromNow(candidate) < monthsFromNow(best) ? candidate : best));
-        const lastDate = new Date(year, month, deadlineDay);
+        // A month's own date (Target Mapping Deadline page) wins over the day.
+        const ownDate = monthDates[`${year}-${String(month + 1).padStart(2, "0")}`];
+        const lastDate = /^\d{4}-\d{2}-\d{2}$/.test(ownDate || "") ? new Date(`${ownDate}T00:00:00`) : new Date(year, month, deadlineDay);
         if (today > lastDate) {
-          message = `The last date to give targets for ${monthLabel(month)} ${year} was ${String(deadlineDay).padStart(2, "0")} ${monthLabel(month)} ${year}. Target submission is closed.`;
+          const lastLabel = `${String(lastDate.getDate()).padStart(2, "0")} ${monthLabel(lastDate.getMonth())} ${lastDate.getFullYear()}`;
+          message = `The last date to give targets for ${monthLabel(month)} ${year} was ${lastLabel}. Target submission is closed.`;
         }
       }
       warning.textContent = message;

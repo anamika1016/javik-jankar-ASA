@@ -997,10 +997,6 @@
       <div class="module-card-header">
         <h2>Target Mapping Deadline</h2>
       </div>
-      <p>
-        Abhi kisi mahine ka target usi mahine ki <strong><%= target_deadline_day %> tarikh</strong> tak diya ja sakta hai
-        (jaise January ka target <%= target_deadline_day %> January tak). Uske baad Target Mapping par warning aayegi aur Submit band rahega.
-      </p>
       <% if target_deadline_setting %>
         <p class="field-hint">Last changed <%= target_deadline_setting.updated_at.in_time_zone.strftime("%d/%m/%Y %I:%M %p") %><%= " by #{target_deadline_setting.updated_by}" if target_deadline_setting.updated_by.present? %>.</p>
       <% end %>
@@ -1009,13 +1005,84 @@
           <label>
             <span>Deadline Day <em>*</em></span>
             <input name="module_record[deadline_day]" type="number" min="1" max="28" step="1" value="<%= target_deadline_day %>" required>
-            <small class="field-hint">1 se 28 ke beech. Jaise 7 = January ka target 7 January tak.</small>
           </label>
         </div>
         <div class="form-actions">
           <button type="submit" class="btn btn-primary">Save Deadline</button>
         </div>
       <% end %>
+    </section>
+
+    <% target_month_dates = TargetMappingDeadline.month_dates %>
+    <section class="module-card">
+      <div class="module-card-header">
+        <h2>Month-wise Deadline</h2>
+      </div>
+      <%= form_with url: records_module_path(@slug), method: :post, html: { class: "module-entry-form" } do %>
+        <input type="hidden" name="module_record[deadline_action]" value="month_date">
+        <div class="module-form-grid user-registration-grid">
+          <label>
+            <span>Financial Year <em>*</em></span>
+            <select name="module_record[financial_year]" required>
+              <% TargetMappingDeadline.financial_year_options.each_with_index do |year, index| %>
+                <option value="<%= year %>" <%= "selected" if index == 1 %>><%= year %></option>
+              <% end %>
+            </select>
+          </label>
+          <label>
+            <span>Month <em>*</em></span>
+            <select name="module_record[month]" required>
+              <option value="">Select Month</option>
+              <% Date::MONTHNAMES.compact.rotate(3).each do |month| %>
+                <option value="<%= month %>"><%= month %></option>
+              <% end %>
+            </select>
+          </label>
+          <label>
+            <span>Last Date <em>*</em></span>
+            <input type="date" name="module_record[last_date]" required>
+          </label>
+        </div>
+        <div class="form-actions">
+          <button type="submit" class="btn btn-primary">Save Month Deadline</button>
+        </div>
+      <% end %>
+
+      <div class="table-shell">
+        <table class="module-table user-list-table">
+          <thead>
+            <tr>
+              <th>Target Month</th>
+              <th>Last Date</th>
+              <th>Status</th>
+              <th></th>
+            </tr>
+          </thead>
+          <tbody>
+            <% if target_month_dates.any? %>
+              <% target_month_dates.each do |month_key, last_date| %>
+                <% last_date = Date.iso8601(last_date) %>
+                <tr>
+                  <td><%= TargetMappingDeadline.month_key_label(month_key) %></td>
+                  <td><%= last_date.strftime("%d %B %Y") %></td>
+                  <td><%= Date.current > last_date ? "Closed" : "Open" %></td>
+                  <td>
+                    <%= form_with url: records_module_path(@slug), method: :post do %>
+                      <input type="hidden" name="module_record[deadline_action]" value="remove_month_date">
+                      <input type="hidden" name="module_record[month_key]" value="<%= month_key %>">
+                      <button type="submit" class="list-btn delete" onclick="return confirm('Remove this month deadline?')">Remove</button>
+                    <% end %>
+                  </td>
+                </tr>
+              <% end %>
+            <% else %>
+              <tr>
+                <td colspan="4">No month-wise deadline saved. Every month uses the Deadline Day above.</td>
+              </tr>
+            <% end %>
+          </tbody>
+        </table>
+      </div>
     </section>
 
   <% elsif @slug == "jeevika-jankar-bill-process" %>

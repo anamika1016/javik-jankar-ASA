@@ -593,7 +593,7 @@ class ModulesController < ApplicationController
     "target-mapping-deadline" => {
       title: "Target Mapping Deadline",
       group: "Target Mapping",
-      purpose: "Kisi mahine ka target us mahine ki kis tarikh tak diya ja sakta hai, wo din set karne ke liye.",
+      purpose: "Last day of the month for giving that month's targets.",
       fields: ["Deadline Day"]
     },
     "bill-process-deadline" => {
@@ -16030,16 +16030,47 @@ class ModulesController < ApplicationController
   # Saves the Target Mapping Deadline day in app_settings, like the Bill
   # Process Deadline.
   def save_target_mapping_deadline
-    errors = bill_process_deadline_error_messages(normalized_module_data)
+    data = normalized_module_data
+    updated_by = [current_app_user&.dig("name"), current_app_user&.dig("username")].map { |value| value.to_s.strip }.find(&:present?)
+    case data["deadline_action"].to_s
+    when "month_date"
+      save_target_mapping_month_deadline(data, updated_by)
+      return
+    when "remove_month_date"
+      TargetMappingDeadline.remove_month_date!(data["month_key"].to_s, updated_by: updated_by)
+      redirect_to module_path(TargetMappingDeadline::SLUG), notice: "Month deadline removed."
+      return
+    end
+
+    errors = bill_process_deadline_error_messages(data)
     if errors.any?
       flash.now[:alert] = errors.to_sentence
       render :show, status: :unprocessable_entity
       return
     end
 
-    updated_by = [current_app_user&.dig("name"), current_app_user&.dig("username")].map { |value| value.to_s.strip }.find(&:present?)
-    AppSetting.store!(TargetMappingDeadline::SETTING, normalized_module_data["deadline_day"].to_s.strip.to_i, updated_by: updated_by)
+    AppSetting.store!(TargetMappingDeadline::SETTING, data["deadline_day"].to_s.strip.to_i, updated_by: updated_by)
     redirect_to module_path(TargetMappingDeadline::SLUG), notice: "Target Mapping Deadline saved successfully."
+  end
+
+  # One month's own last date (Financial Year + Month), e.g. to reopen a past month.
+  def save_target_mapping_month_deadline(data, updated_by)
+    month_key = TargetMappingDeadline.month_key(data["financial_year"], data["month"])
+    last_date = Date.iso8601(data["last_date"].to_s) rescue nil
+    error = if month_key.nil?
+      "Please select Financial Year and Month."
+    elsif last_date.nil?
+      "Please select a valid Last Date."
+    end
+    if error
+      flash.now[:alert] = error
+      render :show, status: :unprocessable_entity
+      return
+    end
+
+    TargetMappingDeadline.store_month_date!(month_key, last_date, updated_by: updated_by)
+    redirect_to module_path(TargetMappingDeadline::SLUG),
+      notice: "#{TargetMappingDeadline.month_key_label(month_key)} targets can now be given until #{last_date.strftime('%d %B %Y')}."
   end
 
   # The saved deadline setting row, for the page's last-changed line.

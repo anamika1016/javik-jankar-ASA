@@ -86,7 +86,7 @@
 
             <label>
               <span>Month <em>*</em></span>
-              <select name="target_mapping[month_name]" required data-target-deadline-day="<%= TargetMappingDeadline.day %>" data-target-deadline-today="<%= Date.current.iso8601 %>" data-target-deadline-saved-month="<%= @edit_target&.month_name %>">
+              <select name="target_mapping[month_name]" required data-target-deadline-day="<%= TargetMappingDeadline.day %>" data-target-deadline-month-dates="<%= html_escape(TargetMappingDeadline.month_dates.to_json) %>" data-target-deadline-today="<%= Date.current.iso8601 %>" data-target-deadline-saved-month="<%= @edit_target&.month_name %>">
                 <option value="">Select Month</option>
                 <% @month_options.each do |option| %>
                   <option value="<%= option %>" <%= "selected" if @edit_target&.month_name.to_s == option.to_s %>><%= option %></option>
