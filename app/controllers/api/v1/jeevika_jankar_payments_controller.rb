@@ -65,7 +65,8 @@ module Api
         month = selected_month.presence || months.first
         records = bill_records.select do |record|
           calculator.send(:jeevika_bill_final_approved?, record) &&
-            (month.blank? || same_text?(record.data["bill_month"], month))
+            (month.blank? || same_text?(record.data["bill_month"], month)) &&
+            own_payment_record?(record)
         end
         rows = records.map { |record| payment_payload_for(record) }
 
@@ -86,7 +87,8 @@ module Api
         month = selected_month
         records = bill_records.select do |record|
           calculator.send(:jeevika_bill_final_approved?, record) &&
-            (month.blank? || same_text?(record.data["bill_month"], month))
+            (month.blank? || same_text?(record.data["bill_month"], month)) &&
+            own_payment_record?(record)
         end
         rows = records.map { |record| payment_payload_for(record) }
         headers = ["Bill ID", "Jeevika Jankar", "Financial Year", "Bill Month", "Activity Groups", "Activity Names", "Target", "Achievement", "Amount", "Status"]
@@ -415,6 +417,11 @@ module Api
 
       def payment_list_user?
         calculator.send(:jeevika_jankar_payment_list_user?)
+      end
+
+      # A Jeevika Jankar given the payment menu sees only their own bills.
+      def own_payment_record?(record)
+        !calculator.send(:vrp_login_user?) || calculator.send(:jeevika_jankar_bill_record_visible?, record)
       end
 
       def payment_access_denied

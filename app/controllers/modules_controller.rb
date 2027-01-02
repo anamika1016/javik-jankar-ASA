@@ -10003,6 +10003,8 @@ class ModulesController < ApplicationController
         # expanding nested bill details for every cached bill first.
         records = records.select { |record| jeevika_bill_final_approved?(record) }
         preload_bill_list_identities!(records)
+        # A Jeevika Jankar given a payment menu sees only their own bills.
+        records = records.select { |record| jeevika_jankar_bill_record_visible?(record) } if vrp_login_user?
       else
         # The Bill List visibility predicate deliberately uses JJ identity,
         # therefore it must retain the preload-before-filter ordering.
@@ -14889,6 +14891,13 @@ class ModulesController < ApplicationController
   def jeevika_jankar_bill_record_visible?(record)
     return true if admin_dashboard_user?
     return false unless record&.data.present?
+    # A Jeevika Jankar login sees only their own bills, whatever menus Access
+    # Control gives them. The creator and registration checks below compare
+    # User ids, which can equal a Jeevika Jankar's id.
+    if vrp_login_user?
+      vrp = jeevika_bill_vrp_for_visibility(record)
+      return vrp.present? && vrp.id.to_s == current_vrp_record&.id.to_s
+    end
     if jeevika_bill_staff_scope.present?
       vrp = jeevika_bill_vrp_for_visibility(record)
       return false unless vrp
@@ -14927,7 +14936,7 @@ class ModulesController < ApplicationController
 
   def jeevika_jankar_bill_downloadable?(record)
     return true if jeevika_jankar_bill_record_visible?(record)
-    return true if jeevika_bill_final_approved?(record) && jeevika_jankar_payment_list_user?
+    return true if jeevika_bill_final_approved?(record) && jeevika_jankar_payment_list_user? && !vrp_login_user?
 
     false
   end
