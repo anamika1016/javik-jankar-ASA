@@ -1594,7 +1594,7 @@ class ModulesController < ApplicationController
     if duplicate_access_control_record?(record.data)
       @records = module_records_required_for_show? ? module_records : []
       prepare_jeevika_jankar_bill_data if @slug == "jeevika-jankar-bill-process"
-      flash.now[:alert] = "Access control for this stakeholder and role already exists."
+      flash.now[:alert] = access_control_duplicate_message(record.data)
       render :show, status: :unprocessable_entity
       return
     end
@@ -1802,11 +1802,11 @@ class ModulesController < ApplicationController
       return
     end
 
-    if duplicate_access_control_record?(next_data, except_id: record.id)
+    if duplicate_access_control_record?(next_data, except_id: record.id, previous_data: previous_data)
       @record = record
       @records = module_records_required_for_show? ? module_records : []
       prepare_jeevika_jankar_bill_data if @slug == "jeevika-jankar-bill-process"
-      flash.now[:alert] = "Access control for this stakeholder and role already exists."
+      flash.now[:alert] = access_control_duplicate_message(next_data, except_id: record.id, previous_data: previous_data)
       render :show, status: :unprocessable_entity
       return
     end
@@ -1941,7 +1941,11 @@ class ModulesController < ApplicationController
     end
 
     result = import_module_records(params[:file])
-    redirect_to module_path(@slug), notice: "#{@module[:title]} uploaded successfully. #{result[:imported]} records created."
+    notice = "#{@module[:title]} uploaded successfully. #{result[:imported]} records created."
+    if result[:skipped_jj_types].present?
+      notice += " Skipped Jeevika Jankar Type #{result[:skipped_jj_types].to_sentence}: access already exists, edit that record instead."
+    end
+    redirect_to module_path(@slug), notice: notice
   rescue ArgumentError, ActiveRecord::RecordInvalid => e
     redirect_to module_path(@slug), alert: e.message
   end
@@ -2129,6 +2133,14 @@ class ModulesController < ApplicationController
     load_module!
     record = ModuleEntry.find(params[:id])
     next_status = params[:status].presence_in(["Active", "Inactive"]) || "Active"
+    # Activating a second access record for a Jeevika Jankar Type would add its
+    # menus to every login of that type.
+    if next_status == "Active" && record_source_slug == "access-control" &&
+        normalized_access_value(record.data["status"].presence || "Active") != "active" &&
+        jeevika_jankar_type_access_record(record.data.merge("status" => "Active"), except_id: record.id)
+      redirect_to module_path(@slug), status: :see_other, alert: access_control_duplicate_message(record.data.merge("status" => "Active"), except_id: record.id)
+      return
+    end
 
     if record.update(data: record.data.merge("status" => next_status))
       sync_vrp_master_record(record)
@@ -11064,6 +11076,7 @@ class ModulesController < ApplicationController
     raise ArgumentError, "No matching headers found. Use: #{@module[:fields].join(", ")}." if header_keys.compact.blank?
 
     imported = 0
+    skipped_jj_types = []
     rows.each do |row|
       data = {}
       header_keys.each_with_index do |key, index|
@@ -11075,13 +11088,21 @@ class ModulesController < ApplicationController
       next if data.blank?
 
       data["status"] = "Active" if @module[:fields].include?("Status") && data["status"].blank?
+      # One active access record per Jeevika Jankar Type (see jeevika_jankar_type_access_record).
+      if record_source_slug == "access-control" && jeevika_jankar_type_access_record(data)
+        skipped_jj_types << data["jeevika_jankar_type"]
+        next
+      end
       ModuleEntry.create!(module_slug: @slug, data: data)
       imported += 1
     end
 
+    if skipped_jj_types.any? && imported.zero?
+      raise ArgumentError, "Access control already exists for Jeevika Jankar Type #{skipped_jj_types.uniq.to_sentence}. Edit that record instead."
+    end
     raise ArgumentError, "No valid records found in uploaded file." if imported.zero?
 
-    { imported: imported }
+    { imported: imported, skipped_jj_types: skipped_jj_types.uniq }
   end
 
   def module_import_header_key(header)
@@ -11818,7 +11839,9 @@ class ModulesController < ApplicationController
         ].map { |value| normalize_dashboard_text(value) }
         values.none?(&:blank?) && other_target_record_matches_target?(target, *values)
       end
-    end.flat_map { |record| module_upload_public_urls(record.data["attachment_upload"]) }.uniq
+    # Attachment Upload holds the PDF/Excel paperwork and Field Photo the
+    # photos; the bill shows the photos under Attachment and the rest as Files.
+    end.flat_map { |record| module_upload_public_urls(record.data["attachment_upload"]) + module_upload_public_urls(record.data["field_photo"]) }.uniq
   end
 
   def jeevika_bill_attachment_rows(record)
@@ -15508,9 +15531,10 @@ class ModulesController < ApplicationController
     value.to_s.sub(/\s*\([^)]*\)\s*\z/, "").squish.downcase
   end
 
-  def duplicate_access_control_record?(data, except_id: nil)
+  def duplicate_access_control_record?(data, except_id: nil, previous_data: nil)
     return false unless record_source_slug == "access-control"
     return false unless model_ready?(:ModuleEntry)
+    return true if jeevika_jankar_type_access_record(data, except_id: except_id, previous_data: previous_data)
 
     stakeholder = normalized_access_value(data["stakeholder_name"].presence || data["stakeholder"])
     stakeholder_role = normalized_access_value(data["stakeholder_role"].presence || data["stakeholder_person_type"])
@@ -15533,6 +15557,35 @@ class ModulesController < ApplicationController
           normalized_access_value(record.data["jeevika_jankar_type"].presence || record.data["vrp_type"].presence || record.data["select_vrp_type"]) == vrp_type &&
           normalized_access_value(record.data["status"].presence || "Active") == "active"
       end
+  end
+
+  # A Jeevika Jankar login gets the menus of every active access record with
+  # its Jeevika Jankar Type, whatever the Stakeholder or Role. So each type
+  # may have only one active record: a second one silently adds its menus.
+  # An edit that keeps the record's type and active status (e.g. changing its
+  # ticks) is always allowed, so records saved before this rule can be fixed.
+  def jeevika_jankar_type_access_record(data, except_id: nil, previous_data: nil)
+    vrp_type = normalized_access_value(data["jeevika_jankar_type"].presence || data["vrp_type"].presence || data["select_vrp_type"])
+    return if vrp_type.blank? || normalized_access_value(data["status"].presence || "Active") != "active"
+    if previous_data
+      previous_type = normalized_access_value(previous_data["jeevika_jankar_type"].presence || previous_data["vrp_type"].presence || previous_data["select_vrp_type"])
+      return if previous_type == vrp_type && normalized_access_value(previous_data["status"].presence || "Active") == "active"
+    end
+
+    ModuleMirror.relation_for("access-control").where.not(id: except_id).find do |record|
+      record_data = record.data || {}
+      normalized_access_value(record_data["jeevika_jankar_type"].presence || record_data["vrp_type"].presence || record_data["select_vrp_type"]) == vrp_type &&
+        normalized_access_value(record_data["status"].presence || "Active") == "active" &&
+        %w[deleted is_deleted discarded].none? { |key| %w[1 true yes deleted].include?(normalized_access_value(record_data[key])) }
+    end
+  end
+
+  def access_control_duplicate_message(data, except_id: nil, previous_data: nil)
+    existing = jeevika_jankar_type_access_record(data, except_id: except_id, previous_data: previous_data)
+    return "Access control for this stakeholder and role already exists." unless existing
+
+    vrp_type = existing.data["jeevika_jankar_type"].presence || existing.data["vrp_type"].presence || existing.data["select_vrp_type"]
+    "Access control for Jeevika Jankar Type \"#{vrp_type}\" already exists. Edit that record in Access Control List instead of adding another."
   end
 
   def gram_panchayat_location_records

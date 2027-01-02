@@ -48,4 +48,17 @@ class JeevikaBillOtherActivityUploadsTest < ActiveSupport::TestCase
       controller.send(:jeevika_bill_other_activity_uploads, { "target_mapping_ids" => ["12345"] })
     assert_empty controller.send(:jeevika_bill_other_activity_uploads, {})
   end
+
+  test "bill attachments include the Other Target Field Photo next to the paperwork" do
+    controller = ModulesController.new
+    controller.define_singleton_method(:module_upload_public_urls) { |value| Array(value).compact_blank }
+    ModuleRecord.create!(module_slug: "other-target", data: {
+      "target_mapping_id" => "777", "attachment_upload" => ["/uploads/module_records/report.pdf"],
+      "field_photo" => ["/uploads/module_records/field-1.jpg", "/uploads/module_records/field-2.jpeg"]
+    })
+
+    uploads = controller.send(:jeevika_bill_other_activity_uploads, { "target_mapping_ids" => ["777"] })
+    assert_equal ["/uploads/module_records/report.pdf", "/uploads/module_records/field-1.jpg", "/uploads/module_records/field-2.jpeg"], uploads
+    assert_equal 2, uploads.count { |url| controller.send(:jeevika_bill_image_upload?, url) }
+  end
 end
