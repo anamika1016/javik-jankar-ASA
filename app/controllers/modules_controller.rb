@@ -86,6 +86,8 @@ class ModulesController < ApplicationController
   # Which saved list a bill's daily worksheet lines are read from, first match wins.
   BILL_PROCESS_DEADLINE_SLUG = "bill-process-deadline".freeze
   BILL_PROCESS_DEADLINE_SETTING = "bill_process_deadline_day".freeze
+  # Month-wise last dates saved on the Bill Process Deadline page.
+  BILL_PROCESS_MONTH_DATES_SETTING = "bill_process_month_deadlines".freeze
   # Months opened for new bills beyond the current one, for now (YYYY-MM).
   # Empty this list to go back to the current month only.
   TEMPORARY_EXTRA_BILL_MONTHS = %w[].freeze
@@ -599,7 +601,7 @@ class ModulesController < ApplicationController
     "bill-process-deadline" => {
       title: "Bill Process Deadline",
       group: "Jeevika Jankar Bill",
-      purpose: "Kisi mahine ka bill agle mahine ki kis tarikh tak ban sakta hai, wo din set karne ke liye.",
+      purpose: "Day of the next month until which a month's bill can be made.",
       fields: ["Deadline Day"]
     },
     "jeevika-jankar-bill-list" => {
@@ -16015,6 +16017,9 @@ class ModulesController < ApplicationController
   # than module storage, which needs every new module registered in the
   # database first.
   def save_bill_process_deadline
+    updated_by = [current_app_user&.dig("name"), current_app_user&.dig("username")].map { |value| value.to_s.strip }.find(&:present?)
+    return if save_month_deadline_action(bill_process_month_list, BILL_PROCESS_DEADLINE_SLUG, "bills can now be made", updated_by)
+
     errors = bill_process_deadline_error_messages(normalized_module_data)
     if errors.any?
       flash.now[:alert] = errors.to_sentence
@@ -16022,7 +16027,6 @@ class ModulesController < ApplicationController
       return
     end
 
-    updated_by = [current_app_user&.dig("name"), current_app_user&.dig("username")].map { |value| value.to_s.strip }.find(&:present?)
     AppSetting.store!(BILL_PROCESS_DEADLINE_SETTING, normalized_module_data["deadline_day"].to_s.strip.to_i, updated_by: updated_by)
     redirect_to module_path(BILL_PROCESS_DEADLINE_SLUG), notice: "Bill Process Deadline saved successfully."
   end
@@ -16032,15 +16036,7 @@ class ModulesController < ApplicationController
   def save_target_mapping_deadline
     data = normalized_module_data
     updated_by = [current_app_user&.dig("name"), current_app_user&.dig("username")].map { |value| value.to_s.strip }.find(&:present?)
-    case data["deadline_action"].to_s
-    when "month_date"
-      save_target_mapping_month_deadline(data, updated_by)
-      return
-    when "remove_month_date"
-      TargetMappingDeadline.remove_month_date!(data["month_key"].to_s, updated_by: updated_by)
-      redirect_to module_path(TargetMappingDeadline::SLUG), notice: "Month deadline removed."
-      return
-    end
+    return if save_month_deadline_action(TargetMappingDeadline.month_list, TargetMappingDeadline::SLUG, "targets can now be given", updated_by)
 
     errors = bill_process_deadline_error_messages(data)
     if errors.any?
@@ -16053,9 +16049,25 @@ class ModulesController < ApplicationController
     redirect_to module_path(TargetMappingDeadline::SLUG), notice: "Target Mapping Deadline saved successfully."
   end
 
-  # One month's own last date (Financial Year + Month), e.g. to reopen a past month.
-  def save_target_mapping_month_deadline(data, updated_by)
-    month_key = TargetMappingDeadline.month_key(data["financial_year"], data["month"])
+  # Month-wise Deadline form on a deadline page: saves one month's own last
+  # date (Financial Year + Month), e.g. to reopen a past month, or removes it.
+  # Returns false for the page's other forms.
+  def save_month_deadline_action(list, slug, opened_text, updated_by)
+    data = normalized_module_data
+    case data["deadline_action"].to_s
+    when "month_date"
+      save_month_deadline(list, slug, opened_text, data, updated_by)
+    when "remove_month_date"
+      list.remove!(data["month_key"].to_s, updated_by: updated_by)
+      redirect_to module_path(slug), notice: "Month deadline removed."
+    else
+      return false
+    end
+    true
+  end
+
+  def save_month_deadline(list, slug, opened_text, data, updated_by)
+    month_key = MonthDeadlineList.month_key(data["financial_year"], data["month"])
     last_date = Date.iso8601(data["last_date"].to_s) rescue nil
     error = if month_key.nil?
       "Please select Financial Year and Month."
@@ -16068,9 +16080,9 @@ class ModulesController < ApplicationController
       return
     end
 
-    TargetMappingDeadline.store_month_date!(month_key, last_date, updated_by: updated_by)
-    redirect_to module_path(TargetMappingDeadline::SLUG),
-      notice: "#{TargetMappingDeadline.month_key_label(month_key)} targets can now be given until #{last_date.strftime('%d %B %Y')}."
+    list.store!(month_key, last_date, updated_by: updated_by)
+    redirect_to module_path(slug),
+      notice: "#{MonthDeadlineList.label(month_key)} #{opened_text} until #{last_date.strftime('%d %B %Y')}."
   end
 
   # The saved deadline setting row, for the page's last-changed line.
@@ -16104,11 +16116,25 @@ class ModulesController < ApplicationController
   helper_method :month_master_month_options
 
   # Extra months (first day of each) opened for now, so their bills can be
-  # made after their deadline.
+  # made after their deadline: the fixed list plus every month given its own
+  # last date on the Bill Process Deadline page, until that date passes.
   def bill_process_extra_months
-    @bill_process_extra_months ||= TEMPORARY_EXTRA_BILL_MONTHS.filter_map { |value| Date.strptime("#{value}-01", "%Y-%m-%d") rescue nil }.uniq.sort
+    @bill_process_extra_months ||= begin
+      fixed = TEMPORARY_EXTRA_BILL_MONTHS.filter_map { |value| Date.strptime("#{value}-01", "%Y-%m-%d") rescue nil }
+      month_wise = bill_process_month_list.dates.filter_map do |month_key, last_date|
+        Date.strptime("#{month_key}-01", "%Y-%m-%d") if Date.current <= Date.iso8601(last_date)
+      rescue ArgumentError
+        nil
+      end
+      (fixed + month_wise).uniq.sort
+    end
   end
   helper_method :bill_process_extra_months
+
+  def bill_process_month_list
+    MonthDeadlineList.new(BILL_PROCESS_MONTH_DATES_SETTING)
+  end
+  helper_method :bill_process_month_list
 
   # The months a new bill can be made for: the open month and the extras.
   def jeevika_bill_allowed_months
@@ -16132,6 +16158,9 @@ class ModulesController < ApplicationController
     return [] if jeevika_bill_previously_made?(data)
 
     month_label = Date.new(deadline.prev_month.year, deadline.prev_month.month, 1).strftime("%B %Y")
+    # A month-wise last date that has passed is the one to name.
+    own_date = bill_process_month_list.dates[bill_month.strftime("%Y-%m")]
+    deadline = [deadline, Date.iso8601(own_date)].max if own_date
     ["#{month_label} ka bill #{deadline.strftime("%d/%m/%Y")} tak hi ban sakta tha. Ab ye bill nahi ban sakta."]
   end
 
