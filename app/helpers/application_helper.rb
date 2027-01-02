@@ -362,7 +362,8 @@ module ApplicationHelper
         # ["VRP ICS Mapping", :route, :vrp_ics_mappings_path],
         ["Target Mapping Master", :route, :target_mappings_path],
         ["Recent Target Mappings", :route, :recent_target_mappings_path],
-        ["JJ Mapped Farmers", :route, :jj_mapped_farmers_path]
+        ["JJ Mapped Farmers", :route, :jj_mapped_farmers_path],
+        ["Target Mapping Deadline", :module, "target-mapping-deadline"]
       ]
     },
     {
@@ -395,7 +396,8 @@ module ApplicationHelper
         ["Payment List", :module, "jeevika-jankar-payment-list"],
         ["Payment List Detail", :module, "jeevika-jankar-payment-list-detail"],
         ["Completed Payment List", :module, "jeevika-jankar-completed-payment-list"],
-        ["Bill Process Deadline", :module, "bill-process-deadline"]
+        ["Bill Process Deadline", :module, "bill-process-deadline"],
+        ["Bill Approval Deadline", :module, "bill-approval-deadline"]
       ]
     },
     {

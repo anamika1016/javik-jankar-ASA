@@ -61,6 +61,10 @@ class TargetMappingsController < ApplicationController
   end
 
   def create
+    if (deadline_error = target_deadline_error)
+      redirect_to target_mappings_path, alert: deadline_error
+      return
+    end
     if (opg_error = training_target_opg_error)
       redirect_to target_mappings_path, alert: opg_error
       return
@@ -793,6 +797,17 @@ class TargetMappingsController < ApplicationController
 
   def target_village_param
     params[:village_ids].presence || params[:village_id]
+  end
+
+  # A month's targets close after its deadline day (Target Mapping Deadline
+  # page). A saved target kept on its own month can still be edited.
+  def target_deadline_error
+    month_name = params.dig(:target_mapping, :month_name).to_s.strip
+    return if month_name.blank?
+    return if editable_target&.month_name.to_s.strip.casecmp?(month_name)
+
+    completion_date = Date.iso8601(params.dig(:target_mapping, :completion_date).to_s) rescue nil
+    TargetMappingDeadline.error_message(month_name, completion_date: completion_date)
   end
 
   def editable_target

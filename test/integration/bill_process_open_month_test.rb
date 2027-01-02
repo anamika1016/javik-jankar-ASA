@@ -19,18 +19,13 @@ class BillProcessOpenMonthTest < ActionDispatch::IntegrationTest
   end
 
   test "only the open month is offered for a new bill" do
-    # October and November are open for now (TEMPORARY_EXTRA_BILL_MONTHS).
-    travel_to(Date.new(2026, 12, 28)) { assert_equal %w[October November December], month_options }
+    travel_to(Date.new(2026, 12, 28)) { assert_equal ["December"], month_options }
   end
 
   test "until the deadline day last month is still the one offered" do
     AppSetting.store!("bill_process_deadline_day", "5")
-    travel_to(Date.new(2027, 1, 4)) { assert_equal %w[October November December], month_options }
-    travel_to(Date.new(2027, 1, 6)) { assert_equal %w[October November January], month_options }
-  end
-
-  test "the months opened for now are offered with the current one, in order" do
-    travel_to(Date.new(2026, 12, 31)) { assert_equal %w[October November December], month_options }
+    travel_to(Date.new(2027, 1, 4)) { assert_equal ["December"], month_options }
+    travel_to(Date.new(2027, 1, 6)) { assert_equal ["January"], month_options }
   end
 
 end

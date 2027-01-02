@@ -1775,6 +1775,61 @@ function initDeferredLayoutPage() {
     if (dateInput) initTrainingDateMonthLimit(monthSelect, dateInput, null, "nearest");
   });
 
+  // Target Mapping deadline: a month's targets close after its deadline day
+  // (Target Mapping Deadline page). Show a warning and disable Submit; the
+  // server refuses it too. A saved target kept on its own month stays editable.
+  document.querySelectorAll("select[data-target-deadline-day]").forEach((monthSelect) => {
+    if (monthSelect.dataset.targetDeadlineBound === "true") return;
+    monthSelect.dataset.targetDeadlineBound = "true";
+    const form = monthSelect.closest("form");
+    const warning = form?.querySelector("[data-target-deadline-warning]");
+    const submit = form?.querySelector("[data-target-submit]");
+    const dateInput = form?.querySelector('input[type="date"][name="target_mapping[completion_date]"]');
+    if (!form || !warning || !submit) return;
+
+    const deadlineDay = Number(monthSelect.dataset.targetDeadlineDay || 7);
+    const today = new Date(`${monthSelect.dataset.targetDeadlineToday}T00:00:00`);
+    const savedMonth = (monthSelect.dataset.targetDeadlineSavedMonth || "").trim().toLowerCase();
+    let monthDates = {};
+    try {
+      monthDates = JSON.parse(monthSelect.dataset.targetDeadlineMonthDates || "{}") || {};
+    } catch (_error) {
+      monthDates = {};
+    }
+    const monthLabel = (index) => TRAINING_MONTH_NAMES[index].charAt(0).toUpperCase() + TRAINING_MONTH_NAMES[index].slice(1);
+
+    const refresh = () => {
+      const monthName = monthSelect.value.trim();
+      const month = TRAINING_MONTH_NAMES.indexOf(monthName.split(/\s+/)[0].toLowerCase());
+      let message = "";
+      if (month >= 0 && !Number.isNaN(today.getTime()) && monthName.toLowerCase() !== savedMonth) {
+        const completion = /^\d{4}-\d{2}-\d{2}$/.test(dateInput?.value || "") ? new Date(`${dateInput.value}T00:00:00`) : null;
+        const monthsFromNow = (year) => Math.abs((year - today.getFullYear()) * 12 + month - today.getMonth());
+        const year = completion && completion.getMonth() === month
+          ? completion.getFullYear()
+          : [today.getFullYear() - 1, today.getFullYear(), today.getFullYear() + 1].reduce((best, candidate) => (monthsFromNow(candidate) < monthsFromNow(best) ? candidate : best));
+        // A month's own date (Target Mapping Deadline page) wins over the day.
+        const ownDate = monthDates[`${year}-${String(month + 1).padStart(2, "0")}`];
+        const lastDate = /^\d{4}-\d{2}-\d{2}$/.test(ownDate || "") ? new Date(`${ownDate}T00:00:00`) : new Date(year, month, deadlineDay);
+        if (today > lastDate) {
+          const lastLabel = `${String(lastDate.getDate()).padStart(2, "0")} ${monthLabel(lastDate.getMonth())} ${lastDate.getFullYear()}`;
+          message = `The last date to give targets for ${monthLabel(month)} ${year} was ${lastLabel}. Target submission is closed.`;
+        }
+      }
+      warning.textContent = message;
+      warning.hidden = !message;
+      submit.disabled = Boolean(message);
+    };
+
+    monthSelect.addEventListener("change", refresh);
+    dateInput?.addEventListener("change", refresh);
+    form.addEventListener("submit", (event) => {
+      refresh();
+      if (submit.disabled) event.preventDefault();
+    });
+    refresh();
+  });
+
   // Seed Product form: the Seed Variety list only shows varieties of the chosen seed crop.
   document.querySelectorAll("[data-seed-product-form]").forEach((formShell) => {
     const cropSelect = formShell.querySelector("[data-seed-product-crop-select]");
@@ -5605,9 +5660,12 @@ function initDeferredLayoutPage() {
     const rows = Array.from(table.querySelectorAll("tbody tr"));
     const dataRows = rows.filter((row) => !row.dataset.emptyRow);
     const columnFilters = JSON.parse(table.dataset.columnFilters || "{}");
+    const monthValue = (table.dataset.monthFilterValue || "").toLowerCase();
+    const monthColumn = Number(table.dataset.monthFilterColumn);
     const matchedRows = dataRows.filter((row) => {
       const globalMatch = !query || row.textContent.toLowerCase().includes(query);
       if (!globalMatch) return false;
+      if (monthValue && (row.children[monthColumn]?.textContent || "").trim().toLowerCase() !== monthValue) return false;
 
       return Object.entries(columnFilters).every(([columnIndex, filter]) => {
         const cellText = (row.children[Number(columnIndex)]?.textContent || "").toLowerCase();
@@ -5768,6 +5826,65 @@ function initDeferredLayoutPage() {
     shell.insertAdjacentElement("beforebegin", controls);
   };
 
+  // Adds a "Month" dropdown beside the search box of any list table that has a
+  // Month column. Pages that already have their own server-side month filter
+  // keep it and get nothing extra.
+  const MONTH_NAMES = ["january", "february", "march", "april", "may", "june", "july", "august", "september", "october", "november", "december"];
+  const monthIndexOf = (text) => MONTH_NAMES.findIndex((name) => text.toLowerCase().includes(name.slice(0, 3)));
+  const pageHasOwnMonthFilter = () => Array.from(document.querySelectorAll("select[name]")).some((select) => {
+    const name = select.name.toLowerCase();
+    return !name.startsWith("module_record") && /(^|_)month$/.test(name);
+  });
+
+  const ensureMonthFilter = (table) => {
+    if (table.dataset.monthFilterReady || table.dataset.noMonthFilter === "true") return;
+    table.dataset.monthFilterReady = "true";
+    if (pageHasOwnMonthFilter()) return;
+
+    const headers = Array.from(table.querySelectorAll("thead th"));
+    const headerText = (header) => (header.querySelector(".column-filter-label")?.textContent || header.textContent).trim();
+    const columnIndex = headers.findIndex((header) => /month/i.test(headerText(header)));
+    if (columnIndex < 0) return;
+
+    const months = new Map();
+    table.querySelectorAll("tbody tr").forEach((row) => {
+      if (row.dataset.emptyRow) return;
+      const value = (row.children[columnIndex]?.textContent || "").trim();
+      if (value && monthIndexOf(value) >= 0 && !months.has(value.toLowerCase())) months.set(value.toLowerCase(), value);
+    });
+    if (months.size === 0) return;
+
+    const search = document.querySelector(`[data-table-search='${table.id}']`);
+    const searchBox = search?.closest(".list-search");
+    if (!searchBox) return;
+
+    const wrapper = document.createElement("div");
+    wrapper.className = "bill-month-inline auto-month-filter";
+    const label = document.createElement("label");
+    label.textContent = headerText(headers[columnIndex]);
+    label.htmlFor = `${table.id}_month_filter`;
+    const select = document.createElement("select");
+    select.id = `${table.id}_month_filter`;
+    select.dataset.monthFilterFor = table.id;
+    select.innerHTML = '<option value="">All Months</option>';
+    Array.from(months.values())
+      .sort((left, right) => monthIndexOf(left) - monthIndexOf(right) || left.localeCompare(right))
+      .forEach((month) => {
+        const option = document.createElement("option");
+        option.value = month;
+        option.textContent = month;
+        select.appendChild(option);
+      });
+    select.addEventListener("change", () => {
+      table.dataset.monthFilterValue = select.value;
+      paginateTable(table, 1);
+    });
+    table.dataset.monthFilterColumn = String(columnIndex);
+    wrapper.appendChild(label);
+    wrapper.appendChild(select);
+    searchBox.insertAdjacentElement("afterend", wrapper);
+  };
+
   const ensureTablePagination = (table) => {
     if (!table.id || document.querySelector(`[data-pagination-for='${table.id}']`)) return;
 
@@ -5815,6 +5932,7 @@ function initDeferredLayoutPage() {
       const largeTable = table.dataset.fastOpenTable === "true" || rows.length > 250;
       ensureTableSearch(table, index);
       ensureTablePagination(table);
+      ensureMonthFilter(table);
       if (!largeTable) {
         sortTableRowsAlphabetically(table);
         setupColumnFilters(table);

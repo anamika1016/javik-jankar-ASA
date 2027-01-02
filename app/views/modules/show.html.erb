@@ -485,8 +485,16 @@
         </div>
 
         <% if jeevika_bill_current_approver?(detail_record) && jeevika_bill_status_label(detail_record).include?("Pending") %>
+          <% approval_lock = jeevika_bill_approval_lock_message(detail_record) %>
+          <% if approval_lock %>
+            <p class="target-deadline-warning" role="alert"><%= approval_lock %></p>
+          <% end %>
           <div class="module-form-actions">
-            <button type="button" class="list-btn active" data-open-approval-modal data-approval-action="approve" data-approval-url="<%= approve_bill_module_record_path("jeevika-jankar-bill-list", detail_record) %>">Approve</button>
+            <% if approval_lock %>
+              <button type="button" class="list-btn active" disabled title="<%= approval_lock %>">Approve</button>
+            <% else %>
+              <button type="button" class="list-btn active" data-open-approval-modal data-approval-action="approve" data-approval-url="<%= approve_bill_module_record_path("jeevika-jankar-bill-list", detail_record) %>">Approve</button>
+            <% end %>
             <button type="button" class="list-btn deactive" data-open-approval-modal data-approval-action="reject" data-approval-url="<%= reject_bill_module_record_path("jeevika-jankar-bill-list", detail_record) %>">Reject</button>
             <button type="button" class="list-btn deactive" data-open-approval-modal data-approval-action="return" data-approval-url="<%= return_bill_module_record_path("jeevika-jankar-bill-list", detail_record) %>">Return</button>
           </div>
@@ -969,10 +977,6 @@
       <div class="module-card-header">
         <h2>Bill Process Deadline</h2>
       </div>
-      <p>
-        Abhi kisi mahine ka bill agle mahine ki <strong><%= bill_process_deadline_day %> tarikh</strong> tak ban sakta hai
-        (jaise December ka bill <%= bill_process_deadline_day %> January tak).
-      </p>
       <% if deadline_setting %>
         <p class="field-hint">Last changed <%= deadline_setting.updated_at.in_time_zone.strftime("%d/%m/%Y %I:%M %p") %><%= " by #{deadline_setting.updated_by}" if deadline_setting.updated_by.present? %>.</p>
       <% end %>
@@ -981,13 +985,124 @@
           <label>
             <span>Deadline Day <em>*</em></span>
             <input name="module_record[deadline_day]" type="number" min="1" max="28" step="1" value="<%= bill_process_deadline_day %>" required>
-            <small class="field-hint">1 se 28 ke beech. Jaise 3 = December ka bill 3 January tak.</small>
           </label>
         </div>
         <div class="form-actions">
           <button type="submit" class="btn btn-primary">Save Deadline</button>
         </div>
       <% end %>
+    </section>
+
+    <%= render "modules/month_deadline_list", slug: @slug, month_dates: bill_process_month_list.dates,
+          month_heading: "Bill Month", empty_text: "No month-wise deadline saved. Every month uses the Deadline Day above." %>
+
+  <% elsif @slug == "target-mapping-deadline" %>
+    <% target_deadline_setting = TargetMappingDeadline.setting %>
+    <% target_deadline_day = TargetMappingDeadline.day %>
+    <section class="module-card">
+      <div class="module-card-header">
+        <h2>Target Mapping Deadline</h2>
+      </div>
+      <% if target_deadline_setting %>
+        <p class="field-hint">Last changed <%= target_deadline_setting.updated_at.in_time_zone.strftime("%d/%m/%Y %I:%M %p") %><%= " by #{target_deadline_setting.updated_by}" if target_deadline_setting.updated_by.present? %>.</p>
+      <% end %>
+      <%= form_with url: records_module_path(@slug), method: :post, html: { class: "module-entry-form" } do %>
+        <div class="module-form-grid user-registration-grid">
+          <label>
+            <span>Deadline Day <em>*</em></span>
+            <input name="module_record[deadline_day]" type="number" min="1" max="28" step="1" value="<%= target_deadline_day %>" required>
+          </label>
+        </div>
+        <div class="form-actions">
+          <button type="submit" class="btn btn-primary">Save Deadline</button>
+        </div>
+      <% end %>
+    </section>
+
+    <%= render "modules/month_deadline_list", slug: @slug, month_dates: TargetMappingDeadline.month_dates,
+          month_heading: "Target Month", empty_text: "No month-wise deadline saved. Every month uses the Deadline Day above." %>
+
+  <% elsif @slug == "bill-approval-deadline" %>
+    <% approval_deadline_setting = BillApprovalDeadline.setting %>
+    <% approval_deadline_day = BillApprovalDeadline.day %>
+    <section class="module-card">
+      <div class="module-card-header">
+        <h2>Bill Approval Deadline</h2>
+      </div>
+      <% if approval_deadline_setting %>
+        <p class="field-hint">Last changed <%= approval_deadline_setting.updated_at.in_time_zone.strftime("%d/%m/%Y %I:%M %p") %><%= " by #{approval_deadline_setting.updated_by}" if approval_deadline_setting.updated_by.present? %>.</p>
+      <% end %>
+      <%= form_with url: records_module_path(@slug), method: :post, html: { class: "module-entry-form" } do %>
+        <div class="module-form-grid user-registration-grid">
+          <label>
+            <span>Deadline Day</span>
+            <input name="module_record[deadline_day]" type="number" min="1" max="28" step="1" value="<%= approval_deadline_day %>" placeholder="No deadline">
+            <small class="field-hint">Leave blank for no approval deadline.</small>
+          </label>
+        </div>
+        <div class="form-actions">
+          <button type="submit" class="btn btn-primary">Save Deadline</button>
+        </div>
+      <% end %>
+    </section>
+
+    <%= render "modules/month_deadline_list", slug: @slug, month_dates: BillApprovalDeadline.month_list.dates,
+          month_heading: "Bill Month", empty_text: "No month-wise deadline saved. Every month uses the Deadline Day above." %>
+
+    <% open_positions = BillApprovalDeadline.open_positions %>
+    <section class="module-card">
+      <div class="module-card-header">
+        <h2>Always Open Positions</h2>
+      </div>
+      <p class="field-hint">These positions can approve bills at any time, even after the deadline.</p>
+      <%= form_with url: records_module_path(@slug), method: :post, html: { class: "module-entry-form" } do %>
+        <input type="hidden" name="module_record[deadline_action]" value="add_position">
+        <div class="module-form-grid user-registration-grid">
+          <label>
+            <span>Position <em>*</em></span>
+            <select name="module_record[position]" required>
+              <option value="">Select Position</option>
+              <% bill_approval_position_options.reject { |position| BillApprovalDeadline.position_open?("(#{position})", open_positions) }.each do |position| %>
+                <option value="<%= position %>"><%= position %></option>
+              <% end %>
+            </select>
+          </label>
+        </div>
+        <div class="form-actions">
+          <button type="submit" class="btn btn-primary">Add Position</button>
+        </div>
+      <% end %>
+
+      <div class="table-shell">
+        <table class="module-table user-list-table">
+          <thead>
+            <tr>
+              <th>Position</th>
+              <th></th>
+            </tr>
+          </thead>
+          <tbody>
+            <% if open_positions.any? %>
+              <% open_positions.each do |position| %>
+                <tr>
+                  <td><%= position %></td>
+                  <td>
+                    <%= form_with url: records_module_path(@slug), method: :post do %>
+                      <input type="hidden" name="module_record[deadline_action]" value="remove_position">
+                      <input type="hidden" name="module_record[position]" value="<%= position %>">
+                      <button type="submit" class="list-btn delete" onclick="return confirm('Remove this position?')">Remove</button>
+                    <% end %>
+                  </td>
+                </tr>
+              <% end %>
+            <% else %>
+              <tr>
+                <td colspan="2">No position is always open. Every approver follows the deadline.</td>
+              </tr>
+            <% end %>
+          </tbody>
+        </table>
+      </div>
     </section>
 
   <% elsif @slug == "jeevika-jankar-bill-process" %>
@@ -2176,11 +2291,19 @@
     <% selected_bill_status = params[:bill_status].presence_in(["pending", "final-approved"]) || "pending" %>
     <% selected_record_state = params[:record_state].presence_in(["Active", "Inactive"]) %>
     <% dashboard_status_link = params[:bill_status].present? || params[:record_state].present? %>
-    <% selected_bill_month = params[:bill_month].presence || (dashboard_status_link ? nil : default_bill_month) %>
-    <% bill_filters_active = @jeevika_bill_user_filters || params[:bill_month].present? || params[:bill_status].present? || params[:record_state].present? %>
+    <%# "All Months" (bill_month=all) shows every month. %>
+    <% all_bill_months = params[:bill_month].to_s.casecmp("all").zero? %>
+    <% selected_bill_month = all_bill_months ? nil : (params[:bill_month].presence || (dashboard_status_link ? nil : default_bill_month)) %>
+    <%# An admin sees every bill by default; the month filter only narrows it
+        to one month and leaves the approval status alone. %>
+    <% admin_month_only = !@jeevika_bill_user_filters && params[:bill_month].present? && params[:bill_status].blank? && params[:record_state].blank? %>
+    <% bill_filters_active = !admin_month_only && (@jeevika_bill_user_filters || params[:bill_month].present? || params[:bill_status].present? || params[:record_state].present?) %>
     <% candidate_bills = bill_filters_active ? jeevika_bill_list_candidates(@records, month: selected_bill_month, record_state: selected_record_state, status: selected_bill_status) : @records %>
+    <% if admin_month_only && selected_bill_month.present? %>
+      <% candidate_bills = Array(candidate_bills).select { |record| record.data["bill_month"].to_s.strip.casecmp(selected_bill_month).zero? } %>
+    <% end %>
     <% bill_rows = jeevika_bill_rows(candidate_bills) %>
-    <% if @jeevika_bill_user_filters || params[:bill_month].present? || params[:bill_status].present? || params[:record_state].present? %>
+    <% if bill_filters_active %>
       <% bill_rows = bill_rows.select { |row| selected_bill_month.blank? || row[:bill_month].to_s.casecmp(selected_bill_month).zero? } %>
       <%# The two options are exact opposites. Anything not finally approved -
           including a bill still "Submitted (Not sent for approval)" - belongs in
@@ -2212,6 +2335,7 @@
           <label>
             <span>Bill Month</span>
             <select name="bill_month" data-bill-month-filter onchange="this.form.requestSubmit()">
+              <option value="all" <%= "selected" if all_bill_months %>>All Months</option>
               <% bill_months.each do |month| %>
                 <option value="<%= month %>" <%= "selected" if selected_bill_month.present? && month.casecmp(selected_bill_month).zero? %>><%= month %></option>
               <% end %>
@@ -2232,6 +2356,19 @@
           <span>⌕</span>
           <input type="search" placeholder="Search bills" data-table-search="<%= table_id %>">
         </div>
+        <% unless @jeevika_bill_user_filters %>
+          <%# Admin: month filter only, "All Months" by default. No
+              data-bill-list-filters, so approving works exactly as before. %>
+          <%= form_with url: module_path("jeevika-jankar-bill-list"), method: :get, html: { class: "bill-month-inline" } do %>
+            <label for="admin_bill_month">Bill Month</label>
+            <select id="admin_bill_month" name="bill_month" onchange="this.form.requestSubmit()">
+              <option value="all" <%= "selected" if selected_bill_month.blank? || !admin_month_only %>>All Months</option>
+              <% bill_months.each do |month| %>
+                <option value="<%= month %>" <%= "selected" if admin_month_only && selected_bill_month.present? && month.casecmp(selected_bill_month).zero? %>><%= month %></option>
+              <% end %>
+            </select>
+          <% end %>
+        <% end %>
       </div>
 
       <div class="table-shell">
@@ -2302,7 +2439,11 @@
                   <td>
                     <% if row[:current_approver] && row[:status].to_s.include?("Pending") %>
                       <div class="table-actions">
-                        <button type="button" class="list-btn active" data-open-approval-modal data-approval-action="approve" data-approval-url="<%= row[:approve_path] %>">Approve</button>
+                        <% if row[:approval_lock] %>
+                          <button type="button" class="list-btn active" disabled title="<%= row[:approval_lock] %>">Approve</button>
+                        <% else %>
+                          <button type="button" class="list-btn active" data-open-approval-modal data-approval-action="approve" data-approval-url="<%= row[:approve_path] %>">Approve</button>
+                        <% end %>
                         <button type="button" class="list-btn deactive" data-open-approval-modal data-approval-action="reject" data-approval-url="<%= row[:reject_path] %>">Reject</button>
                       </div>
                     <% else %>
@@ -2363,6 +2504,21 @@
           <span>⌕</span>
           <input type="search" placeholder="Search records" data-table-search="<%= table_id %>">
         </div>
+        <% if @slug == "training-form-list" %>
+          <%# The list shows only the newest 100 records, so the month is filtered on the server. %>
+          <% training_month_options = month_master_month_options %>
+          <% selected_training_month = params[:month].to_s.strip %>
+          <% training_month_options |= [selected_training_month] if selected_training_month.present? && !selected_training_month.casecmp("all").zero? %>
+          <%= form_with url: module_path(@slug), method: :get, data: { turbo: false }, html: { class: "bill-month-inline" } do %>
+            <label for="training_month_filter">Month</label>
+            <select id="training_month_filter" name="month" onchange="this.form.submit()">
+              <option value="all">All Months</option>
+              <% training_month_options.each do |month| %>
+                <option value="<%= month %>" <%= "selected" if month.casecmp(selected_training_month).zero? %>><%= month %></option>
+              <% end %>
+            </select>
+          <% end %>
+        <% end %>
         <div class="list-control-actions">
           <label class="import-btn">
             Choose Excel

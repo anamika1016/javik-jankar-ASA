@@ -78,10 +78,25 @@ class BillProcessDeadlineTest < ActiveSupport::TestCase
     assert_empty errors_on(Date.new(2027, 1, 10), january)
   end
 
-  test "the months opened for now can be billed after their deadline" do
-    assert_empty errors_on(Date.new(2026, 12, 31), december.merge("bill_month" => "November"))
-    assert_empty errors_on(Date.new(2026, 12, 31), december.merge("bill_month" => "October"))
-    refute_empty errors_on(Date.new(2026, 12, 31), december.merge("bill_month" => "September"))
+  test "a month opened for now (TEMPORARY_EXTRA_BILL_MONTHS) can be billed after its deadline" do
+    november = december.merge("bill_month" => "November")
+    refute_empty errors_on(Date.new(2026, 12, 31), november)
+    @controller.define_singleton_method(:bill_process_extra_months) { [Date.new(2026, 11, 1)] }
+    assert_empty errors_on(Date.new(2026, 12, 31), november)
   end
 
+  test "a month given its own last date on the deadline page can be billed until that date" do
+    november = december.merge("bill_month" => "November")
+    AppSetting.store!("bill_process_month_deadlines", { "2026-11" => "2027-01-10" }.to_json)
+    assert_empty errors_on(Date.new(2027, 1, 10), november)
+    @controller.remove_instance_variable(:@bill_process_extra_months)
+    assert_equal ["November 2026 ka bill 10/01/2027 tak hi ban sakta tha. Ab ye bill nahi ban sakta."],
+      errors_on(Date.new(2027, 1, 11), november)
+  end
+
+  test "the month-wise list adds open months to the Bill Process dropdown" do
+    AppSetting.store!("bill_process_month_deadlines", { "2026-11" => "2027-01-10", "2026-10" => "2027-01-01" }.to_json)
+    months = travel_to(Date.new(2027, 1, 5)) { @controller.send(:jeevika_bill_allowed_months) }
+    assert_equal [Date.new(2026, 11, 1), Date.new(2027, 1, 1)], months
+  end
 end
