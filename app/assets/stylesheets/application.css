@@ -16125,3 +16125,18 @@ html[data-dashboard-switching] .turbo-progress-bar { display: none !important; }
   opacity: 0.55;
   cursor: not-allowed;
 }
+
+/* Bill detail: PHOTOS opens the photo popup; the popup header carries the zip download. */
+button.bill-attachment-link {
+  font-family: inherit;
+  line-height: inherit;
+  cursor: pointer;
+}
+.module-gallery-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.module-gallery-actions .list-btn[hidden] {
+  display: none;
+}

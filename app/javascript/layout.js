@@ -2156,6 +2156,7 @@ function initDeferredLayoutPage() {
   const uploadGalleryModal = document.querySelector("[data-upload-gallery-modal]");
   const uploadGalleryGrid = uploadGalleryModal?.querySelector("[data-upload-gallery-grid]");
   const uploadGalleryCount = uploadGalleryModal?.querySelector("[data-upload-gallery-count]");
+  const uploadGalleryDownload = uploadGalleryModal?.querySelector("[data-upload-gallery-download]");
 
   const clearUploadGallery = () => {
     if (uploadGalleryGrid) uploadGalleryGrid.replaceChildren();
@@ -2182,7 +2183,7 @@ function initDeferredLayoutPage() {
 
         const image = document.createElement("img");
         image.src = url;
-        image.alt = `Training photo ${index + 1}`;
+        image.alt = `${button.dataset.uploadLabel || "Training photo"} ${index + 1}`;
         image.loading = "lazy";
         image.decoding = "async";
         link.appendChild(image);
@@ -2190,6 +2191,12 @@ function initDeferredLayoutPage() {
       });
 
       if (uploadGalleryCount) uploadGalleryCount.textContent = `${urls.length} photo${urls.length === 1 ? "" : "s"}`;
+      // Bill rows also offer all photos of the row as one zip.
+      if (uploadGalleryDownload) {
+        const downloadUrl = button.dataset.uploadDownloadUrl || "";
+        uploadGalleryDownload.hidden = !downloadUrl;
+        uploadGalleryDownload.href = downloadUrl || "#";
+      }
       uploadGalleryModal.showModal();
     });
   });

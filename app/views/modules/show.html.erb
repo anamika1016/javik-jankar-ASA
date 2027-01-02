@@ -293,18 +293,22 @@
                 <% end %>
                 <td class="bill-activity-attachments">
                   <% uploads = is_other ? jeevika_bill_other_activity_uploads(item) : jeevika_bill_training_uploads(item) %>
-                  <%# Attachment holds the photos as one archive; Files lists the
-                      documents separately so each one still opens directly. %>
+                  <%# Attachment opens the photos in a popup (with a zip download);
+                      Files lists the documents so each one still opens directly. %>
                   <% photo_uploads, document_uploads = uploads.partition { |url| jeevika_bill_image_upload?(url) } %>
                   <% if photo_uploads.any? %>
                     <div class="bill-attachment-links">
-                      <%= link_to download_bill_attachments_module_record_path(@slug, detail_record, item: index),
-                            class: "bill-attachment-link bill-attachment-archive",
-                            title: "Download #{photo_uploads.size} photo(s) as a zip",
-                            aria: { label: "Download #{photo_uploads.size} photos as a zip" } do %>
-                        <span aria-hidden="true">🗜</span>
+                      <button type="button"
+                        class="bill-attachment-link bill-attachment-archive"
+                        data-upload-gallery
+                        data-upload-urls="<%= ERB::Util.html_escape(photo_uploads.to_json) %>"
+                        data-upload-download-url="<%= download_bill_attachments_module_record_path(@slug, detail_record, item: index) %>"
+                        data-upload-label="Photo"
+                        title="View <%= photo_uploads.size %> photo(s)"
+                        aria-label="View <%= photo_uploads.size %> photos">
+                        <span aria-hidden="true">◉</span>
                         <span>PHOTOS (<%= photo_uploads.size %>)</span>
-                      <% end %>
+                      </button>
                     </div>
                   <% else %>
                     <span class="bill-attachment-empty">—</span>
@@ -331,6 +335,20 @@
           </tbody>
         </table>
       </div>
+
+      <dialog class="module-gallery-modal no-print" data-upload-gallery-modal aria-labelledby="bill-photo-gallery-title">
+        <div class="module-gallery-header">
+          <div>
+            <h2 id="bill-photo-gallery-title">Photos</h2>
+            <p data-upload-gallery-count></p>
+          </div>
+          <div class="module-gallery-actions">
+            <a href="#" class="list-btn export" data-upload-gallery-download hidden>Download all (zip)</a>
+            <button type="button" class="module-gallery-close" data-upload-gallery-close aria-label="Close photo gallery">×</button>
+          </div>
+        </div>
+        <div class="module-gallery-grid" data-upload-gallery-grid></div>
+      </dialog>
 
       <details class="bill-farmers-collapse no-print">
         <summary class="bill-farmers-summary">
