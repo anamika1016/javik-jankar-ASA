@@ -2214,22 +2214,6 @@
         <button type="button" class="list-btn delete" data-bill-delete-selected>Delete</button>
       </div>
 
-      <% unless @jeevika_bill_user_filters %>
-        <%# Admin: month filter only, "All Months" by default. No
-            data-bill-list-filters, so approving works exactly as before. %>
-        <%= form_with url: module_path("jeevika-jankar-bill-list"), method: :get, html: { class: "module-entry-form compact-filter-form" } do %>
-          <label>
-            <span>Bill Month</span>
-            <select name="bill_month" onchange="this.form.requestSubmit()">
-              <option value="all" <%= "selected" if selected_bill_month.blank? || !admin_month_only %>>All Months</option>
-              <% bill_months.each do |month| %>
-                <option value="<%= month %>" <%= "selected" if admin_month_only && selected_bill_month.present? && month.casecmp(selected_bill_month).zero? %>><%= month %></option>
-              <% end %>
-            </select>
-          </label>
-        <% end %>
-      <% end %>
-
       <% if @jeevika_bill_user_filters %>
         <%= form_with url: module_path("jeevika-jankar-bill-list"), method: :get, html: { class: "module-entry-form compact-filter-form compact-filter-form-multi" }, data: { bill_list_filters: true, default_month: default_bill_month } do %>
           <%= hidden_field_tag :record_state, selected_record_state if selected_record_state.present? %>
@@ -2257,6 +2241,19 @@
           <span>⌕</span>
           <input type="search" placeholder="Search bills" data-table-search="<%= table_id %>">
         </div>
+        <% unless @jeevika_bill_user_filters %>
+          <%# Admin: month filter only, "All Months" by default. No
+              data-bill-list-filters, so approving works exactly as before. %>
+          <%= form_with url: module_path("jeevika-jankar-bill-list"), method: :get, html: { class: "bill-month-inline" } do %>
+            <label for="admin_bill_month">Bill Month</label>
+            <select id="admin_bill_month" name="bill_month" onchange="this.form.requestSubmit()">
+              <option value="all" <%= "selected" if selected_bill_month.blank? || !admin_month_only %>>All Months</option>
+              <% bill_months.each do |month| %>
+                <option value="<%= month %>" <%= "selected" if admin_month_only && selected_bill_month.present? && month.casecmp(selected_bill_month).zero? %>><%= month %></option>
+              <% end %>
+            </select>
+          <% end %>
+        <% end %>
       </div>
 
       <div class="table-shell">

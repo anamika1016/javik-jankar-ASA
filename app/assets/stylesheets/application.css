@@ -16067,3 +16067,34 @@ html[data-dashboard-switching] .turbo-progress-bar { display: none !important; }
 .farmer-video-comment-reply .fc-action-menu { position: absolute; top: 8px; right: 4px; }
 .farmer-video-comment-reply .fc-action-menu-items { left: auto; right: 0; }
 .notification-send-btn { margin-top: 5px; padding: 5px 8px; font-size: 11px; white-space: nowrap; }
+
+/* Bill List: admin Bill Month filter beside the search box */
+.bill-month-inline {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+}
+
+.bill-month-inline label {
+  color: var(--vrp-muted);
+  font-size: 0.78rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.bill-month-inline select {
+  min-width: 170px;
+  min-height: 40px;
+  padding: 0 12px;
+  border: 1px solid var(--vrp-line);
+  border-radius: 999px;
+  background: #fff;
+  color: var(--vrp-text);
+  font: inherit;
+}
+
+:root[data-theme="dark"] .bill-month-inline select {
+  background: var(--vrp-panel);
+}
