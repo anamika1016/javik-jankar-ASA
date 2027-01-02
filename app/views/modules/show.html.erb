@@ -990,6 +990,34 @@
       <% end %>
     </section>
 
+  <% elsif @slug == "target-mapping-deadline" %>
+    <% target_deadline_setting = TargetMappingDeadline.setting %>
+    <% target_deadline_day = TargetMappingDeadline.day %>
+    <section class="module-card">
+      <div class="module-card-header">
+        <h2>Target Mapping Deadline</h2>
+      </div>
+      <p>
+        Abhi kisi mahine ka target usi mahine ki <strong><%= target_deadline_day %> tarikh</strong> tak diya ja sakta hai
+        (jaise January ka target <%= target_deadline_day %> January tak). Uske baad Target Mapping par warning aayegi aur Submit band rahega.
+      </p>
+      <% if target_deadline_setting %>
+        <p class="field-hint">Last changed <%= target_deadline_setting.updated_at.in_time_zone.strftime("%d/%m/%Y %I:%M %p") %><%= " by #{target_deadline_setting.updated_by}" if target_deadline_setting.updated_by.present? %>.</p>
+      <% end %>
+      <%= form_with url: records_module_path(@slug), method: :post, html: { class: "module-entry-form" } do %>
+        <div class="module-form-grid user-registration-grid">
+          <label>
+            <span>Deadline Day <em>*</em></span>
+            <input name="module_record[deadline_day]" type="number" min="1" max="28" step="1" value="<%= target_deadline_day %>" required>
+            <small class="field-hint">1 se 28 ke beech. Jaise 7 = January ka target 7 January tak.</small>
+          </label>
+        </div>
+        <div class="form-actions">
+          <button type="submit" class="btn btn-primary">Save Deadline</button>
+        </div>
+      <% end %>
+    </section>
+
   <% elsif @slug == "jeevika-jankar-bill-process" %>
     <% form_url = @record.present? ? module_record_path(@slug, @record) : records_module_path(@slug) %>
     <% form_method = @record.present? ? :patch : :post %>

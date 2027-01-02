@@ -1775,6 +1775,52 @@ function initDeferredLayoutPage() {
     if (dateInput) initTrainingDateMonthLimit(monthSelect, dateInput, null, "nearest");
   });
 
+  // Target Mapping deadline: a month's targets close after its deadline day
+  // (Target Mapping Deadline page). Show a warning and disable Submit; the
+  // server refuses it too. A saved target kept on its own month stays editable.
+  document.querySelectorAll("select[data-target-deadline-day]").forEach((monthSelect) => {
+    if (monthSelect.dataset.targetDeadlineBound === "true") return;
+    monthSelect.dataset.targetDeadlineBound = "true";
+    const form = monthSelect.closest("form");
+    const warning = form?.querySelector("[data-target-deadline-warning]");
+    const submit = form?.querySelector("[data-target-submit]");
+    const dateInput = form?.querySelector('input[type="date"][name="target_mapping[completion_date]"]');
+    if (!form || !warning || !submit) return;
+
+    const deadlineDay = Number(monthSelect.dataset.targetDeadlineDay || 7);
+    const today = new Date(`${monthSelect.dataset.targetDeadlineToday}T00:00:00`);
+    const savedMonth = (monthSelect.dataset.targetDeadlineSavedMonth || "").trim().toLowerCase();
+    const monthLabel = (index) => TRAINING_MONTH_NAMES[index].charAt(0).toUpperCase() + TRAINING_MONTH_NAMES[index].slice(1);
+
+    const refresh = () => {
+      const monthName = monthSelect.value.trim();
+      const month = TRAINING_MONTH_NAMES.indexOf(monthName.split(/\s+/)[0].toLowerCase());
+      let message = "";
+      if (month >= 0 && !Number.isNaN(today.getTime()) && monthName.toLowerCase() !== savedMonth) {
+        const completion = /^\d{4}-\d{2}-\d{2}$/.test(dateInput?.value || "") ? new Date(`${dateInput.value}T00:00:00`) : null;
+        const monthsFromNow = (year) => Math.abs((year - today.getFullYear()) * 12 + month - today.getMonth());
+        const year = completion && completion.getMonth() === month
+          ? completion.getFullYear()
+          : [today.getFullYear() - 1, today.getFullYear(), today.getFullYear() + 1].reduce((best, candidate) => (monthsFromNow(candidate) < monthsFromNow(best) ? candidate : best));
+        const lastDate = new Date(year, month, deadlineDay);
+        if (today > lastDate) {
+          message = `The last date to give targets for ${monthLabel(month)} ${year} was ${String(deadlineDay).padStart(2, "0")} ${monthLabel(month)} ${year}. Target submission is closed.`;
+        }
+      }
+      warning.textContent = message;
+      warning.hidden = !message;
+      submit.disabled = Boolean(message);
+    };
+
+    monthSelect.addEventListener("change", refresh);
+    dateInput?.addEventListener("change", refresh);
+    form.addEventListener("submit", (event) => {
+      refresh();
+      if (submit.disabled) event.preventDefault();
+    });
+    refresh();
+  });
+
   // Seed Product form: the Seed Variety list only shows varieties of the chosen seed crop.
   document.querySelectorAll("[data-seed-product-form]").forEach((formShell) => {
     const cropSelect = formShell.querySelector("[data-seed-product-crop-select]");

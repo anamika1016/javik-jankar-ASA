@@ -362,7 +362,8 @@ module ApplicationHelper
         # ["VRP ICS Mapping", :route, :vrp_ics_mappings_path],
         ["Target Mapping Master", :route, :target_mappings_path],
         ["Recent Target Mappings", :route, :recent_target_mappings_path],
-        ["JJ Mapped Farmers", :route, :jj_mapped_farmers_path]
+        ["JJ Mapped Farmers", :route, :jj_mapped_farmers_path],
+        ["Target Mapping Deadline", :module, "target-mapping-deadline"]
       ]
     },
     {

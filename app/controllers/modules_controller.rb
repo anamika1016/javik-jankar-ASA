@@ -590,6 +590,12 @@ class ModulesController < ApplicationController
       purpose: "Approved VRP ke target, achievement, farmer training aur invoice wise timesheet generate karne ke liye.",
       fields: ["Bill Month", "Jeevika Jankar Name", "Total Target", "Total Achievement"]
     },
+    "target-mapping-deadline" => {
+      title: "Target Mapping Deadline",
+      group: "Target Mapping",
+      purpose: "Kisi mahine ka target us mahine ki kis tarikh tak diya ja sakta hai, wo din set karne ke liye.",
+      fields: ["Deadline Day"]
+    },
     "bill-process-deadline" => {
       title: "Bill Process Deadline",
       group: "Jeevika Jankar Bill",
@@ -1547,6 +1553,11 @@ class ModulesController < ApplicationController
       return
     end
 
+    if record_source_slug == TargetMappingDeadline::SLUG
+      save_target_mapping_deadline
+      return
+    end
+
     record = ModuleEntry.new(
       module_slug: record_source_slug,
       data: normalized_module_data
@@ -2189,8 +2200,9 @@ class ModulesController < ApplicationController
   # Only an admin, or a user given the Bill Process Deadline menu in Access
   # Control, may open or change the deadline.
   def authorize_bill_process_deadline_access
-    return unless current_slug.to_s == BILL_PROCESS_DEADLINE_SLUG
-    return if jeevika_jankar_payment_module_access?(BILL_PROCESS_DEADLINE_SLUG)
+    slug = current_slug.to_s
+    return unless [BILL_PROCESS_DEADLINE_SLUG, TargetMappingDeadline::SLUG].include?(slug)
+    return if jeevika_jankar_payment_module_access?(slug)
 
     redirect_to dashboard_path, alert: "You are not allowed to access this menu."
   end
@@ -16013,6 +16025,21 @@ class ModulesController < ApplicationController
     updated_by = [current_app_user&.dig("name"), current_app_user&.dig("username")].map { |value| value.to_s.strip }.find(&:present?)
     AppSetting.store!(BILL_PROCESS_DEADLINE_SETTING, normalized_module_data["deadline_day"].to_s.strip.to_i, updated_by: updated_by)
     redirect_to module_path(BILL_PROCESS_DEADLINE_SLUG), notice: "Bill Process Deadline saved successfully."
+  end
+
+  # Saves the Target Mapping Deadline day in app_settings, like the Bill
+  # Process Deadline.
+  def save_target_mapping_deadline
+    errors = bill_process_deadline_error_messages(normalized_module_data)
+    if errors.any?
+      flash.now[:alert] = errors.to_sentence
+      render :show, status: :unprocessable_entity
+      return
+    end
+
+    updated_by = [current_app_user&.dig("name"), current_app_user&.dig("username")].map { |value| value.to_s.strip }.find(&:present?)
+    AppSetting.store!(TargetMappingDeadline::SETTING, normalized_module_data["deadline_day"].to_s.strip.to_i, updated_by: updated_by)
+    redirect_to module_path(TargetMappingDeadline::SLUG), notice: "Target Mapping Deadline saved successfully."
   end
 
   # The saved deadline setting row, for the page's last-changed line.
