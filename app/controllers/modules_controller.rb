@@ -88,7 +88,7 @@ class ModulesController < ApplicationController
   BILL_PROCESS_DEADLINE_SETTING = "bill_process_deadline_day".freeze
   # Months opened for new bills beyond the current one, for now (YYYY-MM).
   # Empty this list to go back to the current month only.
-  TEMPORARY_EXTRA_BILL_MONTHS = %w[2026-10 2026-11].freeze
+  TEMPORARY_EXTRA_BILL_MONTHS = %w[].freeze
   # A month's bill can be made until this day of the next month unless the
   # Bill Process Deadline master says otherwise.
   DEFAULT_BILL_PROCESS_DEADLINE_DAY = 3

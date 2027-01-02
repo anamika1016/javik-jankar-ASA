@@ -78,10 +78,11 @@ class BillProcessDeadlineTest < ActiveSupport::TestCase
     assert_empty errors_on(Date.new(2027, 1, 10), january)
   end
 
-  test "the months opened for now can be billed after their deadline" do
-    assert_empty errors_on(Date.new(2026, 12, 31), december.merge("bill_month" => "November"))
-    assert_empty errors_on(Date.new(2026, 12, 31), december.merge("bill_month" => "October"))
-    refute_empty errors_on(Date.new(2026, 12, 31), december.merge("bill_month" => "September"))
+  test "a month opened for now (TEMPORARY_EXTRA_BILL_MONTHS) can be billed after its deadline" do
+    november = december.merge("bill_month" => "November")
+    refute_empty errors_on(Date.new(2026, 12, 31), november)
+    @controller.define_singleton_method(:bill_process_extra_months) { [Date.new(2026, 11, 1)] }
+    assert_empty errors_on(Date.new(2026, 12, 31), november)
   end
 
 end

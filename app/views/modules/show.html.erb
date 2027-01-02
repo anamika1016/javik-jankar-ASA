@@ -2176,11 +2176,19 @@
     <% selected_bill_status = params[:bill_status].presence_in(["pending", "final-approved"]) || "pending" %>
     <% selected_record_state = params[:record_state].presence_in(["Active", "Inactive"]) %>
     <% dashboard_status_link = params[:bill_status].present? || params[:record_state].present? %>
-    <% selected_bill_month = params[:bill_month].presence || (dashboard_status_link ? nil : default_bill_month) %>
-    <% bill_filters_active = @jeevika_bill_user_filters || params[:bill_month].present? || params[:bill_status].present? || params[:record_state].present? %>
+    <%# "All Months" (bill_month=all) shows every month. %>
+    <% all_bill_months = params[:bill_month].to_s.casecmp("all").zero? %>
+    <% selected_bill_month = all_bill_months ? nil : (params[:bill_month].presence || (dashboard_status_link ? nil : default_bill_month)) %>
+    <%# An admin sees every bill by default; the month filter only narrows it
+        to one month and leaves the approval status alone. %>
+    <% admin_month_only = !@jeevika_bill_user_filters && params[:bill_month].present? && params[:bill_status].blank? && params[:record_state].blank? %>
+    <% bill_filters_active = !admin_month_only && (@jeevika_bill_user_filters || params[:bill_month].present? || params[:bill_status].present? || params[:record_state].present?) %>
     <% candidate_bills = bill_filters_active ? jeevika_bill_list_candidates(@records, month: selected_bill_month, record_state: selected_record_state, status: selected_bill_status) : @records %>
+    <% if admin_month_only && selected_bill_month.present? %>
+      <% candidate_bills = Array(candidate_bills).select { |record| record.data["bill_month"].to_s.strip.casecmp(selected_bill_month).zero? } %>
+    <% end %>
     <% bill_rows = jeevika_bill_rows(candidate_bills) %>
-    <% if @jeevika_bill_user_filters || params[:bill_month].present? || params[:bill_status].present? || params[:record_state].present? %>
+    <% if bill_filters_active %>
       <% bill_rows = bill_rows.select { |row| selected_bill_month.blank? || row[:bill_month].to_s.casecmp(selected_bill_month).zero? } %>
       <%# The two options are exact opposites. Anything not finally approved -
           including a bill still "Submitted (Not sent for approval)" - belongs in
@@ -2206,12 +2214,29 @@
         <button type="button" class="list-btn delete" data-bill-delete-selected>Delete</button>
       </div>
 
+      <% unless @jeevika_bill_user_filters %>
+        <%# Admin: month filter only, "All Months" by default. No
+            data-bill-list-filters, so approving works exactly as before. %>
+        <%= form_with url: module_path("jeevika-jankar-bill-list"), method: :get, html: { class: "module-entry-form compact-filter-form" } do %>
+          <label>
+            <span>Bill Month</span>
+            <select name="bill_month" onchange="this.form.requestSubmit()">
+              <option value="all" <%= "selected" if selected_bill_month.blank? || !admin_month_only %>>All Months</option>
+              <% bill_months.each do |month| %>
+                <option value="<%= month %>" <%= "selected" if admin_month_only && selected_bill_month.present? && month.casecmp(selected_bill_month).zero? %>><%= month %></option>
+              <% end %>
+            </select>
+          </label>
+        <% end %>
+      <% end %>
+
       <% if @jeevika_bill_user_filters %>
         <%= form_with url: module_path("jeevika-jankar-bill-list"), method: :get, html: { class: "module-entry-form compact-filter-form compact-filter-form-multi" }, data: { bill_list_filters: true, default_month: default_bill_month } do %>
           <%= hidden_field_tag :record_state, selected_record_state if selected_record_state.present? %>
           <label>
             <span>Bill Month</span>
             <select name="bill_month" data-bill-month-filter onchange="this.form.requestSubmit()">
+              <option value="all" <%= "selected" if all_bill_months %>>All Months</option>
               <% bill_months.each do |month| %>
                 <option value="<%= month %>" <%= "selected" if selected_bill_month.present? && month.casecmp(selected_bill_month).zero? %>><%= month %></option>
               <% end %>
