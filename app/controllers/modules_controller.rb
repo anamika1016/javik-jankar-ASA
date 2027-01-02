@@ -9932,6 +9932,12 @@ class ModulesController < ApplicationController
     # in SQL discarded rows before we knew who owned them, so a user whose records
     # fell outside the newest N overall saw only the few that happened to land in it.
     limit_training_list = @slug == "training-form-list" && request.format.html? && params[:all].blank?
+    # Training List month filter runs before the newest-100 cap so a chosen
+    # month shows its own records, not only those among the newest 100.
+    training_list_month = @slug == "training-form-list" && request.format.html? ? params[:month].to_s.strip : ""
+    if training_list_month.present? && !training_list_month.casecmp("all").zero?
+      records_scope = records_scope.where("LOWER(TRIM(data::jsonb ->> 'month')) = ?", training_list_month.downcase)
+    end
     # A prior helper read may already have captured this request's approval
     # snapshot. Preserve it through the original path instead of overwriting it.
     if limit_training_list && admin_dashboard_user? && !defined?(@training_edit_revisions_by_record)
@@ -16037,6 +16043,7 @@ class ModulesController < ApplicationController
     today.day <= bill_process_deadline_day ? today.prev_month.beginning_of_month : today.beginning_of_month
   end
   helper_method :jeevika_bill_open_month
+  helper_method :month_master_month_options
 
   # Extra months (first day of each) opened for now, so their bills can be
   # made after their deadline.

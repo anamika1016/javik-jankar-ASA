@@ -2385,6 +2385,21 @@
           <span>⌕</span>
           <input type="search" placeholder="Search records" data-table-search="<%= table_id %>">
         </div>
+        <% if @slug == "training-form-list" %>
+          <%# The list shows only the newest 100 records, so the month is filtered on the server. %>
+          <% training_month_options = month_master_month_options %>
+          <% selected_training_month = params[:month].to_s.strip %>
+          <% training_month_options |= [selected_training_month] if selected_training_month.present? && !selected_training_month.casecmp("all").zero? %>
+          <%= form_with url: module_path(@slug), method: :get, data: { turbo: false }, html: { class: "bill-month-inline" } do %>
+            <label for="training_month_filter">Month</label>
+            <select id="training_month_filter" name="month" onchange="this.form.submit()">
+              <option value="all">All Months</option>
+              <% training_month_options.each do |month| %>
+                <option value="<%= month %>" <%= "selected" if month.casecmp(selected_training_month).zero? %>><%= month %></option>
+              <% end %>
+            </select>
+          <% end %>
+        <% end %>
         <div class="list-control-actions">
           <label class="import-btn">
             Choose Excel

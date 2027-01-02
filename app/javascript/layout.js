@@ -5605,9 +5605,12 @@ function initDeferredLayoutPage() {
     const rows = Array.from(table.querySelectorAll("tbody tr"));
     const dataRows = rows.filter((row) => !row.dataset.emptyRow);
     const columnFilters = JSON.parse(table.dataset.columnFilters || "{}");
+    const monthValue = (table.dataset.monthFilterValue || "").toLowerCase();
+    const monthColumn = Number(table.dataset.monthFilterColumn);
     const matchedRows = dataRows.filter((row) => {
       const globalMatch = !query || row.textContent.toLowerCase().includes(query);
       if (!globalMatch) return false;
+      if (monthValue && (row.children[monthColumn]?.textContent || "").trim().toLowerCase() !== monthValue) return false;
 
       return Object.entries(columnFilters).every(([columnIndex, filter]) => {
         const cellText = (row.children[Number(columnIndex)]?.textContent || "").toLowerCase();
@@ -5768,6 +5771,65 @@ function initDeferredLayoutPage() {
     shell.insertAdjacentElement("beforebegin", controls);
   };
 
+  // Adds a "Month" dropdown beside the search box of any list table that has a
+  // Month column. Pages that already have their own server-side month filter
+  // keep it and get nothing extra.
+  const MONTH_NAMES = ["january", "february", "march", "april", "may", "june", "july", "august", "september", "october", "november", "december"];
+  const monthIndexOf = (text) => MONTH_NAMES.findIndex((name) => text.toLowerCase().includes(name.slice(0, 3)));
+  const pageHasOwnMonthFilter = () => Array.from(document.querySelectorAll("select[name]")).some((select) => {
+    const name = select.name.toLowerCase();
+    return !name.startsWith("module_record") && /(^|_)month$/.test(name);
+  });
+
+  const ensureMonthFilter = (table) => {
+    if (table.dataset.monthFilterReady || table.dataset.noMonthFilter === "true") return;
+    table.dataset.monthFilterReady = "true";
+    if (pageHasOwnMonthFilter()) return;
+
+    const headers = Array.from(table.querySelectorAll("thead th"));
+    const headerText = (header) => (header.querySelector(".column-filter-label")?.textContent || header.textContent).trim();
+    const columnIndex = headers.findIndex((header) => /month/i.test(headerText(header)));
+    if (columnIndex < 0) return;
+
+    const months = new Map();
+    table.querySelectorAll("tbody tr").forEach((row) => {
+      if (row.dataset.emptyRow) return;
+      const value = (row.children[columnIndex]?.textContent || "").trim();
+      if (value && monthIndexOf(value) >= 0 && !months.has(value.toLowerCase())) months.set(value.toLowerCase(), value);
+    });
+    if (months.size === 0) return;
+
+    const search = document.querySelector(`[data-table-search='${table.id}']`);
+    const searchBox = search?.closest(".list-search");
+    if (!searchBox) return;
+
+    const wrapper = document.createElement("div");
+    wrapper.className = "bill-month-inline auto-month-filter";
+    const label = document.createElement("label");
+    label.textContent = headerText(headers[columnIndex]);
+    label.htmlFor = `${table.id}_month_filter`;
+    const select = document.createElement("select");
+    select.id = `${table.id}_month_filter`;
+    select.dataset.monthFilterFor = table.id;
+    select.innerHTML = '<option value="">All Months</option>';
+    Array.from(months.values())
+      .sort((left, right) => monthIndexOf(left) - monthIndexOf(right) || left.localeCompare(right))
+      .forEach((month) => {
+        const option = document.createElement("option");
+        option.value = month;
+        option.textContent = month;
+        select.appendChild(option);
+      });
+    select.addEventListener("change", () => {
+      table.dataset.monthFilterValue = select.value;
+      paginateTable(table, 1);
+    });
+    table.dataset.monthFilterColumn = String(columnIndex);
+    wrapper.appendChild(label);
+    wrapper.appendChild(select);
+    searchBox.insertAdjacentElement("afterend", wrapper);
+  };
+
   const ensureTablePagination = (table) => {
     if (!table.id || document.querySelector(`[data-pagination-for='${table.id}']`)) return;
 
@@ -5815,6 +5877,7 @@ function initDeferredLayoutPage() {
       const largeTable = table.dataset.fastOpenTable === "true" || rows.length > 250;
       ensureTableSearch(table, index);
       ensureTablePagination(table);
+      ensureMonthFilter(table);
       if (!largeTable) {
         sortTableRowsAlphabetically(table);
         setupColumnFilters(table);
