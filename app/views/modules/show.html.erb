@@ -485,8 +485,16 @@
         </div>
 
         <% if jeevika_bill_current_approver?(detail_record) && jeevika_bill_status_label(detail_record).include?("Pending") %>
+          <% approval_lock = jeevika_bill_approval_lock_message(detail_record) %>
+          <% if approval_lock %>
+            <p class="target-deadline-warning" role="alert"><%= approval_lock %></p>
+          <% end %>
           <div class="module-form-actions">
-            <button type="button" class="list-btn active" data-open-approval-modal data-approval-action="approve" data-approval-url="<%= approve_bill_module_record_path("jeevika-jankar-bill-list", detail_record) %>">Approve</button>
+            <% if approval_lock %>
+              <button type="button" class="list-btn active" disabled title="<%= approval_lock %>">Approve</button>
+            <% else %>
+              <button type="button" class="list-btn active" data-open-approval-modal data-approval-action="approve" data-approval-url="<%= approve_bill_module_record_path("jeevika-jankar-bill-list", detail_record) %>">Approve</button>
+            <% end %>
             <button type="button" class="list-btn deactive" data-open-approval-modal data-approval-action="reject" data-approval-url="<%= reject_bill_module_record_path("jeevika-jankar-bill-list", detail_record) %>">Reject</button>
             <button type="button" class="list-btn deactive" data-open-approval-modal data-approval-action="return" data-approval-url="<%= return_bill_module_record_path("jeevika-jankar-bill-list", detail_record) %>">Return</button>
           </div>
@@ -1013,6 +1021,89 @@
 
     <%= render "modules/month_deadline_list", slug: @slug, month_dates: TargetMappingDeadline.month_dates,
           month_heading: "Target Month", empty_text: "No month-wise deadline saved. Every month uses the Deadline Day above." %>
+
+  <% elsif @slug == "bill-approval-deadline" %>
+    <% approval_deadline_setting = BillApprovalDeadline.setting %>
+    <% approval_deadline_day = BillApprovalDeadline.day %>
+    <section class="module-card">
+      <div class="module-card-header">
+        <h2>Bill Approval Deadline</h2>
+      </div>
+      <% if approval_deadline_setting %>
+        <p class="field-hint">Last changed <%= approval_deadline_setting.updated_at.in_time_zone.strftime("%d/%m/%Y %I:%M %p") %><%= " by #{approval_deadline_setting.updated_by}" if approval_deadline_setting.updated_by.present? %>.</p>
+      <% end %>
+      <%= form_with url: records_module_path(@slug), method: :post, html: { class: "module-entry-form" } do %>
+        <div class="module-form-grid user-registration-grid">
+          <label>
+            <span>Deadline Day</span>
+            <input name="module_record[deadline_day]" type="number" min="1" max="28" step="1" value="<%= approval_deadline_day %>" placeholder="No deadline">
+            <small class="field-hint">Leave blank for no approval deadline.</small>
+          </label>
+        </div>
+        <div class="form-actions">
+          <button type="submit" class="btn btn-primary">Save Deadline</button>
+        </div>
+      <% end %>
+    </section>
+
+    <%= render "modules/month_deadline_list", slug: @slug, month_dates: BillApprovalDeadline.month_list.dates,
+          month_heading: "Bill Month", empty_text: "No month-wise deadline saved. Every month uses the Deadline Day above." %>
+
+    <% open_positions = BillApprovalDeadline.open_positions %>
+    <section class="module-card">
+      <div class="module-card-header">
+        <h2>Always Open Positions</h2>
+      </div>
+      <p class="field-hint">These positions can approve bills at any time, even after the deadline.</p>
+      <%= form_with url: records_module_path(@slug), method: :post, html: { class: "module-entry-form" } do %>
+        <input type="hidden" name="module_record[deadline_action]" value="add_position">
+        <div class="module-form-grid user-registration-grid">
+          <label>
+            <span>Position <em>*</em></span>
+            <select name="module_record[position]" required>
+              <option value="">Select Position</option>
+              <% bill_approval_position_options.reject { |position| BillApprovalDeadline.position_open?("(#{position})", open_positions) }.each do |position| %>
+                <option value="<%= position %>"><%= position %></option>
+              <% end %>
+            </select>
+          </label>
+        </div>
+        <div class="form-actions">
+          <button type="submit" class="btn btn-primary">Add Position</button>
+        </div>
+      <% end %>
+
+      <div class="table-shell">
+        <table class="module-table user-list-table">
+          <thead>
+            <tr>
+              <th>Position</th>
+              <th></th>
+            </tr>
+          </thead>
+          <tbody>
+            <% if open_positions.any? %>
+              <% open_positions.each do |position| %>
+                <tr>
+                  <td><%= position %></td>
+                  <td>
+                    <%= form_with url: records_module_path(@slug), method: :post do %>
+                      <input type="hidden" name="module_record[deadline_action]" value="remove_position">
+                      <input type="hidden" name="module_record[position]" value="<%= position %>">
+                      <button type="submit" class="list-btn delete" onclick="return confirm('Remove this position?')">Remove</button>
+                    <% end %>
+                  </td>
+                </tr>
+              <% end %>
+            <% else %>
+              <tr>
+                <td colspan="2">No position is always open. Every approver follows the deadline.</td>
+              </tr>
+            <% end %>
+          </tbody>
+        </table>
+      </div>
+    </section>
 
   <% elsif @slug == "jeevika-jankar-bill-process" %>
     <% form_url = @record.present? ? module_record_path(@slug, @record) : records_module_path(@slug) %>
@@ -2348,7 +2439,11 @@
                   <td>
                     <% if row[:current_approver] && row[:status].to_s.include?("Pending") %>
                       <div class="table-actions">
-                        <button type="button" class="list-btn active" data-open-approval-modal data-approval-action="approve" data-approval-url="<%= row[:approve_path] %>">Approve</button>
+                        <% if row[:approval_lock] %>
+                          <button type="button" class="list-btn active" disabled title="<%= row[:approval_lock] %>">Approve</button>
+                        <% else %>
+                          <button type="button" class="list-btn active" data-open-approval-modal data-approval-action="approve" data-approval-url="<%= row[:approve_path] %>">Approve</button>
+                        <% end %>
                         <button type="button" class="list-btn deactive" data-open-approval-modal data-approval-action="reject" data-approval-url="<%= row[:reject_path] %>">Reject</button>
                       </div>
                     <% else %>

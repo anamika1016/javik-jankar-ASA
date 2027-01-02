@@ -396,7 +396,8 @@ module ApplicationHelper
         ["Payment List", :module, "jeevika-jankar-payment-list"],
         ["Payment List Detail", :module, "jeevika-jankar-payment-list-detail"],
         ["Completed Payment List", :module, "jeevika-jankar-completed-payment-list"],
-        ["Bill Process Deadline", :module, "bill-process-deadline"]
+        ["Bill Process Deadline", :module, "bill-process-deadline"],
+        ["Bill Approval Deadline", :module, "bill-approval-deadline"]
       ]
     },
     {

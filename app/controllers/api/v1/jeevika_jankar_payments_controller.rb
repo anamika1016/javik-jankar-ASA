@@ -188,6 +188,9 @@ module Api
         return approval_error("Approval channel not found.") unless step
         return approval_error("This bill is not pending for your approval.", :forbidden) unless calculator.send(:jeevika_bill_current_approver?, record)
         return approval_error("Please enter remarks.") if params[:remarks].to_s.strip.blank?
+        if action == "Approved" && (lock_message = calculator.send(:jeevika_bill_approval_lock_message, record, step))
+          return approval_error(lock_message, :forbidden)
+        end
 
         save_bill_action!(record, action, step) do
           sequence = approval_sequence(step)
@@ -258,6 +261,7 @@ module Api
         current_step = calculator.send(:jeevika_bill_current_approval_step, record)
         history = calculator.send(:jeevika_bill_approval_history, record)
         current_approver = calculator.send(:jeevika_bill_current_approver?, record)
+        approval_lock = (calculator.send(:jeevika_bill_approval_lock_message, record, current_step) if current_approver)
         vrp_label = data["select_vrp_name"].presence || calculator.send(:jeevika_jankar_vrp_label, data["select_vrp"])
 
         {
@@ -291,11 +295,12 @@ module Api
           approval: {
             current_approver: current_approver,
             current_step_id: current_step&.id,
+            approval_lock_message: approval_lock,
             steps: approval_step_payloads(record, history, current_step),
             history: history.map { |entry| approval_history_payload(entry) },
             actions: {
               can_send_for_approval: status.to_s.downcase.include?("submitted") && approval_steps(record).any?,
-              can_approve: current_approver && status.to_s.include?("Pending"),
+              can_approve: current_approver && status.to_s.include?("Pending") && approval_lock.nil?,
               can_reject: current_approver && status.to_s.include?("Pending"),
               can_return: current_approver && status.to_s.include?("Pending")
             }

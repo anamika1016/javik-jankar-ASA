@@ -598,6 +598,12 @@ class ModulesController < ApplicationController
       purpose: "Last day of the month for giving that month's targets.",
       fields: ["Deadline Day"]
     },
+    "bill-approval-deadline" => {
+      title: "Bill Approval Deadline",
+      group: "Jeevika Jankar Bill",
+      purpose: "Day of the next month until which a month's bill can be approved.",
+      fields: ["Deadline Day"]
+    },
     "bill-process-deadline" => {
       title: "Bill Process Deadline",
       group: "Jeevika Jankar Bill",
@@ -1560,6 +1566,11 @@ class ModulesController < ApplicationController
       return
     end
 
+    if record_source_slug == BillApprovalDeadline::SLUG
+      save_bill_approval_deadline
+      return
+    end
+
     record = ModuleEntry.new(
       module_slug: record_source_slug,
       data: normalized_module_data
@@ -2203,7 +2214,7 @@ class ModulesController < ApplicationController
   # Control, may open or change the deadline.
   def authorize_bill_process_deadline_access
     slug = current_slug.to_s
-    return unless [BILL_PROCESS_DEADLINE_SLUG, TargetMappingDeadline::SLUG].include?(slug)
+    return unless [BILL_PROCESS_DEADLINE_SLUG, TargetMappingDeadline::SLUG, BillApprovalDeadline::SLUG].include?(slug)
     return if jeevika_jankar_payment_module_access?(slug)
 
     redirect_to dashboard_path, alert: "You are not allowed to access this menu."
@@ -11321,6 +11332,7 @@ class ModulesController < ApplicationController
         status: status,
         status_class: status_class,
         current_approver: jeevika_bill_current_approver?(record),
+        approval_lock: (jeevika_bill_approval_lock_message(record) if jeevika_bill_current_approver?(record)),
         created_by_current_user: jeevika_bill_created_by_current_user?(record),
         approver_visible: jeevika_bill_approver_visible?(record),
         approval_remarks: bill_approval_remarks_text(approval_history),
@@ -12624,6 +12636,13 @@ class ModulesController < ApplicationController
     redirect_to module_path("jeevika-jankar-bill-list", view_id: record.id), alert: "Approval channel not found." and return unless step
     redirect_to module_path("jeevika-jankar-bill-list", view_id: record.id), alert: "This bill is not pending for your approval." and return unless jeevika_bill_current_approver?(record)
     redirect_to module_path("jeevika-jankar-bill-list", view_id: record.id), alert: "Please enter remarks." and return if params[:remarks].to_s.strip.blank?
+    if action == "Approved" && (lock_message = jeevika_bill_approval_lock_message(record, step))
+      respond_to do |format|
+        format.html { redirect_to module_path("jeevika-jankar-bill-list", view_id: record.id), alert: lock_message }
+        format.json { render json: { ok: false, message: lock_message } }
+      end
+      return
+    end
 
     if ["Rejected", "Returned"].include?(action)
       create_bill_approval_history(record, action, step)
@@ -16083,6 +16102,63 @@ class ModulesController < ApplicationController
     list.store!(month_key, last_date, updated_by: updated_by)
     redirect_to module_path(slug),
       notice: "#{MonthDeadlineList.label(month_key)} #{opened_text} until #{last_date.strftime('%d %B %Y')}."
+  end
+
+  # Why this bill can no longer be approved at its current step (Bill Approval
+  # Deadline page), or nil. Reject and Return stay available.
+  def jeevika_bill_approval_lock_message(record, step = jeevika_bill_current_approval_step(record))
+    return unless record && step
+
+    BillApprovalDeadline.lock_message(record.data["bill_month"], record.data["financial_year"], step.data["approver_approved_by"])
+  end
+  helper_method :jeevika_bill_approval_lock_message
+
+  # Positions in the Jeevika Jankar Bill approval channels, e.g. "PD-Finance".
+  def bill_approval_position_options
+    ModuleMirror.read_scope("approval-master").to_a
+      .select { |record| record.data["module_name"].to_s.match?(/bill/i) }
+      .map { |record| BillApprovalDeadline.position_of(record.data["approver_approved_by"]) }
+      .compact_blank.uniq(&:downcase).sort_by(&:downcase)
+  rescue StandardError => e
+    Rails.logger.warn("Bill approval positions read failed: #{e.class}: #{e.message}")
+    []
+  end
+  helper_method :bill_approval_position_options
+
+  # Saves the Bill Approval Deadline page: the day (blank = no lock), a
+  # month's own last date, or the always-open positions.
+  def save_bill_approval_deadline
+    data = normalized_module_data
+    updated_by = [current_app_user&.dig("name"), current_app_user&.dig("username")].map { |value| value.to_s.strip }.find(&:present?)
+    return if save_month_deadline_action(BillApprovalDeadline.month_list, BillApprovalDeadline::SLUG, "bills can be approved", updated_by)
+
+    case data["deadline_action"].to_s
+    when "add_position"
+      position = data["position"].to_s.strip
+      if position.blank?
+        redirect_to module_path(BillApprovalDeadline::SLUG), alert: "Please select a Position."
+      else
+        BillApprovalDeadline.store_open_positions!(BillApprovalDeadline.open_positions + [position], updated_by: updated_by)
+        redirect_to module_path(BillApprovalDeadline::SLUG), notice: "#{position} can now approve bills at any time."
+      end
+      return
+    when "remove_position"
+      position = data["position"].to_s.strip
+      BillApprovalDeadline.store_open_positions!(BillApprovalDeadline.open_positions.reject { |value| value.casecmp?(position) }, updated_by: updated_by)
+      redirect_to module_path(BillApprovalDeadline::SLUG), notice: "#{position} now follows the approval deadline."
+      return
+    end
+
+    day = data["deadline_day"].to_s.strip
+    if day.present? && !(day.match?(/\A\d+\z/) && day.to_i.between?(1, 28))
+      flash.now[:alert] = "Deadline Day must be between 1 and 28."
+      render :show, status: :unprocessable_entity
+      return
+    end
+
+    AppSetting.store!(BillApprovalDeadline::DAY_SETTING, day, updated_by: updated_by)
+    notice = day.present? ? "Bill Approval Deadline saved successfully." : "Bill Approval Deadline removed. Bills can be approved at any time."
+    redirect_to module_path(BillApprovalDeadline::SLUG), notice: notice
   end
 
   # The saved deadline setting row, for the page's last-changed line.
