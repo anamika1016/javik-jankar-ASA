@@ -61,4 +61,25 @@ class JeevikaBillOtherActivityUploadsTest < ActiveSupport::TestCase
     assert_equal ["/uploads/module_records/report.pdf", "/uploads/module_records/field-1.jpg", "/uploads/module_records/field-2.jpeg"], uploads
     assert_equal 2, uploads.count { |url| controller.send(:jeevika_bill_image_upload?, url) }
   end
+
+  test "training bill rows read the photos the progress query leaves out" do
+    controller = ModulesController.new
+    controller.define_singleton_method(:module_upload_public_urls) { |value| Array(value).compact_blank }
+    saved = ModuleRecord.create!(module_slug: "training-form", data: {
+      "training_date" => "2026-12-05",
+      "training_register_upload" => ["/uploads/module_records/register.pdf"],
+      "photo_front_view" => ["/uploads/module_records/front.jpg"]
+    })
+    # What the progress query hands back: the same record without its uploads.
+    progress_copy = Struct.new(:id, :data).new(saved.id, { "training_date" => "2026-12-05" })
+    target = Struct.new(:id).new(1)
+    controller.define_singleton_method(:bill_training_targets) { |_ids| [target] }
+    controller.define_singleton_method(:target_farmer_ids) { |_target| [] }
+    controller.define_singleton_method(:matching_training_records_for_target) { |_target, _ids| [progress_copy] }
+    controller.define_singleton_method(:training_summary) { |record| { training_date: record.data["training_date"] } }
+
+    uploads = controller.send(:jeevika_bill_training_uploads, { "target_mapping_ids" => ["1"], "timesheet_dates" => "2026-12-05" })
+    assert_equal ["/uploads/module_records/register.pdf", "/uploads/module_records/front.jpg"], uploads
+    assert_empty controller.send(:jeevika_bill_training_uploads, { "target_mapping_ids" => ["1"], "timesheet_dates" => "2026-12-06" })
+  end
 end

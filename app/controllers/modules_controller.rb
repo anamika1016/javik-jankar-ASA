@@ -11828,14 +11828,34 @@ class ModulesController < ApplicationController
     return [] if ids.empty?
 
     dates = item["timesheet_dates"].to_s.split(",").filter_map { |date| parse_module_date(date.strip) }
-    bill_training_targets(ids).flat_map do |target|
-      matching_training_records_for_target(target, target_farmer_ids(target)).filter_map do |training|
+    trainings = bill_training_targets(ids).flat_map do |target|
+      matching_training_records_for_target(target, target_farmer_ids(target)).select do |training|
         date = parse_module_date(training_summary(training)[:training_date])
-        next if dates.any? && !dates.include?(date)
-
-        %w[training_register_upload training_photo_upload_with_geo_tag photo_front_view photo_back_view photo_close_up_view photo_long_shot].flat_map { |key| module_upload_public_urls(training.data[key]) }
-      end.flatten
+        dates.empty? || dates.include?(date)
+      end
+    end
+    # The matched trainings come from the progress query, which leaves the
+    # photo and register uploads out; read just those for these records.
+    uploads_by_id = bill_training_upload_data(trainings.map(&:id))
+    trainings.flat_map do |training|
+      upload_data = uploads_by_id[training.id] || training.data
+      BILL_TRAINING_UPLOAD_KEYS.flat_map { |key| module_upload_public_urls(upload_data[key]) }
     end.uniq
+  end
+
+  BILL_TRAINING_UPLOAD_KEYS = %w[training_register_upload training_photo_upload_with_geo_tag photo_front_view photo_back_view photo_close_up_view photo_long_shot].freeze
+
+  # Upload fields of these training records, { id => data }, one query per
+  # set of records not read yet in this request.
+  def bill_training_upload_data(ids)
+    @bill_training_upload_data ||= {}
+    missing = ids.compact.uniq - @bill_training_upload_data.keys
+    if missing.any?
+      ModuleRecordReadQuery.projected_data_rows(ModuleMirror.read_scope("training-form").where(id: missing), BILL_TRAINING_UPLOAD_KEYS)
+        .each { |id, data| @bill_training_upload_data[id] = data.is_a?(Hash) ? data : (JSON.parse(data.to_s) rescue {}) }
+      missing.each { |id| @bill_training_upload_data[id] ||= nil }
+    end
+    @bill_training_upload_data.slice(*ids)
   end
 
   def jeevika_bill_other_activity_uploads(item)
